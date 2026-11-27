@@ -39,6 +39,7 @@ members = [
     "crates/opentune-c167bsl",
     "crates/opentune-hub",
     "crates/opentune-diag",
+    "crates/opentune-wizard",
 ]
 
 [workspace.package]

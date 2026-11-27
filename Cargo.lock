@@ -1512,6 +1512,16 @@ name = "opentune-vin"
 version = "0.1.0"
 
 [[package]]
+name = "opentune-wizard"
+version = "0.1.0"
+dependencies = [
+ "opentune-core",
+ "opentune-diag",
+ "opentune-dtc",
+ "opentune-vin",
+]
+
+[[package]]
 name = "parking_lot_core"
 version = "0.9.12"
 source = "registry+https://github.com/rust-lang/crates.io-index"

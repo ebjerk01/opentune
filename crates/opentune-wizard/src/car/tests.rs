@@ -3,7 +3,7 @@
 //! errors, the voltage bands, the scan summary, explanations that only
 //! repeat the data, the live rating and the report.
 
-use super::model::*;
+use super::*;
 use opentune_core::obd::inspect::{
     DtcEntry, DtcReport, Ignition, Monitor, MonitorState, MonitorStatus, Readiness, VehicleInfo,
 };

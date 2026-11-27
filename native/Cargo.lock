@@ -2729,6 +2729,7 @@ dependencies = [
  "opentune-telemetry",
  "opentune-udssim",
  "opentune-vin",
+ "opentune-wizard",
  "png",
  "rfd",
  "serde",
@@ -2779,6 +2780,16 @@ dependencies = [
 [[package]]
 name = "opentune-vin"
 version = "0.1.0"
+
+[[package]]
+name = "opentune-wizard"
+version = "0.1.0"
+dependencies = [
+ "opentune-core",
+ "opentune-diag",
+ "opentune-dtc",
+ "opentune-vin",
+]
 
 [[package]]
 name = "orbclient"

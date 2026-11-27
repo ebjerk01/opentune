@@ -118,7 +118,7 @@ impl Precheck {
     fn facts(&self) -> Option<PrecheckFacts> {
         self.report
             .as_ref()
-            .map(|r| PrecheckFacts::from_report(r, self.edited))
+            .map(|r| model::precheck_facts(r, self.edited))
     }
 
     fn start(&mut self, host: &Host<'_>) {
@@ -254,8 +254,8 @@ impl CompareTask {
             p.set(0.75, "identifying the tuned file");
             let rb = rep(&tn, &b);
             Ok(Pair {
-                sf: SideFacts::from_report(&ra),
-                tf: SideFacts::from_report(&rb),
+                sf: model::side_facts(&ra),
+                tf: model::side_facts(&rb),
                 suggested: ra.defs.iter().map(|d| d.id.clone()).collect(),
                 stock: (sn, s, a),
                 tuned: (tn, t, b),
@@ -305,7 +305,7 @@ impl CompareTask {
                 Ok(out) => {
                     if let Some(pair) = &self.pair {
                         self.facts =
-                            Some(CompareFacts::new(pair.sf.clone(), pair.tf.clone(), &out));
+                            Some(model::compare_facts(pair.sf.clone(), pair.tf.clone(), &out));
                     }
                     self.out = Some(out);
                     self.steps.advance(len);
