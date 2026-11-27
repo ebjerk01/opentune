@@ -91,4 +91,7 @@ dependencies {
 
     // Kotlin coroutines (background FFI calls off the main thread).
     implementation("org.jetbrains.kotlinx:kotlinx-coroutines-android:1.8.1")
+
+    // JVM unit tests (pure Kotlin only: `./gradlew testDebugUnitTest`).
+    testImplementation("junit:junit:4.13.2")
 }
