@@ -4,7 +4,7 @@
 //!
 //! Each frontend fills the facts from the engines it has: the native app
 //! from Analyze bin's report, Compare's diff and the Maps view's XDF / A2L
-//! import; the Android binding (`opentune-ffi`) from `opentune-scan` and the
+//! import; the Android binding (`opentune-ffi`) from `opentune_diag::scan` and the
 //! core checksum set. Nothing here writes a file or talks to an adapter. A
 //! finding says what the data shows; it never claims that a file is right
 //! for a car.

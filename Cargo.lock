@@ -1408,8 +1408,12 @@ version = "0.1.0"
 dependencies = [
  "opentune-checksum",
  "opentune-core",
+ "opentune-diag",
  "opentune-driver-mock",
  "opentune-flashing",
+ "opentune-recipe",
+ "opentune-vin",
+ "opentune-wizard",
  "tempfile",
  "thiserror 1.0.69",
  "uniffi",

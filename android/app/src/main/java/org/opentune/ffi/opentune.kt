@@ -729,6 +729,8 @@ internal interface UniffiForeignFutureCompleteVoid : com.sun.jna.Callback {
 
 
 
+
+
 // A JNA Library to expose the extern-C FFI definitions.
 // This is an implementation detail which will be called internally by the public API.
 
@@ -761,6 +763,8 @@ internal interface UniffiLib : Library {
     fun uniffi_opentune_ffi_fn_func_list_maps(`ecudefPath`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun uniffi_opentune_ffi_fn_func_open_image(`path`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
+    ): RustBuffer.ByValue
+    fun uniffi_opentune_ffi_fn_func_precheck(`path`: RustBuffer.ByValue,`ecudefsDir`: RustBuffer.ByValue,`label`: RustBuffer.ByValue,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
     fun ffi_opentune_ffi_rustbuffer_alloc(`size`: Long,uniffi_out_err: UniffiRustCallStatus, 
     ): RustBuffer.ByValue
@@ -892,6 +896,8 @@ internal interface UniffiLib : Library {
     ): Short
     fun uniffi_opentune_ffi_checksum_func_open_image(
     ): Short
+    fun uniffi_opentune_ffi_checksum_func_precheck(
+    ): Short
     fun ffi_opentune_ffi_uniffi_contract_version(
     ): Int
     
@@ -912,7 +918,7 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
     if (lib.uniffi_opentune_ffi_checksum_func_checksum_fix() != 13936.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
-    if (lib.uniffi_opentune_ffi_checksum_func_checksum_verify() != 39966.toShort()) {
+    if (lib.uniffi_opentune_ffi_checksum_func_checksum_verify() != 43961.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_opentune_ffi_checksum_func_decode_map() != 23123.toShort()) {
@@ -934,6 +940,9 @@ private fun uniffiCheckApiChecksums(lib: UniffiLib) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
     if (lib.uniffi_opentune_ffi_checksum_func_open_image() != 23097.toShort()) {
+        throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
+    }
+    if (lib.uniffi_opentune_ffi_checksum_func_precheck() != 43206.toShort()) {
         throw RuntimeException("UniFFI API checksum mismatch: try cleaning and rebuilding your project")
     }
 }
@@ -1777,6 +1786,202 @@ public object FfiConverterTypeMapSummary: FfiConverterRustBuffer<MapSummary> {
 
 
 /**
+ * The checksum facts the precheck rated.
+ */
+data class PrecheckChecksum (
+    var `algo`: kotlin.String, 
+    var `ok`: kotlin.UInt, 
+    var `total`: kotlin.UInt, 
+    /**
+     * Every block's layout was structurally recognised (not merely
+     * consistent math).
+     */
+    var `recognised`: kotlin.Boolean, 
+    /**
+     * Why verification itself was refused, if it was.
+     */
+    var `error`: kotlin.String?
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePrecheckChecksum: FfiConverterRustBuffer<PrecheckChecksum> {
+    override fun read(buf: ByteBuffer): PrecheckChecksum {
+        return PrecheckChecksum(
+            FfiConverterString.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterUInt.read(buf),
+            FfiConverterBoolean.read(buf),
+            FfiConverterOptionalString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PrecheckChecksum) = (
+            FfiConverterString.allocationSize(value.`algo`) +
+            FfiConverterUInt.allocationSize(value.`ok`) +
+            FfiConverterUInt.allocationSize(value.`total`) +
+            FfiConverterBoolean.allocationSize(value.`recognised`) +
+            FfiConverterOptionalString.allocationSize(value.`error`)
+    )
+
+    override fun write(value: PrecheckChecksum, buf: ByteBuffer) {
+            FfiConverterString.write(value.`algo`, buf)
+            FfiConverterUInt.write(value.`ok`, buf)
+            FfiConverterUInt.write(value.`total`, buf)
+            FfiConverterBoolean.write(value.`recognised`, buf)
+            FfiConverterOptionalString.write(value.`error`, buf)
+    }
+}
+
+
+
+/**
+ * "Check a .bin before you flash": the facts read from the file and the
+ * findings of each step, worded by the shared wizard logic.
+ */
+data class PrecheckReport (
+    /**
+     * The task's title.
+     */
+    var `title`: kotlin.String, 
+    /**
+     * The step titles, in order (choose the file, identify, checksums,
+     * verdict).
+     */
+    var `steps`: List<kotlin.String>, 
+    /**
+     * File name (for display).
+     */
+    var `name`: kotlin.String, 
+    var `size`: kotlin.ULong, 
+    /**
+     * Structural ECU family, `Unknown` when not recognised.
+     */
+    var `family`: kotlin.String, 
+    /**
+     * `high` / `medium` / `low`.
+     */
+    var `confidence`: kotlin.String?, 
+    var `part`: kotlin.String?, 
+    /**
+     * Identity values found in the file (part / software numbers).
+     */
+    var `ids`: List<kotlin.String>, 
+    /**
+     * The bundled definition that matches, if any.
+     */
+    var `definition`: kotlin.String?, 
+    /**
+     * `None`: no checksum algorithm is known for the family.
+     */
+    var `checksum`: PrecheckChecksum?, 
+    /**
+     * Findings of the Identify step.
+     */
+    var `identify`: List<WizardFinding>, 
+    /**
+     * Findings of the Checksums step.
+     */
+    var `checksums`: List<WizardFinding>, 
+    /**
+     * The worst level over every finding.
+     */
+    var `level`: FindingLevel, 
+    /**
+     * That level as a word for the verdict's pill.
+     */
+    var `levelWord`: kotlin.String, 
+    /**
+     * The verdict's one-line headline.
+     */
+    var `headline`: kotlin.String, 
+    /**
+     * What these offline checks cannot prove.
+     */
+    var `disclaimer`: kotlin.String, 
+    /**
+     * The whole verdict as Markdown (for Copy / Share).
+     */
+    var `summaryMarkdown`: kotlin.String
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypePrecheckReport: FfiConverterRustBuffer<PrecheckReport> {
+    override fun read(buf: ByteBuffer): PrecheckReport {
+        return PrecheckReport(
+            FfiConverterString.read(buf),
+            FfiConverterSequenceString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterULong.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterSequenceString.read(buf),
+            FfiConverterOptionalString.read(buf),
+            FfiConverterOptionalTypePrecheckChecksum.read(buf),
+            FfiConverterSequenceTypeWizardFinding.read(buf),
+            FfiConverterSequenceTypeWizardFinding.read(buf),
+            FfiConverterTypeFindingLevel.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: PrecheckReport) = (
+            FfiConverterString.allocationSize(value.`title`) +
+            FfiConverterSequenceString.allocationSize(value.`steps`) +
+            FfiConverterString.allocationSize(value.`name`) +
+            FfiConverterULong.allocationSize(value.`size`) +
+            FfiConverterString.allocationSize(value.`family`) +
+            FfiConverterOptionalString.allocationSize(value.`confidence`) +
+            FfiConverterOptionalString.allocationSize(value.`part`) +
+            FfiConverterSequenceString.allocationSize(value.`ids`) +
+            FfiConverterOptionalString.allocationSize(value.`definition`) +
+            FfiConverterOptionalTypePrecheckChecksum.allocationSize(value.`checksum`) +
+            FfiConverterSequenceTypeWizardFinding.allocationSize(value.`identify`) +
+            FfiConverterSequenceTypeWizardFinding.allocationSize(value.`checksums`) +
+            FfiConverterTypeFindingLevel.allocationSize(value.`level`) +
+            FfiConverterString.allocationSize(value.`levelWord`) +
+            FfiConverterString.allocationSize(value.`headline`) +
+            FfiConverterString.allocationSize(value.`disclaimer`) +
+            FfiConverterString.allocationSize(value.`summaryMarkdown`)
+    )
+
+    override fun write(value: PrecheckReport, buf: ByteBuffer) {
+            FfiConverterString.write(value.`title`, buf)
+            FfiConverterSequenceString.write(value.`steps`, buf)
+            FfiConverterString.write(value.`name`, buf)
+            FfiConverterULong.write(value.`size`, buf)
+            FfiConverterString.write(value.`family`, buf)
+            FfiConverterOptionalString.write(value.`confidence`, buf)
+            FfiConverterOptionalString.write(value.`part`, buf)
+            FfiConverterSequenceString.write(value.`ids`, buf)
+            FfiConverterOptionalString.write(value.`definition`, buf)
+            FfiConverterOptionalTypePrecheckChecksum.write(value.`checksum`, buf)
+            FfiConverterSequenceTypeWizardFinding.write(value.`identify`, buf)
+            FfiConverterSequenceTypeWizardFinding.write(value.`checksums`, buf)
+            FfiConverterTypeFindingLevel.write(value.`level`, buf)
+            FfiConverterString.write(value.`levelWord`, buf)
+            FfiConverterString.write(value.`headline`, buf)
+            FfiConverterString.write(value.`disclaimer`, buf)
+            FfiConverterString.write(value.`summaryMarkdown`, buf)
+    }
+}
+
+
+
+/**
  * A candidate map region found by diffing a stock and a tuned image.
  */
 data class Region (
@@ -1832,6 +2037,87 @@ public object FfiConverterTypeRegion: FfiConverterRustBuffer<Region> {
             FfiConverterString.write(value.`hint`, buf)
     }
 }
+
+
+
+/**
+ * One plain-language finding of a guided task.
+ */
+data class WizardFinding (
+    var `level`: FindingLevel, 
+    /**
+     * The level as a word for a pill (`OK` / `Note` / `Check` / `Problem`).
+     */
+    var `word`: kotlin.String, 
+    var `title`: kotlin.String, 
+    var `text`: kotlin.String
+) {
+    
+    companion object
+}
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeWizardFinding: FfiConverterRustBuffer<WizardFinding> {
+    override fun read(buf: ByteBuffer): WizardFinding {
+        return WizardFinding(
+            FfiConverterTypeFindingLevel.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+            FfiConverterString.read(buf),
+        )
+    }
+
+    override fun allocationSize(value: WizardFinding) = (
+            FfiConverterTypeFindingLevel.allocationSize(value.`level`) +
+            FfiConverterString.allocationSize(value.`word`) +
+            FfiConverterString.allocationSize(value.`title`) +
+            FfiConverterString.allocationSize(value.`text`)
+    )
+
+    override fun write(value: WizardFinding, buf: ByteBuffer) {
+            FfiConverterTypeFindingLevel.write(value.`level`, buf)
+            FfiConverterString.write(value.`word`, buf)
+            FfiConverterString.write(value.`title`, buf)
+            FfiConverterString.write(value.`text`, buf)
+    }
+}
+
+
+
+/**
+ * How a finding rates, mildest first.
+ */
+
+enum class FindingLevel {
+    
+    OK,
+    INFO,
+    WARN,
+    BAD;
+    companion object
+}
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterTypeFindingLevel: FfiConverterRustBuffer<FindingLevel> {
+    override fun read(buf: ByteBuffer) = try {
+        FindingLevel.values()[buf.getInt() - 1]
+    } catch (e: IndexOutOfBoundsException) {
+        throw RuntimeException("invalid enum value, something is very wrong!!", e)
+    }
+
+    override fun allocationSize(value: FindingLevel) = 4UL
+
+    override fun write(value: FindingLevel, buf: ByteBuffer) {
+        buf.putInt(value.ordinal + 1)
+    }
+}
+
+
 
 
 
@@ -2106,6 +2392,38 @@ public object FfiConverterOptionalTypeDefMatch: FfiConverterRustBuffer<DefMatch?
 /**
  * @suppress
  */
+public object FfiConverterOptionalTypePrecheckChecksum: FfiConverterRustBuffer<PrecheckChecksum?> {
+    override fun read(buf: ByteBuffer): PrecheckChecksum? {
+        if (buf.get().toInt() == 0) {
+            return null
+        }
+        return FfiConverterTypePrecheckChecksum.read(buf)
+    }
+
+    override fun allocationSize(value: PrecheckChecksum?): ULong {
+        if (value == null) {
+            return 1UL
+        } else {
+            return 1UL + FfiConverterTypePrecheckChecksum.allocationSize(value)
+        }
+    }
+
+    override fun write(value: PrecheckChecksum?, buf: ByteBuffer) {
+        if (value == null) {
+            buf.put(0)
+        } else {
+            buf.put(1)
+            FfiConverterTypePrecheckChecksum.write(value, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterSequenceDouble: FfiConverterRustBuffer<List<kotlin.Double>> {
     override fun read(buf: ByteBuffer): List<kotlin.Double> {
         val len = buf.getInt()
@@ -2124,6 +2442,34 @@ public object FfiConverterSequenceDouble: FfiConverterRustBuffer<List<kotlin.Dou
         buf.putInt(value.size)
         value.iterator().forEach {
             FfiConverterDouble.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
+public object FfiConverterSequenceString: FfiConverterRustBuffer<List<kotlin.String>> {
+    override fun read(buf: ByteBuffer): List<kotlin.String> {
+        val len = buf.getInt()
+        return List<kotlin.String>(len) {
+            FfiConverterString.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<kotlin.String>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterString.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<kotlin.String>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterString.write(it, buf)
         }
     }
 }
@@ -2274,6 +2620,34 @@ public object FfiConverterSequenceTypeRegion: FfiConverterRustBuffer<List<Region
 /**
  * @suppress
  */
+public object FfiConverterSequenceTypeWizardFinding: FfiConverterRustBuffer<List<WizardFinding>> {
+    override fun read(buf: ByteBuffer): List<WizardFinding> {
+        val len = buf.getInt()
+        return List<WizardFinding>(len) {
+            FfiConverterTypeWizardFinding.read(buf)
+        }
+    }
+
+    override fun allocationSize(value: List<WizardFinding>): ULong {
+        val sizeForLength = 4UL
+        val sizeForItems = value.map { FfiConverterTypeWizardFinding.allocationSize(it) }.sum()
+        return sizeForLength + sizeForItems
+    }
+
+    override fun write(value: List<WizardFinding>, buf: ByteBuffer) {
+        buf.putInt(value.size)
+        value.iterator().forEach {
+            FfiConverterTypeWizardFinding.write(it, buf)
+        }
+    }
+}
+
+
+
+
+/**
+ * @suppress
+ */
 public object FfiConverterSequenceSequenceDouble: FfiConverterRustBuffer<List<List<kotlin.Double>>> {
     override fun read(buf: ByteBuffer): List<List<kotlin.Double>> {
         val len = buf.getInt()
@@ -2311,8 +2685,10 @@ public object FfiConverterSequenceSequenceDouble: FfiConverterRustBuffer<List<Li
     
 
         /**
-         * Verify every checksum-protected block for `algo`
-         * (`edc16` / `edc17` / `pcr21` / `crc32-tail` / `edc15c6`).
+         * Verify every checksum-protected block for `algo` — any id
+         * `opentune_checksum::get` accepts (`edc16` / `edc17` / `pcr21` /
+         * `crc32-tail` / `edc15c6` / `me7` / `dq250` / `dq381` / `tcu-ccitt` /
+         * `zf8hp` / `haldex`).
          */
     @Throws(OpenTuneException::class) fun `checksumVerify`(`path`: kotlin.String, `algo`: kotlin.String): List<Block> {
             return FfiConverterSequenceTypeBlock.lift(
@@ -2419,6 +2795,24 @@ public object FfiConverterSequenceSequenceDouble: FfiConverterRustBuffer<List<Li
     uniffiRustCallWithError(OpenTuneException) { _status ->
     UniffiLib.INSTANCE.uniffi_opentune_ffi_fn_func_open_image(
         FfiConverterString.lower(`path`),_status)
+}
+    )
+    }
+    
+
+        /**
+         * "Check a .bin before you flash" (offline, READ-ONLY): identify the image
+         * at `path` against the definitions in `ecudefs_dir`, verify its checksums
+         * with the family's validated algorithm, and word the findings and the
+         * verdict. `label` is the number the user read off the ECU (empty: none);
+         * it is matched loosely against the file's identity. The file is only
+         * read; nothing is corrected or written.
+         */
+    @Throws(OpenTuneException::class) fun `precheck`(`path`: kotlin.String, `ecudefsDir`: kotlin.String, `label`: kotlin.String): PrecheckReport {
+            return FfiConverterTypePrecheckReport.lift(
+    uniffiRustCallWithError(OpenTuneException) { _status ->
+    UniffiLib.INSTANCE.uniffi_opentune_ffi_fn_func_precheck(
+        FfiConverterString.lower(`path`),FfiConverterString.lower(`ecudefsDir`),FfiConverterString.lower(`label`),_status)
 }
     )
     }
