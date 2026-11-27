@@ -32,8 +32,10 @@ use model::{CompareFacts, Finding, Level, PrecheckFacts, SideFacts, Steps, Task}
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-/// Registration tier, read before the view is built.
-pub const TIER: Tier = Tier::Bench;
+/// Registration tier, read before the view is built. Public: offline only
+/// (files in, nothing written, no adapter), over the Analyze bin / Compare /
+/// Maps-import engines, which are Public themselves.
+pub const TIER: Tier = Tier::Public;
 
 pub fn create() -> Box<dyn NativeView> {
     Box::new(GuidedView::default())

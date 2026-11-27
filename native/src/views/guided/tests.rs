@@ -500,3 +500,12 @@ fn the_picker_renders_without_asking_anything() {
     assert_eq!(v.id(), "guided");
     assert_eq!(v.group(), ViewGroup::Calibration);
 }
+
+#[test]
+fn guided_tasks_are_public_and_registered_on_stable() {
+    assert_eq!(TIER, Tier::Public);
+    let stable = crate::host::BuildChannel::new("stable");
+    assert!(crate::views::builtin::views(&stable)
+        .iter()
+        .any(|v| v.id() == "guided"));
+}
