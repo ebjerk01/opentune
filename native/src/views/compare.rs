@@ -7,7 +7,7 @@
 //! Offline and read-only: files are read (in a job) and nothing is written
 //! or sent to an adapter.
 
-mod diff;
+pub(crate) mod diff;
 
 use crate::host::{Host, HostAction, JobHandle, NativeView, Tier, ViewGroup};
 use crate::icons;

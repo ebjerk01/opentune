@@ -141,6 +141,22 @@
     ]
   },
   {
+    "id": "guided",
+    "title": "Guided tasks",
+    "summary": "Step-by-step help for common jobs on files, offline: check a .bin before you flash it (identify, verify checksums, a plain-language verdict), compare a stock and a tuned file map by map, or import an XDF / A2L definition and check that it fits your dump. Nothing is sent to a car and no file is changed.",
+    "needs": [
+      "A flash image (or two for the compare)",
+      "An XDF / A2L file to import one"
+    ],
+    "risk": "none",
+    "guide": "45-guided-tasks",
+    "steps": [
+      "Pick a task",
+      "Follow its steps: each one says what it checked",
+      "Read the verdict, then open the result in the full view"
+    ]
+  },
+  {
     "id": "dashboard",
     "title": "Dashboard",
     "summary": "Live gauges over OBD-II mode 01 (RPM, load, temperatures, boost, MAF, EGT, rail pressure, battery). Only values the ECU supports are shown. Record writes the polled values to a Live-log CSV for the Log viewer. Optional GPS card: an NMEA receiver (or recorded file) adds position, GPS speed and the speedometer error.",
