@@ -535,6 +535,34 @@ pub fn crc32(data: &[u8]) -> u32 {
     !crc
 }
 
+/// Reflected CRC-16 with polynomial `0x8005` (LSB-first `0xA001`),
+/// refin = refout = true, xorout `0`, starting from `init`.
+///
+/// `init = 0` is **CRC-16/ARC**; `init = 0xFFFF` is CRC-16/MODBUS. The engine
+/// folds `init` through unchanged, so a split input chains associatively:
+/// `crc16_arc_seeded(b, crc16_arc_seeded(a, init))` equals
+/// `crc16_arc_seeded(&[a, b].concat(), init)` — how a multi-range CRC is taken.
+pub fn crc16_arc_seeded(data: &[u8], init: u16) -> u16 {
+    let mut crc = init;
+    for &b in data {
+        crc ^= b as u16;
+        for _ in 0..8 {
+            crc = if crc & 1 != 0 {
+                (crc >> 1) ^ 0xA001
+            } else {
+                crc >> 1
+            };
+        }
+    }
+    crc
+}
+
+/// CRC-16/ARC (poly `0x8005` reflected, init `0x0000`, refin/refout true,
+/// xorout `0x0000`). Check value: `crc16_arc(b"123456789") == 0xBB3D`.
+pub fn crc16_arc(data: &[u8]) -> u16 {
+    crc16_arc_seeded(data, 0)
+}
+
 /// Forward (MSB-first) CRC-32 with polynomial `0x04C11DB7`, given `init` and no
 /// final XOR. `refin = refout = false`.
 ///
@@ -835,6 +863,14 @@ mod tests {
     fn crc32_known_vector() {
         // CRC32 of "123456789" == 0xCBF43926
         assert_eq!(crc32(b"123456789"), 0xCBF4_3926);
+    }
+
+    #[test]
+    fn crc16_arc_known_vectors() {
+        // CRC-16/ARC check value, plus the two seeded forms the EGS TCU uses.
+        assert_eq!(crc16_arc(b"123456789"), 0xBB3D);
+        assert_eq!(crc16_arc_seeded(b"123456789", 0xFFFF), 0x4B37);
+        assert_eq!(crc16_arc_seeded(b"123456789", 0x7878), 0x3B39);
     }
 
     #[test]
