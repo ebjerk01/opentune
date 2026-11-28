@@ -938,7 +938,7 @@ impl UdsServer {
             if self.security_unlocked {
                 // Already unlocked: the ISO convention is an all-zero seed.
                 let mut out = vec![0x67, level];
-                out.extend(std::iter::repeat(0u8).take(self.config.seed.len()));
+                out.extend(std::iter::repeat_n(0u8, self.config.seed.len()));
                 return out;
             }
             self.current_seed = Some((level, self.config.seed.clone()));

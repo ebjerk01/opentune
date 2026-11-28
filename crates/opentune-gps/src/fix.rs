@@ -324,7 +324,7 @@ impl FixTracker {
         let silent_ms = since(self.last_sentence_ms);
         let age_ms = since(self.last_pos_ms);
         let limit = self.stale_after_ms;
-        let stale = silent_ms.map_or(true, |s| s > limit);
+        let stale = silent_ms.is_none_or(|s| s > limit);
         let fresh_pos = age_ms.is_some_and(|a| a <= limit);
         let good = !stale && self.fix.valid() && fresh_pos;
         let note = if good {

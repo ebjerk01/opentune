@@ -220,7 +220,7 @@ fn redact_paths(s: &str) -> String {
     let mut i = 0;
     while i < b.len() {
         let prev = if i == 0 { None } else { Some(b[i - 1]) };
-        let boundary = prev.map_or(true, path_start_boundary);
+        let boundary = prev.is_none_or(path_start_boundary);
         let mut found: Option<(usize, &str)> = None;
         if boundary && s[i..].starts_with("file:///") {
             let e = path_end(b, i + 7);
@@ -310,7 +310,7 @@ fn mac_spans(s: &str) -> Vec<(usize, usize)> {
                     && b[p + 1].is_ascii_hexdigit()
                     && (g == 5 || b[p + 2] == sep)
             })
-            && b.get(i + 17).map_or(true, |&c| !is_word(c) && c != sep);
+            && b.get(i + 17).is_none_or(|&c| !is_word(c) && c != sep);
         if ok {
             out.push((i, i + 17));
             i += 17;
@@ -353,7 +353,7 @@ fn ipv6_spans(s: &str) -> Vec<(usize, usize)> {
             && groups.iter().any(|g| !g.is_empty())
             && !tok.contains(":::")
             && (tok.matches("::").count() == 1 || groups.len() == 8);
-        let end_ok = b.get(e).map_or(true, |&c| !is_word(c) && c != b'.');
+        let end_ok = b.get(e).is_none_or(|&c| !is_word(c) && c != b'.');
         if well_formed && end_ok {
             out.push((i, e));
             i = e;
@@ -394,7 +394,7 @@ fn ipv4_spans(s: &str) -> Vec<(usize, usize)> {
             }
         }
         let end_ok = ok
-            && b.get(j).map_or(true, |&c| !is_word(c))
+            && b.get(j).is_none_or(|&c| !is_word(c))
             && !(b.get(j) == Some(&b'.') && b.get(j + 1).is_some_and(u8::is_ascii_digit));
         if end_ok {
             out.push((i, j));
@@ -463,7 +463,7 @@ fn digit(c: u8) -> bool {
     c.is_ascii_digit()
 }
 fn at_end(b: &[u8], e: usize) -> bool {
-    b.get(e).map_or(true, |&c| !is_alnum(c))
+    b.get(e).is_none_or(|&c| !is_alnum(c))
 }
 
 /// VAG `TTT GGG SSS [V]` (type group with a digit; main group 9xx unless the
@@ -912,7 +912,7 @@ mod tests {
         // Inside a long response: redacted, then truncated.
         let mut long = vec![0x62, 0xF1, 0x90];
         long.extend_from_slice(v.as_bytes());
-        long.extend(std::iter::repeat(0xAA).take(80));
+        long.extend(std::iter::repeat_n(0xAA, 80));
         let out = r(&hexs(&long));
         assert!(out.starts_with("62 F1 90 \"<VIN>\""), "{out}");
         assert!(out.ends_with(&format!("… <{} bytes>", long.len())), "{out}");

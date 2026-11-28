@@ -222,7 +222,7 @@ impl<'o> State<'o> {
     }
 
     fn active(&self) -> bool {
-        self.stack.last().map_or(true, |f| f.active)
+        self.stack.last().is_none_or(|f| f.active)
     }
 
     fn is_set(&self, name: &str) -> bool {

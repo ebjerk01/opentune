@@ -589,7 +589,7 @@ fn block_at(img: &[u8], off: usize, n1: usize, n2: usize, w: usize, le: bool) ->
             -1.0
         };
         let (smooth, first_fastest) = if b > a + 1e-9 { (b, true) } else { (a, false) };
-        if best.as_ref().map_or(true, |x| smooth > x.smooth + 1e-9) {
+        if best.as_ref().is_none_or(|x| smooth > x.smooth + 1e-9) {
             best = Some(Block {
                 smooth,
                 signed,
@@ -931,7 +931,7 @@ fn scan_axis_pairs(img: &[u8], le: bool, o: &FindOptions, out: &mut Vec<MapCandi
                      block of their product size"
                 )];
                 let c = build_2d(Layout::AxisPair, None, a1, a2, d_off, f, blk, w, ev);
-                if best.as_ref().map_or(true, |b| c.score > b.score) {
+                if best.as_ref().is_none_or(|b| c.score > b.score) {
                     best = Some(c);
                 }
             }

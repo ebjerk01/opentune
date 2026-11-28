@@ -278,11 +278,9 @@ pub fn list(
         .filter(|f| {
             kind.map(str::trim)
                 .filter(|k| !k.is_empty())
-                .map_or(true, |k| kind_str(&f.def) == k)
+                .is_none_or(|k| kind_str(&f.def) == k)
         })
-        // `map_or(true, ..)` here and above is `Option::is_none_or` (Rust
-        // 1.82), which the desktop used; the workspace MSRV is 1.75.
-        .filter(|f| q.map_or(true, |q| matches_query(&f.def, q)))
+        .filter(|f| q.is_none_or(|q| matches_query(&f.def, q)))
         .map(|f| row(f, &all_issues(f, &ctx_for(base, plugin_checksum, f))))
         .collect();
     json!({
