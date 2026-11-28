@@ -12,6 +12,22 @@ section (alpha/bench builds) until they are vehicle-tested.
 ## [Unreleased]
 
 ### Added
+- **BMW PSdZData SWE checksum verification and file-container SWEs**
+  (`opentune-container::bmw`, verify-only). Classic segments: `<CHECKSUM>`
+  CRC-16/ARC over the stored bytes, the whole-SWE `Checksum` (CRC-16/ARC or
+  CRC-32/ISO-HDLC over the unpacked segments); each segment reports
+  Ok / Mismatch / Absent / Unverifiable. The newer file-container format (a
+  ustar archive of `gz`/`bz2` members, CRC-32 per member) is now decoded with
+  a bounded, read-only parser (member, size and total-output caps). bzip2 is
+  pure Rust. Nothing is ever corrected.
+- **Key files for flash containers** (`opentune-container::keyfiles`): build
+  `Keys` from your own FRF key, 256-byte DSG table or AES-128 key + IV files;
+  no keys are bundled and no default paths are searched.
+- **EDC15C6 checksum covers the early families** (`CR2/C48`, `C49`, `C4B`,
+  OM611/612/613): the same algorithm over a fixed early block directory,
+  recognised when at least two blocks verify; validated on own dumps.
+- `opentune-checksum`: public `crc16_arc` / `crc16_arc_seeded` (shared by the
+  EGS checksums and the BMW SWE verification).
 - **OpenPort 2.0 K-line: request length form and five-baud W4.** New
   `length=auto|separate|format` option: `separate` always sends the additional
   length byte (`80 tgt src len …`), an override for an ECU that wants one
@@ -85,6 +101,8 @@ section (alpha/bench builds) until they are vehicle-tested.
   block offset.
 
 ### Changed
+- The workspace's declared minimum Rust version is now 1.82 (the pure-Rust
+  bzip2 backend needs it); the repository builds with the stable toolchain.
 - **One read-only allow-list for every read path.** The list of services a
   read-only path may send now lives in `opentune_core::protocol::readonly`;
   the desktop/native `ReadOnlyDiag` uses it directly and the OpenPort 2.0

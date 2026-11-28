@@ -82,23 +82,6 @@ use crate::{
 };
 use opentune_core::{Error, MemoryRegion, Result};
 
-/// Reflected CRC-16 with poly `0x8005` (LSB-first `0xA001`), xorout `0`, from
-/// `init`. `init = 0` is CRC-16/ARC, `0xFFFF` CRC-16/MODBUS.
-pub fn crc16_arc(data: &[u8], init: u16) -> u16 {
-    let mut crc = init;
-    for &b in data {
-        crc ^= b as u16;
-        for _ in 0..8 {
-            crc = if crc & 1 != 0 {
-                (crc >> 1) ^ 0xA001
-            } else {
-                crc >> 1
-            };
-        }
-    }
-    crc
-}
-
 /// Most ranges one descriptor may declare.
 pub const MAX_RANGES: usize = 16;
 /// End-of-table marker after the N-th range pair.
@@ -234,7 +217,7 @@ impl Located {
     /// CRC over the module's concatenated ranges.
     fn compute(&self, img: &[u8], seed: u16, d: &Descriptor) -> u16 {
         d.ranges.iter().fold(seed, |crc, &(s, e)| {
-            crc16_arc(&img[self.off(s)..=self.off(e)], crc)
+            crate::crc16_arc_seeded(&img[self.off(s)..=self.off(e)], crc)
         })
     }
 
@@ -555,7 +538,7 @@ mod tests {
             for &(s, e) in ranges {
                 stream.extend_from_slice(&img[(s - base) as usize..=(e - base) as usize]);
             }
-            let crc = crc16_arc(&stream, p.seed);
+            let crc = crate::crc16_arc_seeded(&stream, p.seed);
             let off = (hdr - base) as usize;
             img[off..off + 2].copy_from_slice(&crc.to_le_bytes());
         }
@@ -593,14 +576,14 @@ mod tests {
 
     #[test]
     fn crc_vectors() {
-        assert_eq!(crc16_arc(b"123456789", 0x0000), 0xBB3D); // CRC-16/ARC
-        assert_eq!(crc16_arc(b"123456789", 0xFFFF), 0x4B37); // CRC-16/MODBUS = EGS53 seed
-        assert_eq!(crc16_arc(b"123456789", 0x7878), 0x3B39); // EGS52 seed (regression)
-        assert_eq!(crc16_arc(b"", 0x7878), 0x7878);
+        assert_eq!(crate::crc16_arc_seeded(b"123456789", 0x0000), 0xBB3D); // CRC-16/ARC
+        assert_eq!(crate::crc16_arc_seeded(b"123456789", 0xFFFF), 0x4B37); // CRC-16/MODBUS = EGS53 seed
+        assert_eq!(crate::crc16_arc_seeded(b"123456789", 0x7878), 0x3B39); // EGS52 seed (regression)
+        assert_eq!(crate::crc16_arc_seeded(b"", 0x7878), 0x7878);
         // Chaining over split input equals one pass (concatenated ranges).
         assert_eq!(
-            crc16_arc(b"6789", crc16_arc(b"12345", 0x7878)),
-            crc16_arc(b"123456789", 0x7878)
+            crate::crc16_arc_seeded(b"6789", crate::crc16_arc_seeded(b"12345", 0x7878)),
+            crate::crc16_arc_seeded(b"123456789", 0x7878)
         );
     }
 

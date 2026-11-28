@@ -51,6 +51,7 @@
 use crate::error::{Error, Result};
 use crate::frf::{ContainerKind, Unpacked};
 use crate::{Compression, Segment, SegmentSource};
+use opentune_checksum::{crc16_arc, crc32};
 
 /// Per-segment output cap for NRV2B / gzip (bounds a decompression bomb).
 pub const MAX_SEGMENT_OUTPUT: usize = 256 * 1024 * 1024;
@@ -489,6 +490,8 @@ pub struct BmwSwe {
     pub segments: Vec<Segment>,
     /// Container-level notes: unverified signature/checksum, overlaps, …
     pub notes: Vec<String>,
+    /// Which on-disk layout this pair was decoded from.
+    pub layout: SweLayout,
 }
 
 impl BmwSwe {
@@ -512,6 +515,11 @@ impl BmwSwe {
 /// `note`, so one bad entry does not hide the others.
 pub fn unpack_pair(xml: &str, bin: &[u8]) -> Result<BmwSwe> {
     let descriptor = parse_descriptor(xml)?;
+    // The newer file-container layout stores the segments as members of a POSIX
+    // ustar archive instead of byte ranges into a flat `.bin`.
+    if is_ustar(bin) {
+        return unpack_file_container(descriptor, bin);
+    }
     let segments = descriptor
         .segments
         .iter()
@@ -522,6 +530,7 @@ pub fn unpack_pair(xml: &str, bin: &[u8]) -> Result<BmwSwe> {
         descriptor,
         segments,
         notes,
+        layout: SweLayout::Classic,
     })
 }
 
@@ -607,6 +616,434 @@ fn decode_segment(fs: &FlashSegment, bin: &[u8]) -> Segment {
         }
     }
     seg
+}
+
+// ===========================================================================
+// Stored-checksum verification (verify-only) and the newer file-container SWE.
+//
+// Provenance — public standards only: CRC-16/ARC and CRC-32/ISO-HDLC (reflected
+// CRCs with the standard check values), the POSIX ustar archive header, gzip
+// (RFC 1952) and bzip2 (including concatenated multi-stream), together with the
+// public PSdZData SWE descriptor layout. Nothing here rewrites a stored value.
+// ===========================================================================
+
+/// Most members a SWE file-container (ustar) archive may hold.
+pub const MAX_MEMBER_COUNT: usize = 8192;
+/// Largest single stored (on-disk) member accepted, before decompression (64 MiB).
+pub const MAX_MEMBER_STORED: usize = 64 * 1024 * 1024;
+/// Largest total decompressed output across all members — a decompression-bomb
+/// guard (512 MiB).
+pub const MAX_TOTAL_UNPACKED: usize = 512 * 1024 * 1024;
+
+/// The on-disk layout a [`BmwSwe`] was decoded from.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SweLayout {
+    /// One flat `.bin`; each `FLASH-SEGMENT` is a `SOURCE-*` byte range into it.
+    /// A per-segment `<CHECKSUM>` is a CRC-16/ARC over the stored bytes.
+    Classic,
+    /// The `.bin` is a POSIX ustar archive; each `FLASH-SEGMENT` maps to one
+    /// member in order. A per-member `<CHECKSUM>` is a CRC-32/ISO-HDLC over the
+    /// stored (pre-decompression) member bytes.
+    FileContainer,
+}
+
+/// The outcome of verifying one stored checksum — a segment's, or the whole
+/// SWE's. Verify-only: nothing is ever rewritten.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum SegmentCheck {
+    /// The computed checksum equals the stored one.
+    Ok,
+    /// The computed checksum differs from the stored one.
+    Mismatch {
+        /// The checksum stored in the descriptor.
+        stored: u32,
+        /// The checksum computed over the covered bytes.
+        computed: u32,
+    },
+    /// Nothing to verify: no stored checksum. An uncompressed classic segment
+    /// carries none (it is covered by the whole-SWE checksum instead); likewise
+    /// when the SWE declares no whole-SWE checksum.
+    Absent,
+    /// A stored checksum exists but must not be enforced. The signature-carrying
+    /// member/segment is reported this way: its stored CRC predates signing, so
+    /// it can never match and a "mismatch" there would be a false alarm. Also
+    /// used when a checksum field is unparseable or its covered bytes are
+    /// unavailable.
+    Unverifiable,
+}
+
+/// The result of [`BmwSwe::verify`]: one [`SegmentCheck`] per `FLASH-SEGMENT`
+/// (descriptor order) plus the whole-SWE checksum.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct SweVerification {
+    /// Per-segment outcome, in descriptor order.
+    pub segments: Vec<SegmentCheck>,
+    /// The whole-SWE checksum ([`SegmentCheck::Absent`] when none is declared).
+    pub whole: SegmentCheck,
+}
+
+/// Whether this entry is the signature-carrying member/segment, whose stored CRC
+/// predates signing and so is never enforced.
+///
+/// Clean-room heuristic: its `SHORT-NAME` or `LONG-NAME` contains "signature"
+/// (case-insensitive). No public source pins the signature member by position,
+/// so it is matched by name; any other segment is verified normally.
+fn is_signature_segment(fs: &FlashSegment) -> bool {
+    [fs.short_name.as_deref(), fs.long_name.as_deref()]
+        .into_iter()
+        .flatten()
+        .any(|n| n.to_ascii_lowercase().contains("signature"))
+}
+
+/// Parse a `<CHECKSUM>` / whole-SWE `Value` hex string (4 hex = CRC-16, 8 hex =
+/// CRC-32), with or without a `0x` prefix. `None` on any non-hex byte or when it
+/// is longer than 32 bits.
+fn parse_checksum_hex(text: &str) -> Option<u32> {
+    let t = text.trim();
+    let t = t
+        .strip_prefix("0x")
+        .or_else(|| t.strip_prefix("0X"))
+        .unwrap_or(t);
+    if t.is_empty() || t.len() > 8 || !t.chars().all(|c| c.is_ascii_hexdigit()) {
+        return None;
+    }
+    u32::from_str_radix(t, 16).ok()
+}
+
+/// The whole-SWE checksum: the `Checksum` SDG names `CRC16` (CRC-16/ARC) or
+/// `CRC32` (CRC-32/ISO-HDLC); it covers the unpacked segment data concatenated
+/// in descriptor order. [`SegmentCheck::Absent`] when the SWE declares none.
+fn whole_swe_check(desc: &SweDescriptor, unpacked: &[u8]) -> SegmentCheck {
+    let Some(g) = desc.sdg("Checksum") else {
+        return SegmentCheck::Absent;
+    };
+    let (Some(mode), Some(value)) = (g.get("Mode"), g.get("Value")) else {
+        return SegmentCheck::Absent;
+    };
+    let Some(stored) = parse_checksum_hex(value) else {
+        return SegmentCheck::Unverifiable;
+    };
+    let computed = match mode.trim().to_ascii_uppercase().as_str() {
+        "CRC16" => u32::from(crc16_arc(unpacked)),
+        "CRC32" => crc32(unpacked),
+        _ => return SegmentCheck::Unverifiable,
+    };
+    if computed == stored {
+        SegmentCheck::Ok
+    } else {
+        SegmentCheck::Mismatch { stored, computed }
+    }
+}
+
+impl BmwSwe {
+    /// Verify every segment's stored checksum and the whole-SWE checksum.
+    ///
+    /// `bin` is the same `.bin` the pair was decoded from. Verify-only: no value
+    /// is rewritten. Per segment:
+    ///
+    /// * **Classic** — the 4-hex `<CHECKSUM>` is a CRC-16/ARC over the stored
+    ///   (on-disk, i.e. compressed if compressed) segment bytes. An uncompressed
+    ///   segment with no `<CHECKSUM>` is [`SegmentCheck::Absent`] (covered by the
+    ///   whole-SWE checksum instead).
+    /// * **File-container** — the 8-hex `<CHECKSUM>` is a CRC-32/ISO-HDLC over
+    ///   the stored (pre-decompression) member bytes.
+    ///
+    /// The signature-carrying segment is always [`SegmentCheck::Unverifiable`]
+    /// (its CRC predates signing), never enforced. The whole-SWE checksum covers
+    /// the unpacked data concatenated in descriptor order.
+    pub fn verify(&self, bin: &[u8]) -> SweVerification {
+        let segments = match self.layout {
+            SweLayout::Classic => self.verify_classic_segments(bin),
+            SweLayout::FileContainer => self.verify_file_container_segments(bin),
+        };
+        let mut unpacked = Vec::new();
+        for s in &self.segments {
+            unpacked.extend_from_slice(&s.data);
+        }
+        SweVerification {
+            segments,
+            whole: whole_swe_check(&self.descriptor, &unpacked),
+        }
+    }
+
+    fn verify_classic_segments(&self, bin: &[u8]) -> Vec<SegmentCheck> {
+        self.descriptor
+            .segments
+            .iter()
+            .map(|fs| {
+                let Some(text) = fs.checksum.as_deref() else {
+                    return SegmentCheck::Absent;
+                };
+                if is_signature_segment(fs) {
+                    return SegmentCheck::Unverifiable;
+                }
+                let Some(stored) = parse_checksum_hex(text) else {
+                    return SegmentCheck::Unverifiable;
+                };
+                let bytes = usize::try_from(fs.source_start)
+                    .ok()
+                    .zip(usize::try_from(fs.source_end).ok())
+                    .and_then(|(s, e)| bin.get(s..=e));
+                match bytes {
+                    Some(b) => {
+                        let computed = u32::from(crc16_arc(b));
+                        if computed == stored {
+                            SegmentCheck::Ok
+                        } else {
+                            SegmentCheck::Mismatch { stored, computed }
+                        }
+                    }
+                    None => SegmentCheck::Unverifiable,
+                }
+            })
+            .collect()
+    }
+
+    fn verify_file_container_segments(&self, bin: &[u8]) -> Vec<SegmentCheck> {
+        let members = ustar_members(bin).unwrap_or_default();
+        self.descriptor
+            .segments
+            .iter()
+            .enumerate()
+            .map(|(i, fs)| {
+                let Some(text) = fs.checksum.as_deref() else {
+                    return SegmentCheck::Absent;
+                };
+                if is_signature_segment(fs) {
+                    return SegmentCheck::Unverifiable;
+                }
+                let Some(stored) = parse_checksum_hex(text) else {
+                    return SegmentCheck::Unverifiable;
+                };
+                match members
+                    .get(i)
+                    .and_then(|m| bin.get(m.offset..m.offset + m.len))
+                {
+                    Some(b) => {
+                        let computed = crc32(b);
+                        if computed == stored {
+                            SegmentCheck::Ok
+                        } else {
+                            SegmentCheck::Mismatch { stored, computed }
+                        }
+                    }
+                    None => SegmentCheck::Unverifiable,
+                }
+            })
+            .collect()
+    }
+}
+
+/// A located ustar archive member: its name and the span of its stored bytes.
+struct UstarMember {
+    name: String,
+    offset: usize,
+    len: usize,
+}
+
+/// True when `bin` begins with a POSIX ustar header (the `ustar` magic at the
+/// documented offset in the first 512-byte header block).
+pub fn is_ustar(bin: &[u8]) -> bool {
+    bin.len() >= 512 && &bin[257..262] == b"ustar"
+}
+
+/// Parse a tar octal numeric field (leading spaces allowed, terminated by a
+/// space or NUL). `None` when there is no octal digit or it overflows `u64`.
+fn parse_octal(field: &[u8]) -> Option<u64> {
+    let digits: Vec<u8> = field
+        .iter()
+        .copied()
+        .skip_while(|&b| b == b' ' || b == 0)
+        .take_while(|&b| (b'0'..=b'7').contains(&b))
+        .collect();
+    if digits.is_empty() {
+        return None;
+    }
+    let mut v = 0u64;
+    for b in digits {
+        v = v.checked_mul(8)?.checked_add(u64::from(b - b'0'))?;
+    }
+    Some(v)
+}
+
+/// The member name from a ustar header's 100-byte name field (NUL-terminated).
+/// The 155-byte `prefix` field is deliberately ignored: SWE members use short
+/// names, and a member name is NEVER treated as a filesystem path.
+fn ustar_name(header: &[u8]) -> String {
+    let name = &header[0..100];
+    let end = name.iter().position(|&b| b == 0).unwrap_or(name.len());
+    String::from_utf8_lossy(&name[..end]).into_owned()
+}
+
+/// Read every regular-file member of a ustar archive, in order. Hand-rolled and
+/// fully bounds-checked; it NEVER writes to the filesystem and never treats a
+/// member name as a path. Caps: [`MAX_MEMBER_COUNT`] members, [`MAX_MEMBER_STORED`]
+/// bytes per member.
+fn ustar_members(bin: &[u8]) -> Result<Vec<UstarMember>> {
+    let mut members = Vec::new();
+    let mut pos = 0usize;
+    while pos + 512 <= bin.len() {
+        let header = &bin[pos..pos + 512];
+        // A zero header block marks the end of the archive.
+        if header.iter().all(|&b| b == 0) {
+            break;
+        }
+        if &header[257..262] != b"ustar" {
+            return Err(Error::Archive(format!(
+                "member #{} at {:#x}: missing ustar magic",
+                members.len(),
+                pos
+            )));
+        }
+        if members.len() >= MAX_MEMBER_COUNT {
+            return Err(Error::Archive(format!(
+                "archive has more than {MAX_MEMBER_COUNT} members"
+            )));
+        }
+        let size = parse_octal(&header[124..136])
+            .ok_or_else(|| Error::Archive(format!("member #{}: bad size field", members.len())))?;
+        let size = usize::try_from(size)
+            .ok()
+            .filter(|&s| s <= MAX_MEMBER_STORED)
+            .ok_or_else(|| {
+                Error::Archive(format!(
+                    "member #{}: size exceeds the {MAX_MEMBER_STORED:#x}-byte limit",
+                    members.len()
+                ))
+            })?;
+        let data = pos + 512;
+        let padded = size
+            .checked_add(511)
+            .map(|v| v & !511usize)
+            .filter(|&p| data.checked_add(p).map(|e| e <= bin.len()).unwrap_or(false))
+            .ok_or_else(|| {
+                Error::Archive(format!(
+                    "member #{}: data (size {size:#x}) runs past the {}-byte archive",
+                    members.len(),
+                    bin.len()
+                ))
+            })?;
+        let typeflag = header[156];
+        // Regular-file members only ('0' or NUL typeflag); skip anything else.
+        if typeflag == b'0' || typeflag == 0 {
+            members.push(UstarMember {
+                name: ustar_name(header),
+                offset: data,
+                len: size,
+            });
+        }
+        pos = data + padded;
+    }
+    Ok(members)
+}
+
+/// Member compression inferred from its name suffix.
+#[derive(Clone, Copy)]
+enum MemberCodec {
+    Stored,
+    Gzip,
+    Bzip2,
+}
+
+fn member_codec(name: &str) -> MemberCodec {
+    if name.ends_with(".gz") {
+        MemberCodec::Gzip
+    } else if name.ends_with(".bz2") {
+        MemberCodec::Bzip2
+    } else {
+        MemberCodec::Stored
+    }
+}
+
+/// Decode a SWE **file-container**: the `.bin` is a ustar archive, one member per
+/// `FLASH-SEGMENT` in order. Members are `gz` (single-member gzip) or `bz2`
+/// (bzip2, possibly multi-stream) by name suffix, else stored. Total decompressed
+/// output is bounded by [`MAX_TOTAL_UNPACKED`].
+fn unpack_file_container(descriptor: SweDescriptor, bin: &[u8]) -> Result<BmwSwe> {
+    let members = ustar_members(bin)?;
+    let mut segments = Vec::with_capacity(descriptor.segments.len());
+    let mut total_unpacked = 0usize;
+
+    for (i, fs) in descriptor.segments.iter().enumerate() {
+        let mut seg = Segment {
+            id: fs.id(),
+            address: None,
+            data: Vec::new(),
+            compression: Compression::None,
+            method: "ustar".to_string(),
+            source: SegmentSource::BmwSwe,
+            decoded: false,
+            note: None,
+        };
+        let Some(member) = members.get(i) else {
+            seg.note = Some(format!(
+                "no archive member for FLASH-SEGMENT #{i} (archive has {} members)",
+                members.len()
+            ));
+            segments.push(seg);
+            continue;
+        };
+        let stored = &bin[member.offset..member.offset + member.len];
+        let codec = member_codec(&member.name);
+        seg.method = match codec {
+            MemberCodec::Stored => "ustar/stored".into(),
+            MemberCodec::Gzip => "ustar/gz".into(),
+            MemberCodec::Bzip2 => "ustar/bz2".into(),
+        };
+        seg.compression = match codec {
+            MemberCodec::Stored => Compression::None,
+            MemberCodec::Gzip => Compression::Gzip,
+            MemberCodec::Bzip2 => Compression::Bzip2,
+        };
+        let budget = MAX_TOTAL_UNPACKED.saturating_sub(total_unpacked);
+        let decoded = match codec {
+            MemberCodec::Stored => Ok(stored.to_vec()),
+            MemberCodec::Gzip => crate::compress::decompress_gzip(stored, budget),
+            MemberCodec::Bzip2 => crate::compress::decompress_bzip2(stored, budget),
+        };
+        match decoded {
+            Ok(data) => {
+                total_unpacked = total_unpacked.saturating_add(data.len());
+                seg.data = data;
+                seg.decoded = true;
+                // The member name without its compression suffix is the
+                // segment's LONG-NAME; note any disagreement for the reviewer.
+                let payload = member
+                    .name
+                    .strip_suffix(".gz")
+                    .or_else(|| member.name.strip_suffix(".bz2"))
+                    .unwrap_or(&member.name);
+                if let Some(ln) = fs.long_name.as_deref() {
+                    if ln != payload {
+                        seg.note = Some(format!(
+                            "LONG-NAME '{ln}' does not match archive member '{}'",
+                            member.name
+                        ));
+                    }
+                }
+            }
+            Err(e) => {
+                seg.data = stored.to_vec();
+                seg.note = Some(format!("decode failed ({e}); raw member bytes kept"));
+            }
+        }
+        segments.push(seg);
+    }
+
+    let mut notes = descriptor.notes();
+    if members.len() != descriptor.segments.len() {
+        notes.push(format!(
+            "archive has {} members but the descriptor lists {} FLASH-SEGMENT entries",
+            members.len(),
+            descriptor.segments.len()
+        ));
+    }
+    Ok(BmwSwe {
+        descriptor,
+        segments,
+        notes,
+        layout: SweLayout::FileContainer,
+    })
 }
 
 #[cfg(test)]

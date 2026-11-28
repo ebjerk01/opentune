@@ -37,6 +37,9 @@ pub enum Error {
     BadHex(String),
     /// Malformed compressed or container data (e.g. a broken NRV2B stream).
     Corrupt(String),
+    /// A malformed ustar archive header or member in a BMW SWE file-container
+    /// (bad field, length or count). Carries only a description — never bytes.
+    Archive(String),
     /// A caller's key file could not be read. Only the path is reported, never
     /// any key bytes.
     KeyFile {
@@ -82,6 +85,7 @@ impl fmt::Display for Error {
             Error::Zip(s) => write!(f, "zip error: {s}"),
             Error::BadHex(s) => write!(f, "bad hex data: {s}"),
             Error::Corrupt(s) => write!(f, "corrupt data: {s}"),
+            Error::Archive(s) => write!(f, "archive error: {s}"),
             Error::KeyFile { path, source } => write!(f, "read key file {path}: {source}"),
             Error::KeyLength {
                 what,

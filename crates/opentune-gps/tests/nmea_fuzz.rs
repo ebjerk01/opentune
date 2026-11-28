@@ -164,15 +164,15 @@ fn check_accepted(line: &str) {
         assert!(tm.ms_of_day() < 86_401_000);
     }
     let pos_ok = |p: Option<(f64, f64)>| {
-        p.map_or(true, |(a, o)| {
+        p.is_none_or(|(a, o)| {
             a.is_finite()
                 && o.is_finite()
                 && (-90.0..=90.0).contains(&a)
                 && (-180.0..=180.0).contains(&o)
         })
     };
-    let course_ok = |c: Option<f64>| c.map_or(true, |c| (0.0..=360.0).contains(&c));
-    let speed_ok = |s: Option<f64>| s.map_or(true, |s| s.is_finite() && s >= 0.0);
+    let course_ok = |c: Option<f64>| c.is_none_or(|c| (0.0..=360.0).contains(&c));
+    let speed_ok = |s: Option<f64>| s.is_none_or(|s| s.is_finite() && s >= 0.0);
     match &p.body {
         Body::Rmc(r) => {
             assert!(pos_ok(r.position) && course_ok(r.course_deg) && speed_ok(r.speed_knots));
@@ -189,12 +189,12 @@ fn check_accepted(line: &str) {
         }
         Body::Gga(g) => {
             assert!(pos_ok(g.position) && speed_ok(g.hdop));
-            assert!(g.quality.map_or(true, |q| q <= 8));
-            assert!(g.alt_m.map_or(true, f64::is_finite));
+            assert!(g.quality.is_none_or(|q| q <= 8));
+            assert!(g.alt_m.is_none_or(f64::is_finite));
         }
         Body::Vtg(v) => {
             assert!(course_ok(v.course_deg) && speed_ok(v.speed_knots) && speed_ok(v.speed_kmh));
-            assert!(v.kmh().map_or(true, |k| k.is_finite() && k >= 0.0));
+            assert!(v.kmh().is_none_or(|k| k.is_finite() && k >= 0.0));
         }
     }
 }
@@ -279,7 +279,7 @@ fn chunking_does_not_change_the_lines() {
             stream.extend_from_slice(r.pick(&[&b"\r\n"[..], b"\n", b"\r", b""]));
             if r.below(10) == 0 {
                 // A run of noise longer than any sentence.
-                stream.extend(std::iter::repeat(b'x').take(150 + r.below(100) as usize));
+                stream.extend(std::iter::repeat_n(b'x', 150 + r.below(100) as usize));
             }
         }
         let mut one = LineAssembler::new();

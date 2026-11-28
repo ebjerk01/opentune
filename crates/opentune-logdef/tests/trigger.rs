@@ -138,7 +138,7 @@ fn fuzz_evaluator_invariants() {
                             "seed {seed}: row outside a window"
                         );
                         assert!(
-                            emitted.last().map_or(true, |l| *l < r),
+                            emitted.last().is_none_or(|l| *l < r),
                             "seed {seed}: row {r} written twice or out of order"
                         );
                         emitted.push(r);

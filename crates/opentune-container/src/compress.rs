@@ -38,6 +38,9 @@ pub enum Compression {
     Nrv2b,
     /// gzip (BMW SWE segments whose `COMPRESSION-METHOD` is `gz`).
     Gzip,
+    /// bzip2, including concatenated multi-stream (BMW SWE file-container `.bz2`
+    /// members). Pure-Rust decoder. See [`decompress_bzip2`].
+    Bzip2,
 }
 
 impl Compression {
@@ -69,6 +72,7 @@ impl Compression {
             Compression::LegacySimos => decompress_legacy_simos(data)?,
             Compression::Nrv2b => crate::nrv2b::decompress_nrv2b_8(data, cap(out_size))?,
             Compression::Gzip => decompress_gzip(data, cap(out_size))?,
+            Compression::Bzip2 => decompress_bzip2(data, cap(out_size))?,
         };
         if out_size != 0 && self != Compression::None && out.len() != out_size {
             return Err(Error::SizeMismatch {
@@ -100,6 +104,25 @@ pub fn decompress_gzip(data: &[u8], cap: usize) -> Result<Vec<u8>> {
     if out.len() > cap {
         return Err(Error::Corrupt(format!(
             "gzip output exceeds the {cap:#x}-byte limit"
+        )));
+    }
+    Ok(out)
+}
+
+/// bunzip2 `data`, refusing output larger than `cap` bytes. Handles concatenated
+/// (multi-stream) bzip2 by decoding every stream, via a pure-Rust decoder (no C).
+/// The output is bounded by a reader cap, so a decompression bomb cannot exhaust
+/// memory.
+pub fn decompress_bzip2(data: &[u8], cap: usize) -> Result<Vec<u8>> {
+    use std::io::Read;
+    let mut out = Vec::new();
+    bzip2::read::MultiBzDecoder::new(data)
+        .take(cap as u64 + 1)
+        .read_to_end(&mut out)
+        .map_err(|e| Error::Corrupt(format!("bzip2: {e}")))?;
+    if out.len() > cap {
+        return Err(Error::Corrupt(format!(
+            "bzip2 output exceeds the {cap:#x}-byte limit"
         )));
     }
     Ok(out)

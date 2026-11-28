@@ -137,7 +137,7 @@ fn check_frame(f: &LogFrame) {
         "{f:?}"
     );
     assert!(f.data.len() <= 64, "{f:?}");
-    assert!(f.ts.map_or(true, f64::is_finite), "{f:?}");
+    assert!(f.ts.is_none_or(f64::is_finite), "{f:?}");
 }
 
 #[test]

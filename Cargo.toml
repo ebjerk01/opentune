@@ -64,7 +64,7 @@ edition = "2021"
 license = "GPL-3.0-or-later"
 repository = "https://github.com/ebjerk01/opentune"
 authors = ["OpenTune contributors"]
-rust-version = "1.75"
+rust-version = "1.82"
 
 [workspace.dependencies]
 thiserror = "1"

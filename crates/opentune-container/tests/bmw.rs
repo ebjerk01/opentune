@@ -5,7 +5,10 @@
 //! The descriptor shape follows the public examples cited in
 //! docs/BMW-CONTAINERS.md.
 
-use opentune_container::bmw::{self, CompressionStatus, ProcessClass, SweName};
+use opentune_checksum::{crc16_arc, crc32};
+use opentune_container::bmw::{
+    self, is_ustar, CompressionStatus, ProcessClass, SegmentCheck, SweLayout, SweName,
+};
 use opentune_container::nrv2b::compress_nrv2b_8;
 use opentune_container::{
     detect, flatten, unpack, Compression, ContainerKind, InputFormat, Keys, SegmentSource,
@@ -243,4 +246,217 @@ fn file_names() {
             .class,
         ProcessClass::Cafd
     );
+}
+
+// ---------------------------------------------------------------------------
+// Checksum verification (verify-only) and the newer ustar file-container.
+// All fixtures synthetic; CRC check values pin the algorithms in the checksum
+// crate's own tests (CRC-16/ARC 0xBB3D, CRC-32/ISO-HDLC 0xCBF43926).
+// ---------------------------------------------------------------------------
+
+fn bz2(data: &[u8]) -> Vec<u8> {
+    let mut e = bzip2::write::BzEncoder::new(Vec::new(), bzip2::Compression::default());
+    e.write_all(data).unwrap();
+    e.finish().unwrap()
+}
+
+/// Build a minimal, valid POSIX ustar archive from `(name, stored-bytes)` members.
+fn ustar_archive(members: &[(&str, &[u8])]) -> Vec<u8> {
+    let mut out = Vec::new();
+    for (name, data) in members {
+        let mut h = [0u8; 512];
+        let nb = name.as_bytes();
+        h[..nb.len()].copy_from_slice(nb);
+        h[100..107].copy_from_slice(b"0000644"); // mode
+        let size = format!("{:011o}", data.len());
+        h[124..135].copy_from_slice(size.as_bytes());
+        h[135] = b' ';
+        h[156] = b'0'; // regular file
+        h[257..263].copy_from_slice(b"ustar\0");
+        h[263..265].copy_from_slice(b"00");
+        // Header checksum (our reader ignores it; set for realism).
+        for b in &mut h[148..156] {
+            *b = b' ';
+        }
+        let sum: u32 = h.iter().map(|&b| b as u32).sum();
+        h[148..154].copy_from_slice(format!("{sum:06o}").as_bytes());
+        h[154] = 0;
+        h[155] = b' ';
+        out.extend_from_slice(&h);
+        out.extend_from_slice(data);
+        let pad = (512 - data.len() % 512) % 512;
+        out.extend(std::iter::repeat(0).take(pad));
+    }
+    out.extend(std::iter::repeat(0).take(1024)); // two zero blocks
+    out
+}
+
+#[test]
+fn verifies_classic_checksums() {
+    let h = payload(0x20, 11); // seg0: uncompressed, no CHECKSUM -> Absent
+    let plain1 = payload(0x100, 22); // seg1: gz, CHECKSUM over stored gz bytes -> Ok
+    let s2 = payload(0x10, 33); // seg2: uncompressed, wrong CHECKSUM -> Mismatch
+    let sig = payload(0x10, 44); // seg3: signature -> Unverifiable
+    let gz1 = gzip(&plain1);
+
+    let mut bin = Vec::new();
+    let s0_start = bin.len();
+    bin.extend(&h);
+    let s0_end = bin.len() - 1;
+    let s1_start = bin.len();
+    bin.extend(&gz1);
+    let s1_end = bin.len() - 1;
+    let s2_start = bin.len();
+    bin.extend(&s2);
+    let s2_end = bin.len() - 1;
+    let s3_start = bin.len();
+    bin.extend(&sig);
+    let s3_end = bin.len() - 1;
+
+    let ck1 = crc16_arc(&gz1);
+    let ck2_real = crc16_arc(&s2);
+    let ck2_wrong = ck2_real.wrapping_add(1);
+    let ck3 = crc16_arc(&sig); // correct value, but a signature segment is never enforced
+
+    let mut unpacked = Vec::new();
+    unpacked.extend(&h);
+    unpacked.extend(&plain1);
+    unpacked.extend(&s2);
+    unpacked.extend(&sig);
+    let whole = crc32(&unpacked);
+
+    let xml = format!(
+        r#"<BINARY-FLASHBLOCK>
+  <SDGS><SDG><SDG-CAPTION><SHORT-NAME>Checksum</SHORT-NAME></SDG-CAPTION>
+    <SD SI="Mode">CRC32</SD><SD SI="Value">{whole:08X}</SD></SDG></SDGS>
+  <FLASH-SEGMENTS>
+   <FLASH-SEGMENT COMPRESSION-STATUS="UNCOMPRESSED">
+    <SOURCE-START-ADDRESS>{s0_start:X}</SOURCE-START-ADDRESS><SOURCE-END-ADDRESS>{s0_end:X}</SOURCE-END-ADDRESS>
+    <TARGET-START-ADDRESS>0</TARGET-START-ADDRESS><TARGET-END-ADDRESS>{t0:X}</TARGET-END-ADDRESS></FLASH-SEGMENT>
+   <FLASH-SEGMENT COMPRESSION-STATUS="COMPRESSED"><COMPRESSION-METHOD>gz</COMPRESSION-METHOD>
+    <SOURCE-START-ADDRESS>{s1_start:X}</SOURCE-START-ADDRESS><SOURCE-END-ADDRESS>{s1_end:X}</SOURCE-END-ADDRESS>
+    <TARGET-START-ADDRESS>1000</TARGET-START-ADDRESS><TARGET-END-ADDRESS>{t1:X}</TARGET-END-ADDRESS>
+    <CHECKSUM>{ck1:04X}</CHECKSUM></FLASH-SEGMENT>
+   <FLASH-SEGMENT COMPRESSION-STATUS="UNCOMPRESSED">
+    <SOURCE-START-ADDRESS>{s2_start:X}</SOURCE-START-ADDRESS><SOURCE-END-ADDRESS>{s2_end:X}</SOURCE-END-ADDRESS>
+    <TARGET-START-ADDRESS>2000</TARGET-START-ADDRESS><TARGET-END-ADDRESS>{t2:X}</TARGET-END-ADDRESS>
+    <CHECKSUM>{ck2_wrong:04X}</CHECKSUM></FLASH-SEGMENT>
+   <FLASH-SEGMENT COMPRESSION-STATUS="UNCOMPRESSED"><LONG-NAME>signature</LONG-NAME>
+    <SOURCE-START-ADDRESS>{s3_start:X}</SOURCE-START-ADDRESS><SOURCE-END-ADDRESS>{s3_end:X}</SOURCE-END-ADDRESS>
+    <TARGET-START-ADDRESS>3000</TARGET-START-ADDRESS><TARGET-END-ADDRESS>{t3:X}</TARGET-END-ADDRESS>
+    <CHECKSUM>{ck3:04X}</CHECKSUM></FLASH-SEGMENT>
+  </FLASH-SEGMENTS></BINARY-FLASHBLOCK>"#,
+        t0 = h.len() - 1,
+        t1 = 0x1000 + plain1.len() - 1,
+        t2 = 0x2000 + s2.len() - 1,
+        t3 = 0x3000 + sig.len() - 1,
+    );
+
+    let swe = bmw::unpack_pair(&xml, &bin).unwrap();
+    assert_eq!(swe.layout, SweLayout::Classic);
+    let v = swe.verify(&bin);
+    assert_eq!(v.segments[0], SegmentCheck::Absent);
+    assert_eq!(v.segments[1], SegmentCheck::Ok);
+    assert_eq!(
+        v.segments[2],
+        SegmentCheck::Mismatch {
+            stored: u32::from(ck2_wrong),
+            computed: u32::from(ck2_real),
+        }
+    );
+    assert_eq!(v.segments[3], SegmentCheck::Unverifiable);
+    assert_eq!(v.whole, SegmentCheck::Ok);
+}
+
+#[test]
+fn decodes_and_verifies_file_container() {
+    let p0 = payload(0x400, 101);
+    let p1a = payload(0x300, 202);
+    let p1b = payload(0x180, 203); // second bzip2 stream -> MULTI-STREAM member
+    let p2 = payload(0x80, 204);
+    let sig = payload(0x40, 205);
+
+    let m0 = gzip(&p0);
+    let mut m1 = bz2(&p1a);
+    m1.extend(bz2(&p1b)); // concatenated bzip2 streams
+    let m2 = p2.clone(); // stored (no compression suffix)
+    let msig = sig.clone();
+
+    let archive = ustar_archive(&[
+        ("fw0.gz", &m0),
+        ("fw1.bz2", &m1),
+        ("fw2", &m2),
+        ("signature.bin", &msig),
+    ]);
+    assert!(is_ustar(&archive));
+
+    let ck0 = crc32(&m0);
+    let ck1 = crc32(&m1);
+    let ck2_real = crc32(&m2);
+    let ck2_wrong = ck2_real.wrapping_add(1);
+    let cksig = crc32(&msig); // correct, but signature -> Unverifiable
+
+    let mut p1 = p1a.clone();
+    p1.extend(&p1b);
+    let mut unpacked = Vec::new();
+    unpacked.extend(&p0);
+    unpacked.extend(&p1);
+    unpacked.extend(&p2);
+    unpacked.extend(&sig);
+    let whole = crc16_arc(&unpacked);
+
+    let seg = |idx: usize, stored_len: usize, long: &str, ck: String| {
+        format!(
+            r#"<FLASH-SEGMENT><LONG-NAME>{long}</LONG-NAME>
+    <SOURCE-START-ADDRESS>0</SOURCE-START-ADDRESS><SOURCE-END-ADDRESS>0</SOURCE-END-ADDRESS>
+    <TARGET-START-ADDRESS>{idx:X}</TARGET-START-ADDRESS><TARGET-END-ADDRESS>{end:X}</TARGET-END-ADDRESS>
+    <CHECKSUM>{ck}</CHECKSUM></FLASH-SEGMENT>"#,
+            end = idx + stored_len - 1,
+        )
+    };
+    let xml = format!(
+        r#"<BINARY-FLASHBLOCK>
+  <SDGS><SDG><SDG-CAPTION><SHORT-NAME>Checksum</SHORT-NAME></SDG-CAPTION>
+    <SD SI="Mode">CRC16</SD><SD SI="Value">{whole:04X}</SD></SDG></SDGS>
+  <FLASH-SEGMENTS>{}{}{}{}</FLASH-SEGMENTS></BINARY-FLASHBLOCK>"#,
+        seg(0, m0.len(), "fw0", format!("{ck0:08X}")),
+        seg(1, m1.len(), "fw1", format!("{ck1:08X}")),
+        seg(2, m2.len(), "fw2", format!("{ck2_wrong:08X}")),
+        seg(3, msig.len(), "signature.bin", format!("{cksig:08X}")),
+    );
+
+    let swe = bmw::unpack_pair(&xml, &archive).unwrap();
+    assert_eq!(swe.layout, SweLayout::FileContainer);
+    assert_eq!(swe.segments[0].data, p0);
+    assert_eq!(swe.segments[0].compression, Compression::Gzip);
+    assert_eq!(swe.segments[1].data, p1); // multi-stream bz2 fully decoded
+    assert_eq!(swe.segments[1].compression, Compression::Bzip2);
+    assert_eq!(swe.segments[2].data, p2);
+    assert!(swe.segments.iter().all(|s| s.decoded), "all members decode");
+
+    let v = swe.verify(&archive);
+    assert_eq!(v.segments[0], SegmentCheck::Ok);
+    assert_eq!(v.segments[1], SegmentCheck::Ok);
+    assert_eq!(
+        v.segments[2],
+        SegmentCheck::Mismatch {
+            stored: ck2_wrong,
+            computed: ck2_real,
+        }
+    );
+    assert_eq!(v.segments[3], SegmentCheck::Unverifiable);
+    assert_eq!(v.whole, SegmentCheck::Ok);
+}
+
+#[test]
+fn rejects_malformed_ustar() {
+    // A size field that runs past the archive end (here: over the per-member cap)
+    // is refused with an archive error, not a panic.
+    let mut archive = ustar_archive(&[("fw0", &payload(0x100, 7))]);
+    archive[124..136].copy_from_slice(b"77777777777 ");
+    let xml = r#"<BINARY-FLASHBLOCK><FLASH-SEGMENTS><FLASH-SEGMENT>
+      <SOURCE-START-ADDRESS>0</SOURCE-START-ADDRESS><SOURCE-END-ADDRESS>0</SOURCE-END-ADDRESS>
+      <TARGET-START-ADDRESS>0</TARGET-START-ADDRESS><TARGET-END-ADDRESS>0</TARGET-END-ADDRESS>
+      </FLASH-SEGMENT></FLASH-SEGMENTS></BINARY-FLASHBLOCK>"#;
+    assert!(bmw::unpack_pair(xml, &archive).is_err());
 }
