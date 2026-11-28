@@ -37,6 +37,24 @@ pub enum Error {
     BadHex(String),
     /// Malformed compressed or container data (e.g. a broken NRV2B stream).
     Corrupt(String),
+    /// A caller's key file could not be read. Only the path is reported, never
+    /// any key bytes.
+    KeyFile {
+        /// The path that failed to read.
+        path: String,
+        /// The underlying I/O error.
+        source: std::io::Error,
+    },
+    /// A caller's key file was the wrong size for its role. Only the role and
+    /// the byte lengths are reported, never any key bytes.
+    KeyLength {
+        /// Which key or table (e.g. `"DSG table"`).
+        what: &'static str,
+        /// Required length in bytes.
+        expected: usize,
+        /// Actual length in bytes.
+        got: usize,
+    },
 }
 
 impl fmt::Display for Error {
@@ -64,11 +82,24 @@ impl fmt::Display for Error {
             Error::Zip(s) => write!(f, "zip error: {s}"),
             Error::BadHex(s) => write!(f, "bad hex data: {s}"),
             Error::Corrupt(s) => write!(f, "corrupt data: {s}"),
+            Error::KeyFile { path, source } => write!(f, "read key file {path}: {source}"),
+            Error::KeyLength {
+                what,
+                expected,
+                got,
+            } => write!(f, "{what} must be {expected} bytes, got {got}"),
         }
     }
 }
 
-impl std::error::Error for Error {}
+impl std::error::Error for Error {
+    fn source(&self) -> Option<&(dyn std::error::Error + 'static)> {
+        match self {
+            Error::KeyFile { source, .. } => Some(source),
+            _ => None,
+        }
+    }
+}
 
 /// Crate result alias.
 pub type Result<T> = std::result::Result<T, Error>;
