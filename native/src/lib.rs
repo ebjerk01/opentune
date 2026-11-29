@@ -24,6 +24,7 @@ mod settings;
 mod shell;
 pub mod theme;
 pub mod transfer;
+mod updater;
 mod views;
 pub mod widgets;
 

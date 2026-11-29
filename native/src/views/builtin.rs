@@ -13,7 +13,8 @@
 
 use super::{
     actuator, adaptation, analyze, autoscan, candump, coding, compare, dashboard, debug,
-    diagnostics, drive, guide, haldex, inspection, livelog, sa2, service, ts, utilities, wizard,
+    diagnostics, drive, guide, haldex, inspection, livelog, sa2, service, ts, updates, utilities,
+    wizard,
 };
 use crate::host::{bench_channel, BuildChannel, NativeView, Tier};
 
@@ -40,6 +41,7 @@ const REGISTRY: &[(Tier, Create)] = &[
     (sa2::TIER, sa2::create),
     (guide::TIER, guide::create),
     (diagnostics::TIER, diagnostics::create),
+    (updates::TIER, updates::create),
     (debug::TIER, debug::create),
     (wizard::TIER, wizard::create),
 ];
