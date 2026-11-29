@@ -723,6 +723,7 @@ impl DebugView {
                             &host.link(),
                             &self.note,
                             &session::lines(),
+                            &report::log_tail_lines(report::PAYLOAD_LOG_RECORDS),
                         );
                         self.pending = Some(report::prepare(sink, &raw, &report::redact_context()));
                     }

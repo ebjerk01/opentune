@@ -12,8 +12,8 @@
 //! adapter access, whatever the UI does.
 
 use super::{
-    actuator, adaptation, analyze, autoscan, candump, coding, compare, dashboard, debug, drive,
-    guide, haldex, inspection, livelog, sa2, service, ts, utilities, wizard,
+    actuator, adaptation, analyze, autoscan, candump, coding, compare, dashboard, debug,
+    diagnostics, drive, guide, haldex, inspection, livelog, sa2, service, ts, utilities, wizard,
 };
 use crate::host::{bench_channel, BuildChannel, NativeView, Tier};
 
@@ -39,6 +39,7 @@ const REGISTRY: &[(Tier, Create)] = &[
     (utilities::TIER, utilities::create),
     (sa2::TIER, sa2::create),
     (guide::TIER, guide::create),
+    (diagnostics::TIER, diagnostics::create),
     (debug::TIER, debug::create),
     (wizard::TIER, wizard::create),
 ];
