@@ -1,5 +1,5 @@
 // Demo fixtures for the SA2 script panel: a small JS stand-in for the app's SA2
-// interpreter (opentune-sa2) and container extraction, enough to exercise the
+// interpreter (opentune-security) and container extraction, enough to exercise the
 // UI. Preview only. The demo script and container are SYNTHETIC, written for
 // OpenTune's tests (the same bytes as opentune-container's synthetic ODX
 // fixture) — never an OEM script.

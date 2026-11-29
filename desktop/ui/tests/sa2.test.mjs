@@ -30,7 +30,7 @@ function preview() {
 
 test("preview SA2 VM matches the reference vectors", () => {
   const { SA2 } = preview();
-  const text = fs.readFileSync(path.join(REPO, "crates", "opentune-sa2", "tests", "fixtures", "sa2_vectors.txt"), "utf8");
+  const text = fs.readFileSync(path.join(REPO, "crates", "opentune-security", "tests", "fixtures", "sa2_vectors.txt"), "utf8");
   let n = 0, errs = 0;
   for (const line of text.split("\n")) {
     const [body, tag = ""] = line.split("#");

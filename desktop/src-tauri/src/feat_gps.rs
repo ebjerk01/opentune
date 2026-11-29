@@ -187,7 +187,7 @@ mod tests {
         assert!((err - 32.0).abs() < 1e-6, "{err}");
         assert_eq!(gps_fix(None)["samples"].as_array().unwrap().len(), 8);
         // A file that is not NMEA still opens and just never gets a fix.
-        let r = block(gps_open(fixture("../sources.rs"), None)).unwrap();
+        let r = block(gps_open(fixture("../gps_sources.rs"), None)).unwrap();
         assert_eq!(r["kind"], "replay");
         let f = gps_fix(None);
         assert_eq!(f["good"], false);
