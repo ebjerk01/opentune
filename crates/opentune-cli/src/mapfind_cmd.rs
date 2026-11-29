@@ -1,9 +1,9 @@
 //! `opentune findmaps <image>` — the single-file map finder
-//! (`opentune-mapfind`). The two-file diff mode is in `commands/image.rs`
-//! (clustering from `opentune_mapfind::diff`).
+//! (`opentune-definitions`'s mapfind module). The two-file diff mode is in `commands/image.rs`
+//! (clustering from `opentune_definitions::mapfind::diff`).
 use anyhow::{anyhow, Context, Result};
 use clap::Args;
-use opentune_mapfind::{find_maps, match_defs, FindOptions, MapCandidate, MatchKind};
+use opentune_definitions::mapfind::{find_maps, match_defs, FindOptions, MapCandidate, MatchKind};
 use std::path::{Path, PathBuf};
 
 /// Options that only apply when `findmaps` is given a single image.
@@ -34,13 +34,13 @@ pub struct SingleArgs {
 }
 
 fn axis_summary(c: &MapCandidate) -> String {
-    let one = |label: &str, a: &opentune_mapfind::AxisCandidate| {
+    let one = |label: &str, a: &opentune_definitions::mapfind::AxisCandidate| {
         format!(
             "{label} {}x{}..{}{}",
             a.count,
             a.values.first().copied().unwrap_or(0),
             a.values.last().copied().unwrap_or(0),
-            if a.kind == opentune_mapfind::AxisKind::Unknown {
+            if a.kind == opentune_definitions::mapfind::AxisKind::Unknown {
                 String::new()
             } else {
                 format!(" {}?", a.kind.as_str())

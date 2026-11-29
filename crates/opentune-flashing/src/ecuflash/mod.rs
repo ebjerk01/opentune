@@ -31,7 +31,7 @@
 //!
 //! A table's cell scaling resolves to the raw→physical equation (`toexpr` for
 //! EcuFlash, `expression` for RomRaider), which is fitted to a linear
-//! `factor`/`offset` with [`opentune_xdf::math::linear_from_equation`] (the same
+//! `factor`/`offset` with [`opentune_definitions::xdf::math::linear_from_equation`] (the same
 //! fitter the XDF importer uses; the variable is normalized to uppercase `X`
 //! first). A non-linear equation imports **pre-scaled** (factor 1) with a note,
 //! never a silent wrong scale.
@@ -64,7 +64,7 @@
 pub mod fastecu;
 
 use opentune_core::ecudef::{AxisDef, DataType, Endian, MapDef, Scaling};
-use opentune_xdf::math::{linear_from_equation, LinearFit};
+use opentune_definitions::xdf::math::{linear_from_equation, LinearFit};
 use roxmltree::{Document, Node};
 use std::collections::HashMap;
 

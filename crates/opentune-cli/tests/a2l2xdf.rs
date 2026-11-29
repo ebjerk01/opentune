@@ -2,7 +2,7 @@
 //!
 //! They run the compiled `opentune` binary against a small synthetic A2L (no
 //! external fixtures), capture its XDF on stdout, and re-import that XDF with
-//! [`opentune_xdf::parse_xdf`] to prove the maps survive the A2L → XDF → parse
+//! [`opentune_definitions::xdf::parse_xdf`] to prove the maps survive the A2L → XDF → parse
 //! round-trip. They also assert the conversion-loss report on stderr flags the
 //! lossy cases (a map dropped by address rebasing, a non-linear conversion
 //! imported pre-scaled) rather than hiding them.
@@ -147,7 +147,7 @@ fn roundtrip_a2l_to_xdf_and_reimport() {
     let _ = std::fs::remove_file(&a2l);
 
     // --- Re-import the generated XDF and confirm the maps survive. ---
-    let imp = opentune_xdf::parse_xdf(&xdf).expect("re-import generated XDF");
+    let imp = opentune_definitions::xdf::parse_xdf(&xdf).expect("re-import generated XDF");
 
     // Two maps exported; `lowscalar` was dropped because its address < base.
     assert_eq!(imp.maps.len(), 2, "expected boostmap + sensorcurve");
@@ -198,7 +198,7 @@ fn only_filter_excludes_other_maps() {
     ]);
     let _ = std::fs::remove_file(&a2l);
 
-    let imp = opentune_xdf::parse_xdf(&xdf).expect("re-import filtered XDF");
+    let imp = opentune_definitions::xdf::parse_xdf(&xdf).expect("re-import filtered XDF");
     assert_eq!(imp.maps.len(), 1, "only boostmap matches --only boost");
     assert_eq!(imp.maps[0].name, "boostmap");
 

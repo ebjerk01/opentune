@@ -9,7 +9,7 @@
 use crate::host::{FeedEvent, FeedValue, LiveSpec};
 use crate::theme::Tone;
 use crate::widgets::caps::Need;
-use opentune_logdef::LINK_PARAM_ID;
+use opentune_definitions::logdef::LINK_PARAM_ID;
 use serde::Deserialize;
 use serde_json::Value;
 use std::collections::{HashMap, VecDeque};
@@ -65,8 +65,8 @@ impl Row {
     }
 
     /// A logdef sample (GPS speed-error input).
-    pub fn sample(&self) -> opentune_logdef::Sample {
-        opentune_logdef::Sample {
+    pub fn sample(&self) -> opentune_definitions::logdef::Sample {
+        opentune_definitions::logdef::Sample {
             param_id: self.param_id.clone(),
             name: self.name.clone(),
             raw: self.raw,
@@ -77,7 +77,7 @@ impl Row {
         }
     }
 
-    pub fn from_sample(s: &opentune_logdef::Sample) -> Self {
+    pub fn from_sample(s: &opentune_definitions::logdef::Sample) -> Self {
         Row {
             param_id: s.param_id.clone(),
             name: s.name.clone(),

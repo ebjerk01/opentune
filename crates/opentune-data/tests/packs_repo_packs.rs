@@ -7,9 +7,9 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 use opentune_data::packs::{load_pack, Pack, PackLibrary};
+use opentune_definitions::logdef::{Addressing, ConversionFit, ProtocolKind};
+use opentune_definitions::xdf::math::{linear_from_equation, LinearFit};
 use opentune_diag::autoscan::Protocol;
-use opentune_logdef::{Addressing, ConversionFit, ProtocolKind};
-use opentune_xdf::math::{linear_from_equation, LinearFit};
 
 fn packs_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../packs")
@@ -110,7 +110,11 @@ fn obd_logger_polls_through_the_live_engine() {
             _ => Err("no response".into()),
         }
     };
-    let s = opentune_logdef::poll_once(&mut diag, def, &["obd01_0c_rpm", "obd01_05_coolant_temp"]);
+    let s = opentune_definitions::logdef::poll_once(
+        &mut diag,
+        def,
+        &["obd01_0c_rpm", "obd01_05_coolant_temp"],
+    );
     assert_eq!(s.len(), 2);
     let by_id = |id: &str| s.iter().find(|x| x.param_id == id).unwrap().value;
     assert_eq!(by_id("obd01_0c_rpm"), Some(1726.0));
@@ -148,8 +152,8 @@ fn shipped_triggers_refer_to_logged_channels() {
 /// pack's own logger, and the over-temperature mark fires on a hot engine.
 #[test]
 fn obd_wot_trigger_fires_on_a_pull() {
-    use opentune_logdef::trigger::{Emit, MarkerKind};
-    use opentune_logdef::TriggerEngine;
+    use opentune_definitions::logdef::trigger::{Emit, MarkerKind};
+    use opentune_definitions::logdef::TriggerEngine;
     let pack = load_pack(&packs_root().join("generic-obd2")).unwrap();
     let def = &pack.loggers[0];
     let set = pack.triggers.iter().find(|t| t.id == "wot-pull").unwrap();
@@ -170,7 +174,7 @@ fn obd_wot_trigger_fires_on_a_pull() {
                 _ => Err("no response".into()),
             }
         };
-        let s = opentune_logdef::poll_once(
+        let s = opentune_definitions::logdef::poll_once(
             &mut diag,
             def,
             &["obd01_0c_rpm", "obd01_11_throttle", "obd01_05_coolant_temp"],

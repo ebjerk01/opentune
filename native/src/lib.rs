@@ -30,19 +30,17 @@ pub mod widgets;
 // Engine crates the scaffold pre-added for the feature batches (so no batch
 // edits Cargo.toml). Anchored here until a view uses them; a batch may drop
 // its line once its view does.
-use opentune_a2l as _;
 use opentune_aftermarket as _;
 use opentune_container as _;
+use opentune_definitions as _;
 use opentune_diag as _;
 use opentune_dtc as _;
 use opentune_haldex as _;
-use opentune_logdef as _;
 use opentune_recipe as _;
 use opentune_sa2 as _;
 use opentune_telemetry as _;
 use opentune_udssim as _;
 use opentune_vin as _;
-use opentune_xdf as _;
 
 use bench::{BenchCfg, Scene};
 pub use host::{Branding, Host, NativeConfig, NativeView, RawTransport, Unlocked, Unlocker};

@@ -172,16 +172,14 @@ impl Run {
         let Some(snap) = self.gps.as_ref().and_then(GpsSource::snapshot) else {
             return Vec::new();
         };
-        let mut out: Vec<Row> = opentune_logdef::gps::gps_samples(&snap)
+        let mut out: Vec<Row> = opentune_definitions::logdef::gps::gps_samples(&snap)
             .iter()
             .map(Row::from_sample)
             .collect();
         let veh = model::vehicle_speed(rows).map(Row::sample);
-        out.push(Row::from_sample(&opentune_logdef::gps::speed_error_sample(
-            veh.as_ref(),
-            true,
-            &snap,
-        )));
+        out.push(Row::from_sample(
+            &opentune_definitions::logdef::gps::speed_error_sample(veh.as_ref(), true, &snap),
+        ));
         out
     }
 

@@ -135,7 +135,7 @@ pub fn fast_log_config(
     dynamic_did: &str,
     max_record: usize,
     session: Option<&str>,
-) -> Result<opentune_logdef::FastLogConfig> {
+) -> Result<opentune_definitions::logdef::FastLogConfig> {
     let did = crate::util::parse_num(dynamic_did)?;
     let first_did = u16::try_from(did)
         .map_err(|_| anyhow!("--dynamic-did {dynamic_did} is not a 16-bit DID"))?;
@@ -146,7 +146,7 @@ pub fn fast_log_config(
             })
         })
         .transpose()?;
-    let cfg = opentune_logdef::FastLogConfig {
+    let cfg = opentune_definitions::logdef::FastLogConfig {
         enabled: fast,
         first_did,
         max_record_len: max_record,
@@ -184,14 +184,14 @@ pub fn run_log(
     run: &crate::livelog::RunArgs,
     out: Option<&std::path::Path>,
     params: &[String],
-    fast: opentune_logdef::FastLogConfig,
+    fast: opentune_definitions::logdef::FastLogConfig,
     gps: Option<LogGps>,
     ssm: &crate::ssm_log::SsmLogArgs,
     trigger: &crate::livelog::TriggerArgs,
 ) -> Result<()> {
     use opentune_core::resilient::{RunOptions, SystemClock};
     use opentune_core::{InterfaceDiag, RawDiag};
-    use opentune_logdef::{LiveSession, LogMode};
+    use opentune_definitions::logdef::{LiveSession, LogMode};
 
     let triggers = trigger.load()?;
     let split = trigger.split || triggers.as_ref().is_some_and(|t| t.splits());
@@ -204,7 +204,7 @@ pub fn run_log(
     let raw = std::fs::read(def_path)
         .with_context(|| format!("read logger def {}", def_path.display()))?;
     let src = String::from_utf8_lossy(&raw);
-    let def = opentune_logdef::load(&src)
+    let def = opentune_definitions::logdef::load(&src)
         .map_err(|e| anyhow!("parse logger def {}: {e}", def_path.display()))?;
 
     let ids: Vec<&str> = params.iter().map(String::as_str).collect();
@@ -241,9 +241,12 @@ pub fn run_log(
             }
             .map_err(|e| anyhow!("{e}"))?;
             feed.wait_ready(std::time::Duration::from_millis(2500));
-            let logger =
-                opentune_logdef::GpsLogger::new(feed, session.params(), g.speed_param.as_deref())
-                    .map_err(|e| anyhow!("--gps-speed-param: {e}"))?;
+            let logger = opentune_definitions::logdef::GpsLogger::new(
+                feed,
+                session.params(),
+                g.speed_param.as_deref(),
+            )
+            .map_err(|e| anyhow!("--gps-speed-param: {e}"))?;
             let speed = match logger.speed_channel() {
                 Some(i) => format!(
                     "speed_error_kmh vs '{}'",

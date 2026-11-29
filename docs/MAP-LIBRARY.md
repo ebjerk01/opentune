@@ -323,7 +323,7 @@ opentune ecudefs relocate --def siemens-pcr21 --source casm2k30.bin \
 ```
 
 Each map is located by a content signature taken from the source read
-(`opentune_mapfind::relocate`): stored axes and an inline dimension header
+(`opentune_definitions::mapfind::relocate`): stored axes and an inline dimension header
 **must** be byte-identical; cell values may differ (scored by identical cells
 and shape correlation); unique byte windows around the map that moved by the
 same shift ("bracketed") and neighbouring maps with the same shift add
@@ -333,7 +333,7 @@ the source are placed only by position. The derived definition keeps only the
 relocated maps; every map's notes carry the shift, a confidence score, the
 evidence and an honesty label never above the source map's.
 
-Measured on the fixture reads (`crates/opentune-mapfind/tests/relocate_fixtures.rs`,
+Measured on the fixture reads (`crates/opentune-definitions/tests/mapfind_relocate_fixtures.rs`,
 default settings; precision/recall against the documented offsets):
 
 | Source def / read | Target read | Placed | Precision | Recall |

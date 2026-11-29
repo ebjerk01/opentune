@@ -5,15 +5,15 @@
 //! `log_tick` / `log_stop` Tauri commands are thin glue over it):
 //!
 //! * [`load_def`] reads a RomRaider-style `logger.xml` or a pack's JSON
-//!   [`opentune_logdef::LogDef`]; [`poll_on`] is one stateless poll on the
+//!   [`opentune_definitions::logdef::LogDef`]; [`poll_on`] is one stateless poll on the
 //!   hub worker; [`sample_json`] is a sample as the panel's table expects it.
 //! * [`begin_live`] / [`await_live_start`] / [`tick_live`] / [`stop_live`]
-//!   drive an [`opentune_logdef::LiveSession`] (docs/LIVE-LOGGING.md) held
+//!   drive an [`opentune_definitions::logdef::LiveSession`] (docs/LIVE-LOGGING.md) held
 //!   in a [`LiveLogState`]: the channels are packed into dynamically defined
 //!   DIDs where the ECU allows it, with a per-channel polling fallback and the
 //!   reason; or, with an SSM transport ([`ssm_request`], [`ssm_key`]), the
 //!   module is identified (`BF`), the definition reduced to what it supports
-//!   and the channels read in batched `A8` requests ([`opentune_logdef::ssm`],
+//!   and the channels read in batched `A8` requests ([`opentune_definitions::logdef::ssm`],
 //!   the same code as `opentune log --transport ssm|ssm-can`). Because the
 //!   dynamic DIDs live in the ECU's diagnostic session, the session is **one
 //!   long-running adapter operation** ([`AdapterHub::start_op`]): it holds
@@ -33,7 +33,7 @@
 //! closed and re-opened **through this session's own hub `Session`** with a
 //! growing backoff, and `LiveSession::start` runs again so the dynamic DIDs
 //! are re-defined. Every link event becomes a marker sample (`param_id`
-//! `link`, [`opentune_logdef::link_event_sample`]) in the next tick's
+//! `link`, [`opentune_definitions::logdef::link_event_sample`]) in the next tick's
 //! samples, and each tick reports the link state ([`LinkView`]). The session
 //! stops — clearing the dynamic DIDs while the link is alive — on
 //! [`stop_live`] and when no tick arrives for [`IDLE_STOP`] (panel closed,
@@ -45,8 +45,8 @@ use opentune_core::resilient::{
     RunOptions, LINK_LOST_PREFIX,
 };
 use opentune_core::{CoreDiag, RawDiag};
-use opentune_logdef::ssm::{SsmPrepared, SsmWire};
-use opentune_logdef::{
+use opentune_definitions::logdef::ssm::{SsmPrepared, SsmWire};
+use opentune_definitions::logdef::{
     link_event_sample, FastLogConfig, LiveSession, LiveStatus, Sample, SsmPollConfig, SsmTarget,
 };
 use serde_json::{json, Value};
@@ -57,15 +57,15 @@ use std::sync::{mpsc, Arc, Condvar, Mutex};
 use std::time::{Duration, Instant};
 
 /// Read and parse the logger definition at `path` into a
-/// [`opentune_logdef::LogDef`]: a pack's JSON `LogDef` when the text is a JSON
+/// [`opentune_definitions::logdef::LogDef`]: a pack's JSON `LogDef` when the text is a JSON
 /// object, otherwise a RomRaider-style `logger.xml`.
-pub fn load_def(path: &str) -> Result<opentune_logdef::LogDef, String> {
+pub fn load_def(path: &str) -> Result<opentune_definitions::logdef::LogDef, String> {
     let text = std::fs::read_to_string(path).map_err(|e| format!("read '{path}': {e}"))?;
     if text.trim_start().starts_with('{') {
         return serde_json::from_str(&text)
             .map_err(|e| format!("parse '{path}' (JSON LogDef): {e}"));
     }
-    opentune_logdef::parse(&text).map_err(|e| format!("parse '{path}': {e}"))
+    opentune_definitions::logdef::parse(&text).map_err(|e| format!("parse '{path}': {e}"))
 }
 
 /// One stateless poll on the hub worker: the samples and the link's
@@ -74,13 +74,13 @@ pub fn poll_on(
     s: &mut Session,
     key: &ConnKey,
     timeout_ms: u64,
-    def: &opentune_logdef::LogDef,
+    def: &opentune_definitions::logdef::LogDef,
     ids: &[String],
 ) -> Result<(Vec<Sample>, PollLink), String> {
     let (samples, link) = s.with_diag(key, timeout_ms, |d| {
         let id_refs: Vec<&str> = ids.iter().map(String::as_str).collect();
         let mut lv = Liveness::new(d);
-        let samples = opentune_logdef::poll_once(&mut lv, def, &id_refs);
+        let samples = opentune_definitions::logdef::poll_once(&mut lv, def, &id_refs);
         Ok((samples, PollLink::of(&lv)))
     })?;
     if link.reopen() {
@@ -418,7 +418,7 @@ pub struct LiveRequest {
     /// `{ tx, rx, assumed }` of `key`'s module, echoed to the UI.
     pub target: Value,
     pub timeout_ms: u64,
-    pub def: opentune_logdef::LogDef,
+    pub def: opentune_definitions::logdef::LogDef,
     pub ids: Vec<String>,
     pub cfg: FastLogConfig,
     /// Stop when no tick arrives for this long ([`IDLE_STOP`] in the app).
@@ -518,7 +518,7 @@ struct Job {
     ssm: Option<SsmRequest>,
     policy: ReconnectPolicy,
     clock: Arc<dyn Clock + Send + Sync>,
-    def: opentune_logdef::LogDef,
+    def: opentune_definitions::logdef::LogDef,
     ids: Vec<String>,
     cfg: FastLogConfig,
 }
@@ -857,7 +857,7 @@ fn start_on(
         return Ok((live, None));
     };
     let ids: Vec<&str> = job.ids.iter().map(String::as_str).collect();
-    let p = opentune_logdef::ssm::prepare(
+    let p = opentune_definitions::logdef::ssm::prepare(
         link,
         &job.def,
         job.cfg.clone(),
@@ -1250,8 +1250,8 @@ mod live_request_tests {
 
     fn def_file(tag: &str) -> std::path::PathBuf {
         let p = std::env::temp_dir().join(format!("ot-live-req-{tag}-{}.json", std::process::id()));
-        let def = opentune_logdef::LogDef {
-            format: opentune_logdef::SourceFormat::RomRaiderLogger,
+        let def = opentune_definitions::logdef::LogDef {
+            format: opentune_definitions::logdef::SourceFormat::RomRaiderLogger,
             version: None,
             convert_factors: Vec::new(),
             protocols: Vec::new(),
@@ -1316,7 +1316,7 @@ mod tests {
     use crate::adapter::Addr;
     use opentune_core::ecudef::Endian;
     use opentune_core::resilient::VirtualClock;
-    use opentune_logdef::{
+    use opentune_definitions::logdef::{
         Addressing, Conversion, ConversionFit, EcuGroup, LogDef, LogParam, ProtocolGroup,
         ProtocolKind, SourceFormat,
     };
@@ -1453,7 +1453,7 @@ mod tests {
             .as_array()
             .map(|a| {
                 a.iter()
-                    .filter(|s| s["paramId"] == opentune_logdef::LINK_PARAM_ID)
+                    .filter(|s| s["paramId"] == opentune_definitions::logdef::LINK_PARAM_ID)
                     .map(|s| s["text"].as_str().unwrap_or("").to_string())
                     .collect()
             })
@@ -1485,7 +1485,12 @@ mod tests {
         let state = LiveLogState::default();
         assert!(tick_live(&state).is_err(), "no session yet");
         let st = start(&hub, &state, request(true, Duration::from_secs(10))).status;
-        assert_eq!(st.mode, opentune_logdef::LogMode::Fast2c, "{:?}", st.reason);
+        assert_eq!(
+            st.mode,
+            opentune_definitions::logdef::LogMode::Fast2c,
+            "{:?}",
+            st.reason
+        );
         assert_eq!(st.dynamic_dids.len(), 1);
         assert_eq!(st.dynamic_dids[0].did, 0xF200);
         // The session owns the adapter: other panels get "adapter busy".
@@ -1524,7 +1529,7 @@ mod tests {
         let hub = hub(Some(false));
         let state = LiveLogState::default();
         let st = start(&hub, &state, request(true, Duration::from_secs(10))).status;
-        assert_eq!(st.mode, opentune_logdef::LogMode::Polling);
+        assert_eq!(st.mode, opentune_definitions::logdef::LogMode::Polling);
         let why = st.reason.clone().unwrap_or_default();
         assert!(why.contains("0x11"), "{why}");
         let t = tick_live(&state).unwrap();
@@ -1673,7 +1678,7 @@ mod tests {
         let state = LiveLogState::default();
         let clock = VirtualClock::new(1_700_000_000_000);
         let st = start(&hub, &state, reconnecting(true, &clock)).status;
-        assert_eq!(st.mode, opentune_logdef::LogMode::Fast2c);
+        assert_eq!(st.mode, opentune_definitions::logdef::LogMode::Fast2c);
         let t = tick_live(&state).unwrap();
         assert!((value(&t, "rpm") - 1726.0).abs() < 1e-9);
         assert_eq!(t["link"]["reconnect"], true);
@@ -1779,10 +1784,10 @@ mod tests {
         assert!(released(&hub));
     }
 
-    fn ssm_def() -> opentune_logdef::LogDef {
+    fn ssm_def() -> opentune_definitions::logdef::LogDef {
         load_def(concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/../../crates/opentune-logdef/tests/fixtures/ssm_demo_logger.xml"
+            "/../../crates/opentune-definitions/tests/fixtures/ssm_demo_logger.xml"
         ))
         .unwrap()
     }
@@ -1823,7 +1828,11 @@ mod tests {
             let hub = ssm_hub();
             let state = LiveLogState::default();
             let st = start(&hub, &state, ssm_req(transport, "ecu", &[]));
-            assert_eq!(st.status.mode, opentune_logdef::LogMode::Ssm, "{transport}");
+            assert_eq!(
+                st.status.mode,
+                opentune_definitions::logdef::LogMode::Ssm,
+                "{transport}"
+            );
             let ssm = st.ssm.clone().unwrap();
             assert_eq!(ssm["rom_id"], "5A5A000001", "{ssm}");
             assert_eq!(ssm["target"], "ecu");

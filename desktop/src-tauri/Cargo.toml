@@ -47,16 +47,13 @@ opentune-flashing = { path = "../../crates/opentune-flashing" }
 opentune-diag = { path = "../../crates/opentune-diag" }
 opentune-vin = { path = "../../crates/opentune-vin" }
 opentune-dtc = { path = "../../crates/opentune-dtc" }
-opentune-xdf = { path = "../../crates/opentune-xdf" }
-opentune-a2l = { path = "../../crates/opentune-a2l" }
+opentune-definitions = { path = "../../crates/opentune-definitions" }
 
 # The adapter/session layer (hub, addressing, driver registry + probe, seed/key
 # lookup, build channel, map codecs, vault listing), shared with other front
 # ends; the interface drivers are wired into its registry.
 opentune-hub = { path = "../../crates/opentune-hub" }
 
-# Service engines + conformance sim, wired into the (alpha) Debug panel.
-opentune-logdef = { path = "../../crates/opentune-logdef" }
 # Data layer: definition packs (the panels' pack picker lists them) and the
 # control-unit reference database (Database panel).
 opentune-data = { path = "../../crates/opentune-data" }

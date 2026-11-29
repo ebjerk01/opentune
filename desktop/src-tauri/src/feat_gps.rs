@@ -15,8 +15,8 @@
 //!
 //! Bench tier: the panels that host the card are Bench until vehicle-tested.
 
-use opentune_logdef::gps::{gps_samples, speed_error_sample, SPEED_ERROR_MIN_KMH};
-use opentune_logdef::Sample;
+use opentune_definitions::logdef::gps::{gps_samples, speed_error_sample, SPEED_ERROR_MIN_KMH};
+use opentune_definitions::logdef::Sample;
 use opentune_telemetry::gps::{GpsFeed, GpsReader, GpsSnapshot, ReplayFeed};
 use serde_json::{json, Value};
 use std::sync::{Mutex, MutexGuard, OnceLock};

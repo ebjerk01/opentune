@@ -3,7 +3,7 @@
 //!
 //! The region diff and the map-by-map compare are the shared cores the
 //! webview app and the CLI use: `opentune_hub::compare::{findmaps,
-//! compare_maps}` (built on `opentune_mapfind::diff`); a map's before /
+//! compare_maps}` (built on `opentune_definitions::mapfind::diff`); a map's before /
 //! after grid is `opentune_hub::maps::{decode_cells, decode_axis}`.
 
 use opentune_core::ecudef::EcuDef;

@@ -5,19 +5,19 @@ use std::path::PathBuf;
 
 /// Print the per-object import report: a summary line, then every non-clean
 /// object with its issues.
-fn print_import_report(reports: &[opentune_xdf::ObjectReport]) {
-    let s = opentune_xdf::report::summarize(reports);
+fn print_import_report(reports: &[opentune_definitions::xdf::ObjectReport]) {
+    let s = opentune_definitions::xdf::report::summarize(reports);
     println!("Import report: {s}");
     for r in reports
         .iter()
-        .filter(|r| r.status != opentune_xdf::Status::Clean)
+        .filter(|r| r.status != opentune_definitions::xdf::Status::Clean)
     {
         println!("  ! {}", r.describe());
     }
 }
 
 /// The per-object report as JSON.
-fn report_json(reports: &[opentune_xdf::ObjectReport]) -> serde_json::Value {
+fn report_json(reports: &[opentune_definitions::xdf::ObjectReport]) -> serde_json::Value {
     serde_json::Value::Array(
         reports
             .iter()
@@ -38,8 +38,8 @@ fn report_json(reports: &[opentune_xdf::ObjectReport]) -> serde_json::Value {
 
 /// Strict mode: bail (before anything is written) if any map-like object is
 /// not clean.
-fn enforce_strict(strict: bool, reports: &[opentune_xdf::ObjectReport]) -> Result<()> {
-    let f = opentune_xdf::report::strict_failures(reports);
+fn enforce_strict(strict: bool, reports: &[opentune_definitions::xdf::ObjectReport]) -> Result<()> {
+    let f = opentune_definitions::xdf::report::strict_failures(reports);
     if strict && !f.is_empty() {
         return Err(anyhow!(
             "--strict: {} object(s) not imported cleanly; nothing written:\n  {}",
@@ -157,7 +157,7 @@ pub fn import_xdf(
     // string can't abort the import (affected text is flagged, not lost).
     let raw = std::fs::read(&file).map_err(|e| anyhow!("read {}: {e}", file.display()))?;
     let src = String::from_utf8_lossy(&raw);
-    let import = opentune_xdf::parse_xdf(&src).map_err(|e| anyhow!("{e}"))?;
+    let import = opentune_definitions::xdf::parse_xdf(&src).map_err(|e| anyhow!("{e}"))?;
     println!(
         "XDF: {}  (base offset {}0x{:X}) — {} map(s)",
         import.title.as_deref().unwrap_or("(untitled)"),
@@ -317,7 +317,7 @@ pub fn import_ecuflash(file: PathBuf, into: Option<PathBuf>) -> Result<()> {
 /// `import-ols`
 pub fn import_ols(file: PathBuf, version: u32, into: Option<PathBuf>) -> Result<()> {
     let raw = std::fs::read(&file).map_err(|e| anyhow!("read {}: {e}", file.display()))?;
-    let project = opentune_ols::OlsProject::parse_version(&raw, version)
+    let project = opentune_definitions::ols::OlsProject::parse_version(&raw, version)
         .map_err(|e| anyhow!("parse {}: {e}", file.display()))?;
     println!(
         "WinOLS: format {} — ROM {} byte(s) (version {}) — {} map(s)",
@@ -367,7 +367,7 @@ pub fn import_a2l(file: PathBuf, into: Option<PathBuf>, base: String) -> Result<
     // A2L text can be Latin-1/Win-1252; decode lossily (ASCII structure).
     let raw = std::fs::read(&file).map_err(|e| anyhow!("read {}: {e}", file.display()))?;
     let src = String::from_utf8_lossy(&raw);
-    let import = opentune_a2l::parse_a2l(&src).map_err(|e| anyhow!("{e}"))?;
+    let import = opentune_definitions::a2l::parse_a2l(&src).map_err(|e| anyhow!("{e}"))?;
     println!(
         "A2L: project {:?} module {:?} — {} map(s)  (base 0x{:X})",
         import.project.as_deref().unwrap_or("?"),
@@ -444,7 +444,7 @@ pub fn a2l2xdf(
     // exactly like `import-a2l`.
     let raw = std::fs::read(&file).map_err(|e| anyhow!("read {}: {e}", file.display()))?;
     let src = String::from_utf8_lossy(&raw);
-    let import = opentune_a2l::parse_a2l(&src).map_err(|e| anyhow!("{e}"))?;
+    let import = opentune_definitions::a2l::parse_a2l(&src).map_err(|e| anyhow!("{e}"))?;
     let title = import
         .module
         .clone()
@@ -489,7 +489,7 @@ pub fn a2l2xdf(
         ));
     }
 
-    let xml = opentune_xdf::export_xdf(Some(&title), &maps);
+    let xml = opentune_definitions::xdf::export_xdf(Some(&title), &maps);
     match &out {
         Some(p) => {
             std::fs::write(p, &xml).map_err(|e| anyhow!("write {}: {e}", p.display()))?;
@@ -565,7 +565,7 @@ pub fn export_xdf(ecudefs: PathBuf, def: String, out: Option<PathBuf>) -> Result
     if d.maps.is_empty() {
         return Err(anyhow!("definition '{def}' has no maps to export"));
     }
-    let xml = opentune_xdf::export_xdf(Some(&d.name), &d.maps);
+    let xml = opentune_definitions::xdf::export_xdf(Some(&d.name), &d.maps);
     match out {
         Some(p) => {
             std::fs::write(&p, &xml).map_err(|e| anyhow!("write {}: {e}", p.display()))?;
@@ -587,7 +587,7 @@ pub fn export_a2l(ecudefs: PathBuf, def: String, out: Option<PathBuf>) -> Result
     if d.maps.is_empty() {
         return Err(anyhow!("definition '{def}' has no maps to export"));
     }
-    let a2l = opentune_a2l::export_a2l(&d.maps, Some(&d.id), Some(&d.name));
+    let a2l = opentune_definitions::a2l::export_a2l(&d.maps, Some(&d.id), Some(&d.name));
     match out {
         Some(p) => {
             std::fs::write(&p, &a2l).map_err(|e| anyhow!("write {}: {e}", p.display()))?;

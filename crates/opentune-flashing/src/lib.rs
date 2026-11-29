@@ -7,7 +7,7 @@
 //!   decoded flash containers.
 //! - [`ecuflash`]: import EcuFlash / RomRaider / FastECU XML ROM definitions
 //!   into OpenTune `MapDef`s, reusing the XDF linear-equation fitter
-//!   ([`opentune_xdf::math`]) so scalings import the same way as XDF.
+//!   ([`opentune_definitions::xdf::math`]) so scalings import the same way as XDF.
 
 pub mod ecuflash;
 pub mod flash;

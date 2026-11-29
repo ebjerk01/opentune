@@ -33,19 +33,15 @@ clap.workspace = true
 anyhow.workspace = true
 serde_json.workspace = true
 opentune-dtc = { path = "../opentune-dtc" }
-opentune-xdf = { path = "../opentune-xdf" }
-opentune-a2l = { path = "../opentune-a2l" }
+opentune-definitions = { path = "../opentune-definitions" }
 opentune-data = { path = "../opentune-data" }
 opentune-vin = { path = "../opentune-vin" }
 opentune-diag = { path = "../opentune-diag" }
 opentune-container = { path = "../opentune-container" }
 opentune-cbf = { path = "../opentune-cbf" }
-opentune-ols = { path = "../opentune-ols" }
 opentune-udssim = { path = "../opentune-udssim" }
 opentune-attest = { path = "../opentune-attest" }
-opentune-logdef = { path = "../opentune-logdef" }
 opentune-telemetry = { path = "../opentune-telemetry" }
-opentune-mapfind = { path = "../opentune-mapfind" }
 opentune-recipe = { path = "../opentune-recipe" }
 opentune-haldex = { path = "../opentune-haldex" }
 opentune-dsg = { path = "../opentune-dsg" }
@@ -59,8 +55,6 @@ opentune-c167bsl = { path = "../opentune-c167bsl" }
 ctrlc = "3"
 
 [dev-dependencies]
-# Re-import the generated XDF in the a2l2xdf round-trip integration test.
-opentune-xdf = { path = "../opentune-xdf" }
 opentune-core = { path = "../opentune-core" }
 # A pty pair carries the offline fake OpenPort 2.0 in the openport2 CLI test.
 serialport.workspace = true

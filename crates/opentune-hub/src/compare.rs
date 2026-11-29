@@ -1,11 +1,11 @@
 //! Image diffs for a front end: the findmaps region diff and the map-by-map
 //! compare of two images against one definition, as the payloads the
 //! desktop's Find maps / Compare panels show. The diff clustering and the
-//! cell-delta summary are [`opentune_mapfind::diff`], shared with the CLI.
+//! cell-delta summary are [`opentune_definitions::mapfind::diff`], shared with the CLI.
 
 use crate::maps::{decode_axis, decode_cells};
 use opentune_core::ecudef::EcuDef;
-use opentune_mapfind::diff::{diff_regions, u16_shape, MapDelta, U16Shape};
+use opentune_definitions::mapfind::diff::{diff_regions, u16_shape, MapDelta, U16Shape};
 use serde::Serialize;
 use serde_json::{json, Value};
 

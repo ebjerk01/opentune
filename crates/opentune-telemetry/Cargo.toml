@@ -12,7 +12,7 @@ description = "OpenTune telemetry capture and log analysis in three modules: ful
 [features]
 # The GPS serial reader (`gps::GpsReader::open_serial`, `gps::open_source`,
 # `gps::list_ports`). On by default; off for consumers that only need the
-# NMEA parser / replay (opentune-logdef).
+# NMEA parser / replay (opentune-definitions's logdef module).
 default = ["serial"]
 serial = ["dep:serialport"]
 

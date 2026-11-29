@@ -478,7 +478,7 @@ impl<W: std::io::Write> LogJob for ObdJob<W> {
             {
                 let line = obd::live_log_line(
                     ts,
-                    opentune_logdef::LINK_PARAM_ID,
+                    opentune_definitions::logdef::LINK_PARAM_ID,
                     "Link status",
                     "",
                     "",

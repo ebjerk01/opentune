@@ -7,8 +7,8 @@
 //! open dump holds it, a live heat-grid preview.
 //!
 //! Raw bin → named maps (the desktop's `defs.rs`): **Import** reads a
-//! TunerPro XDF or an ASAM A2L with the shared `opentune-xdf` /
-//! `opentune-a2l` parsers, and **Promote** turns an address range of the open
+//! TunerPro XDF or an ASAM A2L with the shared `opentune-definitions` xdf /
+//! a2l parsers, and **Promote** turns an address range of the open
 //! dump into a map. Both become a session definition (id `session-…`, never
 //! written to disk) handed to the app as `HostAction::AddDefinition`
 //! ([`MapsView::take_actions`]); its maps then open and edit in Flash dump
@@ -131,7 +131,7 @@ pub(crate) fn import_text(ext: &str, src: &str, base: Option<u32>) -> Result<Imp
         || head.contains("<XDFFORMAT")
         || head.contains("%%TABLE%%");
     if looks_a2l && !looks_xdf {
-        let imp = opentune_a2l::parse_a2l(src).map_err(|e| e.to_string())?;
+        let imp = opentune_definitions::a2l::parse_a2l(src).map_err(|e| e.to_string())?;
         let mut maps = imp.maps;
         let mut warnings = Vec::new();
         if let Some(b) = base {
@@ -167,7 +167,7 @@ pub(crate) fn import_text(ext: &str, src: &str, base: Option<u32>) -> Result<Imp
             warnings,
         })
     } else if looks_xdf {
-        let imp = opentune_xdf::parse_xdf(src).map_err(|e| e.to_string())?;
+        let imp = opentune_definitions::xdf::parse_xdf(src).map_err(|e| e.to_string())?;
         let mut warnings = imp.warnings;
         if imp.base_offset != 0 {
             warnings.insert(

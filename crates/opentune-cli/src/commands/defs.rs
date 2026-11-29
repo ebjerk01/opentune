@@ -136,7 +136,9 @@ struct RelocateArgs {
 
 /// `ecudefs relocate`: move a definition's maps onto a sibling software read.
 fn relocate(a: RelocateArgs) -> Result<()> {
-    use opentune_mapfind::relocate::{derive_def, relocate, RelocateOptions, RelocationStatus};
+    use opentune_definitions::mapfind::relocate::{
+        derive_def, relocate, RelocateOptions, RelocationStatus,
+    };
     if !(0.0..=1.0).contains(&a.min_confidence) {
         return Err(anyhow!("--min-confidence must be within 0..1"));
     }

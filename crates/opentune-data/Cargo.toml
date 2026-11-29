@@ -16,10 +16,5 @@ thiserror = { workspace = true }
 opentune-checksum = { path = "../opentune-checksum" }
 opentune-core = { path = "../opentune-core" }
 opentune-diag = { path = "../opentune-diag" }
-opentune-logdef = { path = "../opentune-logdef" }
+opentune-definitions = { path = "../opentune-definitions" }
 opentune-ctrldef = { path = "../opentune-ctrldef" }
-
-[dev-dependencies]
-# tests/packs_repo_packs.rs re-fits every shipped logger conversion with the
-# same fitter the importers use, so a hand-edited factor/offset cannot drift.
-opentune-xdf = { path = "../opentune-xdf" }

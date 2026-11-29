@@ -6,7 +6,7 @@
 //! module lists, drivetrain controller definitions and datalogging triggers. It is how OpenTune's coverage grows by *data* rather than
 //! code — the app (or a community contributor) ships a pack, and every service
 //! engine (`opentune-diag`'s coding / adaptation / servicefn / autoscan
-//! modules, `opentune-logdef`, `opentune-ctrldef`) picks up what it needs.
+//! modules, `opentune-definitions`'s logdef, `opentune-ctrldef`) picks up what it needs.
 //!
 //! ## Layout
 //!
@@ -20,10 +20,10 @@
 //!     coding/*.json       # opentune_diag::coding::CodingDef
 //!     adaptation/*.json   # opentune_diag::adaptation::AdaptationDef
 //!     services/*.json     # opentune_diag::servicefn::ServiceScript
-//!     loggers/*.json      # opentune_logdef::LogDef
+//!     loggers/*.json      # opentune_definitions::logdef::LogDef
 //!     modules/*.json      # opentune_diag::autoscan::VehicleModules
 //!     controllers/*.json  # opentune_ctrldef::ControllerDef (TCU / AWD)
-//!     triggers/*.json     # opentune_logdef::TriggerSet (datalogging triggers)
+//!     triggers/*.json     # opentune_definitions::logdef::TriggerSet (datalogging triggers)
 //! ```
 //!
 //! Loading is **honest**: a file that fails to parse or validate is recorded in
@@ -47,11 +47,11 @@ use std::path::{Path, PathBuf};
 use opentune_core::ecudef::{is_scaffolding_file, EcuDef};
 use opentune_core::validate::has_errors;
 use opentune_ctrldef::ControllerDef;
+use opentune_definitions::logdef::{LogDef, TriggerSet};
 use opentune_diag::adaptation::AdaptationDef;
 use opentune_diag::autoscan::VehicleModules;
 use opentune_diag::coding::CodingDef;
 use opentune_diag::servicefn::ServiceScript;
-use opentune_logdef::{LogDef, TriggerSet};
 
 mod validate;
 pub use validate::{validate_all, validate_pack, PackValidation};

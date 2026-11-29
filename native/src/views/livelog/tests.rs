@@ -236,8 +236,15 @@ fn wait(what: &str, mut done: impl FnMut() -> bool) {
     }
 }
 
-fn did_param(id: &str, name: &str, did: u16, factor: f64) -> opentune_logdef::LogParam {
-    use opentune_logdef::{Addressing, Conversion, ConversionFit, LogParam, ProtocolKind};
+fn did_param(
+    id: &str,
+    name: &str,
+    did: u16,
+    factor: f64,
+) -> opentune_definitions::logdef::LogParam {
+    use opentune_definitions::logdef::{
+        Addressing, Conversion, ConversionFit, LogParam, ProtocolKind,
+    };
     LogParam {
         id: id.into(),
         name: name.into(),
@@ -274,7 +281,9 @@ fn did_param(id: &str, name: &str, did: u16, factor: f64) -> opentune_logdef::Lo
 /// A JSON logger definition with three UDS DID channels (the hub test's
 /// rpm / ect / map on DIDs 1000..1002), written to a temporary file.
 fn def_file(tag: &str) -> PathBuf {
-    use opentune_logdef::{EcuGroup, LogDef, ProtocolGroup, ProtocolKind, SourceFormat};
+    use opentune_definitions::logdef::{
+        EcuGroup, LogDef, ProtocolGroup, ProtocolKind, SourceFormat,
+    };
     let def = LogDef {
         format: SourceFormat::RomRaiderLogger,
         version: Some("t1".into()),
@@ -610,7 +619,7 @@ $GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,*47\r\n";
         "{first:?}"
     );
     assert!(
-        first.contains(&opentune_logdef::SPEED_ERROR_ID),
+        first.contains(&opentune_definitions::logdef::SPEED_ERROR_ID),
         "{first:?}"
     );
     let rpm = r.rows.iter().find(|c| c[1] == "rpm").unwrap();

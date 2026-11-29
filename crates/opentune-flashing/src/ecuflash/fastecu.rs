@@ -26,8 +26,8 @@
 
 use crate::ecuflash::{storage_to_type, Error, Result, RomId};
 use opentune_core::ecudef::{AxisDef, DataType, Endian, MapDef, Scaling};
-use opentune_xdf::math::{linear_from_equation, LinearFit};
-use opentune_xdf::report::{self, kinds, ObjectKind, ObjectReport, Summary, Tracker};
+use opentune_definitions::xdf::math::{linear_from_equation, LinearFit};
+use opentune_definitions::xdf::report::{self, kinds, ObjectKind, ObjectReport, Summary, Tracker};
 use roxmltree::{Document, Node, NodeId};
 use std::collections::{HashMap, HashSet, VecDeque};
 use std::path::{Path, PathBuf};
@@ -1283,7 +1283,7 @@ fn parse_mappack_csv(src: &str) -> Result<FastecuImport> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use opentune_xdf::Status;
+    use opentune_definitions::xdf::Status;
 
     fn none(_: &str) -> Option<String> {
         None

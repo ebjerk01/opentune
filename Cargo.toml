@@ -22,21 +22,17 @@ members = [
     "crates/drivers/isotp-ble-bridge",
     "crates/drivers/doip",
     "crates/opentune-dtc",
-    "crates/opentune-xdf",
-    "crates/opentune-a2l",
+    "crates/opentune-definitions",
     "crates/opentune-vin",
     "crates/opentune-ffi",
     "crates/opentune-container",
     "crates/opentune-cbf",
-    "crates/opentune-logdef",
     "crates/opentune-image",
     "crates/opentune-sa2",
     "crates/opentune-data",
-    "crates/opentune-ols",
     "crates/opentune-udssim",
     "crates/opentune-attest",
     "crates/opentune-telemetry",
-    "crates/opentune-mapfind",
     "crates/opentune-recipe",
     "crates/opentune-haldex",
     "crates/opentune-dsg",
@@ -67,7 +63,7 @@ socketcan = "3"
 
 # The image scanners walk whole multi-MiB dumps; unoptimised they make the
 # fixture tests crawl. Optimise just these crates in dev/test builds.
-[profile.dev.package.opentune-mapfind]
+[profile.dev.package.opentune-definitions]
 opt-level = 3
 [profile.dev.package.opentune-recipe]
 opt-level = 3

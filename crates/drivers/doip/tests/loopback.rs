@@ -368,7 +368,7 @@ fn service_function_runs_over_doip() {
 fn live_logging_polls_dids_over_doip() {
     let e = entity();
     let c = cfg(&[("port", e.spec())]);
-    let def = opentune_logdef::parse(
+    let def = opentune_definitions::logdef::parse(
         r#"<logger><protocols><protocol id="UDS" baud="500000">
           <parameters mode="22">
             <parameter id="IDLE" name="Idle target" desc="DID 0610">
@@ -379,7 +379,9 @@ fn live_logging_polls_dids_over_doip() {
         </protocol></protocols></logger>"#,
     )
     .unwrap();
-    let samples = with_diag(&c, |d| opentune_logdef::poll_once(d, &def, &[]));
+    let samples = with_diag(&c, |d| {
+        opentune_definitions::logdef::poll_once(d, &def, &[])
+    });
     assert_eq!(samples.len(), 1, "{samples:?}");
     assert_eq!(samples[0].raw, Some(800), "{samples:?}");
 }

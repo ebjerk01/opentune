@@ -2580,13 +2580,6 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7e036b411754132fd6b74e94b74e9a13c5cf606fa93d1885c35860d3060820b1"
 
 [[package]]
-name = "opentune-a2l"
-version = "1.0.0-beta.1"
-dependencies = [
- "opentune-core",
-]
-
-[[package]]
 name = "opentune-aftermarket"
 version = "1.0.0-beta.1"
 dependencies = [
@@ -2642,11 +2635,22 @@ dependencies = [
  "opentune-checksum",
  "opentune-core",
  "opentune-ctrldef",
+ "opentune-definitions",
  "opentune-diag",
- "opentune-logdef",
  "serde",
  "serde_json",
  "thiserror 1.0.69",
+]
+
+[[package]]
+name = "opentune-definitions"
+version = "1.0.0-beta.1"
+dependencies = [
+ "opentune-core",
+ "opentune-telemetry",
+ "roxmltree",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -2654,26 +2658,24 @@ name = "opentune-desktop"
 version = "1.0.0-beta.1"
 dependencies = [
  "libc",
- "opentune-a2l",
  "opentune-aftermarket",
  "opentune-checksum",
  "opentune-container",
  "opentune-core",
  "opentune-ctrldef",
  "opentune-data",
+ "opentune-definitions",
  "opentune-diag",
  "opentune-driver-slcan",
  "opentune-dtc",
  "opentune-flashing",
  "opentune-haldex",
  "opentune-hub",
- "opentune-logdef",
  "opentune-sa2",
  "opentune-seedkey-loader",
  "opentune-telemetry",
  "opentune-udssim",
  "opentune-vin",
- "opentune-xdf",
  "reqwest",
  "rustls",
  "serde",
@@ -2833,7 +2835,7 @@ version = "1.0.0-beta.1"
 dependencies = [
  "opentune-container",
  "opentune-core",
- "opentune-xdf",
+ "opentune-definitions",
  "roxmltree",
  "serde",
  "serde_json",
@@ -2856,6 +2858,7 @@ dependencies = [
  "opentune-core",
  "opentune-ctrldef",
  "opentune-data",
+ "opentune-definitions",
  "opentune-diag",
  "opentune-driver-doip",
  "opentune-driver-efp02c",
@@ -2873,34 +2876,12 @@ dependencies = [
  "opentune-driver-socketcan",
  "opentune-driver-vcar",
  "opentune-haldex",
- "opentune-logdef",
- "opentune-mapfind",
  "opentune-sa2",
  "opentune-seedkey-loader",
  "opentune-telemetry",
  "opentune-udssim",
  "serde",
  "serde_json",
-]
-
-[[package]]
-name = "opentune-logdef"
-version = "1.0.0-beta.1"
-dependencies = [
- "opentune-core",
- "opentune-telemetry",
- "opentune-xdf",
- "roxmltree",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "opentune-mapfind"
-version = "1.0.0-beta.1"
-dependencies = [
- "opentune-core",
- "serde",
 ]
 
 [[package]]
@@ -2940,14 +2921,6 @@ dependencies = [
 [[package]]
 name = "opentune-vin"
 version = "0.1.0"
-
-[[package]]
-name = "opentune-xdf"
-version = "1.0.0-beta.1"
-dependencies = [
- "opentune-core",
- "roxmltree",
-]
 
 [[package]]
 name = "option-ext"

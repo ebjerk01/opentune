@@ -22,4 +22,4 @@ opentune-core = { path = "../../opentune-core" }
 # The loopback tests run the real engines against the simulated DoIP entity.
 opentune-udssim = { path = "../../opentune-udssim" }
 opentune-diag = { path = "../../opentune-diag" }
-opentune-logdef = { path = "../../opentune-logdef" }
+opentune-definitions = { path = "../../opentune-definitions" }
