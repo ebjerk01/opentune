@@ -1,0 +1,30 @@
+[package]
+name = "opentune-telemetry"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+rust-version.workspace = true
+publish = false
+description = "OpenTune telemetry capture and log analysis in three modules: full CAN dump (candump), offline datalog viewer + map overlay (logview) and an optional NMEA 0183 GPS/GNSS source (gps)."
+
+[features]
+# The GPS serial reader (`gps::GpsReader::open_serial`, `gps::open_source`,
+# `gps::list_ports`). On by default; off for consumers that only need the
+# NMEA parser / replay (opentune-logdef).
+default = ["serial"]
+serial = ["dep:serialport"]
+
+[dependencies]
+# candump sits on top of the driver-side CanMonitor.
+opentune-core = { path = "../opentune-core" }
+serde = { workspace = true }
+thiserror = { workspace = true }
+# Optional, GPS serial reader only (see the `serial` feature).
+serialport = { workspace = true, optional = true }
+
+[dev-dependencies]
+# candump_mock_capture replays frames through the mock driver.
+opentune-driver-mock = { path = "../drivers/mock" }
+serde_json = { workspace = true }

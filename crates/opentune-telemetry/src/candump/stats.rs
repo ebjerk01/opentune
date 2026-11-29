@@ -1,5 +1,5 @@
 //! Live capture statistics.
-use crate::writer::hex;
+use crate::candump::writer::hex;
 use opentune_core::TimedFrame;
 use serde::Serialize;
 use std::collections::BTreeMap;

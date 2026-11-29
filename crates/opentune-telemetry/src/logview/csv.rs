@@ -22,7 +22,7 @@
 //! was inferred rather than stated in the file is listed in [`Log::notes`] so
 //! the UI can show it; the caller can override the time unit and column.
 
-use crate::{LogError, Result};
+use crate::logview::{LogError, Result};
 use serde::{Deserialize, Serialize};
 
 /// Largest log [`parse_file`] will read into memory.

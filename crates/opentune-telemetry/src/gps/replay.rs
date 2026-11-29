@@ -4,9 +4,9 @@
 //! `opentune gps <file>` for offline analysis. The replay clock follows the
 //! NMEA timestamps, so ages and staleness are reproducible.
 
-use crate::fix::{FixTracker, GpsSnapshot, LineAssembler, LineItem, DEFAULT_STALE_AFTER_MS};
-use crate::nmea::parse_sentence;
-use crate::GpsFeed;
+use crate::gps::fix::{FixTracker, GpsSnapshot, LineAssembler, LineItem, DEFAULT_STALE_AFTER_MS};
+use crate::gps::nmea::parse_sentence;
+use crate::gps::GpsFeed;
 
 const DAY_MS: u64 = 86_400_000;
 
@@ -167,7 +167,7 @@ impl Iterator for ReplayFeed {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::nmea::checksum;
+    use crate::gps::nmea::checksum;
 
     fn gga(time: &str, quality: u8) -> String {
         let body = format!("GPGGA,{time},4807.038,N,01131.000,E,{quality},08,0.9,545.4,M,46.9,M,,");

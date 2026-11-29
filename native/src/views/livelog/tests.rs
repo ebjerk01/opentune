@@ -569,7 +569,8 @@ $GPGGA,123519,4807.038,N,01131.000,E,1,08,0.9,545.4,M,46.9,M,,*47\r\n";
         vec![Ok(tick(1_700_000_000_000, 800.0, 100.0)), Ok(marker_tick)],
     );
     let gps = crate::widgets::gps::GpsSource::default();
-    let feed = opentune_gps::ReplayFeed::from_bytes("test", NMEA.as_bytes()).looping(true);
+    let feed =
+        opentune_telemetry::gps::ReplayFeed::from_bytes("test", NMEA.as_bytes()).looping(true);
     gps.open_feed(Box::new(feed), "mem", "replay");
     let rows = Arc::new(Mutex::new(Rows {
         on: true,

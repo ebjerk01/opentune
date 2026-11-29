@@ -409,7 +409,7 @@ cannot mark every PID "not supported by ECU" for the rest of the run.
 **GPS.** A serial receiver that ends mid-log (USB unplug) leaves the GPS
 channels empty with a note (`stale: no NMEA for 3.0 s (source ended: read
 error: …)`); the ECU log carries on. With `--reconnect`, `--gps <port>` also
-re-opens the port with the same backoff (`opentune_gps::ReopenFeed`); a
+re-opens the port with the same backoff (`opentune_telemetry::gps::ReopenFeed`); a
 recorded NMEA file is never re-opened.
 
 ## Triggers
@@ -537,7 +537,7 @@ writer's `finish` must be called at the end.
 ## GPS channels
 
 An optional GPS/GNSS receiver adds position and true ground speed to a log
-(`opentune-gps`, parsed by OpenTune itself — no gpsd). A u-blox style
+(`opentune-telemetry`'s `gps` module, parsed by OpenTune itself — no gpsd). A u-blox style
 receiver enumerates as a plain USB CDC-ACM serial port (`/dev/ttyACM0` on
 Linux, `COMx` on Windows) and streams NMEA 0183 at 1–10 Hz:
 

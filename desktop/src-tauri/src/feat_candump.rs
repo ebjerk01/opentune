@@ -25,12 +25,12 @@
 //! keeps the Tauri commands.
 
 use crate::adapter::AdapterHub;
-use opentune_candump::{monitor_opts, Format};
 pub use opentune_hub::ops::candump::CandumpState;
 use opentune_hub::ops::candump::{
     await_start, begin_capture, capture_status, registry_driver, stop_capture, StartRequest,
     STOP_TIMEOUT,
 };
+use opentune_telemetry::candump::{monitor_opts, Format};
 use serde_json::{json, Value};
 use std::sync::atomic::Ordering;
 use std::time::Duration;

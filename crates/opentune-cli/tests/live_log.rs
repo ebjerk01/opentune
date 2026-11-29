@@ -45,9 +45,15 @@ fn obd_read_records_a_live_log_the_viewer_opens() {
     let text = std::fs::read_to_string(&csv).unwrap();
     assert!(text.starts_with("ts,param_id,name,raw,value,units,note,text\n"));
     assert!(text.contains(",rpm,Engine speed,,1800,rpm,,"), "{text}");
-    let log =
-        opentune_logview::parse_file(&csv, &opentune_logview::ParseOptions::default()).unwrap();
-    assert_eq!(log.format, opentune_logview::LogFormat::OpentuneLong);
+    let log = opentune_telemetry::logview::parse_file(
+        &csv,
+        &opentune_telemetry::logview::ParseOptions::default(),
+    )
+    .unwrap();
+    assert_eq!(
+        log.format,
+        opentune_telemetry::logview::LogFormat::OpentuneLong
+    );
     assert_eq!(log.t.len(), 3);
     let names: Vec<&str> = log.channels.iter().map(|c| c.name.as_str()).collect();
     assert!(names.contains(&"Engine speed"), "{names:?}");

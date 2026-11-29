@@ -4,7 +4,7 @@ use super::overlay::{self, compute, guess_channel, heat_color, metric_range, Def
 use super::{LogContext, LogView};
 use opentune_core::ecudef::EcuDef;
 use opentune_hub::logoverlay::OverlayReq;
-use opentune_logview::{parse, BinMode, Log, ParseOptions};
+use opentune_telemetry::logview::{parse, BinMode, Log, ParseOptions};
 
 fn def() -> EcuDef {
     EcuDef::from_json(

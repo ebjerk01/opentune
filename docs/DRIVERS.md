@@ -145,7 +145,7 @@ Implemented today: `mock` (synthetic traffic), `socketcan` and `gsusb` (kernel
 `listen-only on` = Hardware, else Passive), `slcan` (`L` listen-only open),
 `elm327obd` (`ATMA` with `ATCSM1` silent monitoring; clones that refuse it are
 NotGuaranteed), `efp02c` (no silent mode known: Passive, 1 Mbit/s only). The
-log writers and stats live in `opentune-candump`.
+log writers and stats live in `opentune-telemetry`'s `candump` module.
 
 ## 3c. The virtual car (`vcar`) — a test peer for everything above
 

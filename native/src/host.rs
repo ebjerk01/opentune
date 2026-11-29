@@ -1132,7 +1132,7 @@ pub struct CaptureSpec {
     /// File to create (an existing file is replaced only by the caller's
     /// own choice in a save dialog).
     pub path: String,
-    /// `candump`, `csv`, ... (as `opentune_candump::Format`).
+    /// `candump`, `csv`, ... (as `opentune_telemetry::candump::Format`).
     pub format: String,
     /// CAN ids to keep (empty: all), each at most 29 bits.
     pub filter_ids: Vec<u32>,

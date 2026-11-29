@@ -2,7 +2,7 @@
 //! `tests/fixtures/` (made-up route in open water; generated with valid
 //! checksums, then deliberately damaged in `broken.nmea`).
 
-use opentune_gps::{GpsFeed, GpsReader, GpsSnapshot, ReplayFeed};
+use opentune_telemetry::gps::{GpsFeed, GpsReader, GpsSnapshot, ReplayFeed};
 use std::collections::BTreeSet;
 use std::io::{ErrorKind, Read};
 use std::path::PathBuf;

@@ -1,4 +1,4 @@
-//! Optional **GPS channels** for a live log ([`opentune_gps`]).
+//! Optional **GPS channels** for a live log ([`opentune_telemetry::gps`]).
 //!
 //! With a GPS source attached, every logged sample (one tick of the ECU
 //! channels) gets eight more channels from the receiver's latest state:
@@ -16,7 +16,7 @@
 
 use crate::live::Sample;
 use crate::model::{Addressing, LogParam};
-use opentune_gps::{GpsFeed, GpsSnapshot, NmeaStats};
+use opentune_telemetry::gps::{GpsFeed, GpsSnapshot, NmeaStats};
 
 /// The GPS channels, in output order: `(id, name, units)`.
 pub const GPS_CHANNELS: [(&str, &str, &str); 8] = [
@@ -275,7 +275,7 @@ impl GpsLogger {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use opentune_gps::{GpsFix, ReplayFeed};
+    use opentune_telemetry::gps::{GpsFix, ReplayFeed};
 
     fn good_snap(kmh: f64) -> GpsSnapshot {
         GpsSnapshot {

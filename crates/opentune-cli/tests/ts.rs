@@ -245,8 +245,15 @@ fn log_writes_a_live_log_csv() {
         text.contains("unsupported"),
         "smoothRpm explains its empty value"
     );
-    let log = opentune_logview::parse(&text, &opentune_logview::ParseOptions::default()).unwrap();
-    assert_eq!(log.format, opentune_logview::LogFormat::OpentuneLong);
+    let log = opentune_telemetry::logview::parse(
+        &text,
+        &opentune_telemetry::logview::ParseOptions::default(),
+    )
+    .unwrap();
+    assert_eq!(
+        log.format,
+        opentune_telemetry::logview::LogFormat::OpentuneLong
+    );
     assert_eq!(log.channel("rpm").unwrap().values.len(), 3);
     assert!(run(&[
         "ts",

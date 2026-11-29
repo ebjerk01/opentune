@@ -1,6 +1,6 @@
 //! # Optional GPS source (backend for the Live log / Dashboard GPS card)
 //!
-//! One app-wide GPS source ([`opentune_gps`]): a u-blox style receiver on a
+//! One app-wide GPS source ([`opentune_telemetry::gps`]): a u-blox style receiver on a
 //! serial / USB CDC-ACM port read by a background thread, or a recorded NMEA
 //! file replayed (looping, one epoch per [`gps_fix`] call) for demos and
 //! offline checks. It never touches the adapter hub: the receiver is its own
@@ -15,9 +15,9 @@
 //!
 //! Bench tier: the panels that host the card are Bench until vehicle-tested.
 
-use opentune_gps::{GpsFeed, GpsReader, GpsSnapshot, ReplayFeed};
 use opentune_logdef::gps::{gps_samples, speed_error_sample, SPEED_ERROR_MIN_KMH};
 use opentune_logdef::Sample;
+use opentune_telemetry::gps::{GpsFeed, GpsReader, GpsSnapshot, ReplayFeed};
 use serde_json::{json, Value};
 use std::sync::{Mutex, MutexGuard, OnceLock};
 
@@ -38,7 +38,7 @@ fn slot() -> MutexGuard<'static, Option<Active>> {
 /// product string first).
 #[tauri::command]
 pub fn gps_ports() -> Value {
-    json!(opentune_gps::list_ports())
+    json!(opentune_telemetry::gps::list_ports())
 }
 
 /// Open `source`: an existing file is replayed (looping), anything else is
@@ -58,7 +58,8 @@ pub async fn gps_open(source: String, baud: Option<u32>) -> Result<Value, String
             .looping(true);
         (Box::new(r), "replay")
     } else {
-        let r = GpsReader::open_serial(&spec, baud.unwrap_or(opentune_gps::DEFAULT_BAUD))?;
+        let r =
+            GpsReader::open_serial(&spec, baud.unwrap_or(opentune_telemetry::gps::DEFAULT_BAUD))?;
         (Box::new(r), "serial")
     };
     let describe = feed.describe();
@@ -155,7 +156,7 @@ mod tests {
 
     fn fixture(name: &str) -> String {
         std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../crates/opentune-gps/tests/fixtures")
+            .join("../../crates/opentune-telemetry/tests/fixtures")
             .join(name)
             .to_string_lossy()
             .into_owned()

@@ -230,14 +230,14 @@ pub fn run_log(
     let mut gps = match gps {
         Some(g) => {
             let mut feed = if run.reconnect {
-                opentune_gps::open_source_reopening(
+                opentune_telemetry::gps::open_source_reopening(
                     &g.source,
                     g.baud,
                     policy.initial_backoff_ms,
                     policy.max_backoff_ms,
                 )
             } else {
-                opentune_gps::open_source(&g.source, g.baud)
+                opentune_telemetry::gps::open_source(&g.source, g.baud)
             }
             .map_err(|e| anyhow!("{e}"))?;
             feed.wait_ready(std::time::Duration::from_millis(2500));

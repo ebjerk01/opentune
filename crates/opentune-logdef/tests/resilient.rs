@@ -293,8 +293,15 @@ fn drop_reconnect_redefine_resume() {
 
     // The Log viewer opens it: three plotted channels, the link status
     // listed as a text channel, the outage a gap.
-    let log = opentune_logview::parse(&csv, &opentune_logview::ParseOptions::default()).unwrap();
-    assert_eq!(log.format, opentune_logview::LogFormat::OpentuneLong);
+    let log = opentune_telemetry::logview::parse(
+        &csv,
+        &opentune_telemetry::logview::ParseOptions::default(),
+    )
+    .unwrap();
+    assert_eq!(
+        log.format,
+        opentune_telemetry::logview::LogFormat::OpentuneLong
+    );
     let names: Vec<&str> = log.channels.iter().map(|c| c.name.as_str()).collect();
     assert_eq!(names, ["rpm", "timing", "load"]);
     let rpm = &log.channels[0].values;

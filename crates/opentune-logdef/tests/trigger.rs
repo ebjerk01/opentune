@@ -437,8 +437,15 @@ fn a_pull_through_a_link_drop_is_one_window_the_viewer_opens() {
     let rpm_rows = lines.iter().filter(|l| l.contains(",rpm,")).count();
     assert!(rpm_rows < 25, "{csv}");
 
-    let log = opentune_logview::parse(&csv, &opentune_logview::ParseOptions::default()).unwrap();
-    assert_eq!(log.format, opentune_logview::LogFormat::OpentuneLong);
+    let log = opentune_telemetry::logview::parse(
+        &csv,
+        &opentune_telemetry::logview::ParseOptions::default(),
+    )
+    .unwrap();
+    assert_eq!(
+        log.format,
+        opentune_telemetry::logview::LogFormat::OpentuneLong
+    );
     let names: Vec<&str> = log.channels.iter().map(|c| c.name.as_str()).collect();
     assert!(
         names.contains(&"Engine speed") && names.contains(&"Throttle"),

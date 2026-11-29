@@ -484,7 +484,7 @@ garbage line
     #[test]
     fn reads_vector_asc() {
         // The layout `opentune candump --format asc` writes (see
-        // opentune-candump's asc golden test), plus a dec-base block.
+        // opentune-telemetry candump's asc golden test), plus a dec-base block.
         let text = "\
 date Tue Nov 14 10:13:20.000 pm 2023
 base hex  timestamps absolute

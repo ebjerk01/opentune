@@ -413,7 +413,9 @@ fn engine_option_and_capabilities() {
 
 #[test]
 fn candump_capture_produces_engine_consistent_frames() {
-    use opentune_candump::{run_capture, CaptureParams, CaptureStats, Format, FrameWriter};
+    use opentune_telemetry::candump::{
+        run_capture, CaptureParams, CaptureStats, Format, FrameWriter,
+    };
     use std::sync::atomic::AtomicBool;
     use std::time::Duration;
 

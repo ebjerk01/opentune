@@ -19,7 +19,7 @@
 //! [`DWELL_CAP_STEPS`] median steps so a pause in the log does not count as
 //! dwell.
 
-use crate::{LogError, Result};
+use crate::logview::{LogError, Result};
 use serde::{Deserialize, Serialize};
 
 /// Cap of one sample's dwell, in median sample steps.

@@ -28,8 +28,6 @@ opentune-scan = { path = "../crates/opentune-scan" }
 opentune-db = { path = "../crates/opentune-db" }
 # The flash backup vault (Host::backup / guarded writes).
 opentune-flash = { path = "../crates/opentune-flash" }
-# Log viewer: CSV parsing (OpenTune Live log + generic wide CSV) and stats.
-opentune-logview = { path = "../crates/opentune-logview" }
 # Controllers view: drivetrain controller definitions (ctrldefs/).
 opentune-ctrldef = { path = "../crates/opentune-ctrldef" }
 # The shared adapter session (driver registry, one owner of the hardware).
@@ -46,8 +44,7 @@ opentune-adaptation = { path = "../crates/opentune-adaptation" }
 opentune-autoscan = { path = "../crates/opentune-autoscan" }
 opentune-servicefn = { path = "../crates/opentune-servicefn" }
 opentune-logdef = { path = "../crates/opentune-logdef" }
-opentune-gps = { path = "../crates/opentune-gps" }
-opentune-candump = { path = "../crates/opentune-candump" }
+opentune-telemetry = { path = "../crates/opentune-telemetry" }
 opentune-haldex = { path = "../crates/opentune-haldex" }
 opentune-aftermarket = { path = "../crates/opentune-aftermarket" }
 opentune-sa2 = { path = "../crates/opentune-sa2" }

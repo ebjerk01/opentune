@@ -1,6 +1,6 @@
 //! End-to-end: mock driver monitor → capture loop → candump log + stats.
-use opentune_candump::{run_capture, CaptureParams, CaptureStats, Format, FrameWriter};
 use opentune_core::{Interface, MonitorOpts};
+use opentune_telemetry::candump::{run_capture, CaptureParams, CaptureStats, Format, FrameWriter};
 use std::sync::atomic::AtomicBool;
 use std::sync::Mutex;
 use std::time::Duration;

@@ -1,6 +1,6 @@
 //! The capture loop shared by the CLI and the desktop app.
-use crate::stats::CaptureStats;
-use crate::writer::FrameWriter;
+use crate::candump::stats::CaptureStats;
+use crate::candump::writer::FrameWriter;
 use opentune_core::{CanMonitor, MonitorOpts, Result};
 use std::io::Write;
 use std::sync::atomic::{AtomicBool, Ordering};

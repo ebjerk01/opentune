@@ -10,7 +10,7 @@ use crate::host::Host;
 use crate::icons;
 use crate::theme::{self, font, MONO_MEDIUM, UI_STRONG};
 use eframe::egui::{self, RichText, Ui};
-use opentune_gps::{GpsFeed, GpsReader, GpsSnapshot, PortInfo, ReplayFeed};
+use opentune_telemetry::gps::{GpsFeed, GpsReader, GpsSnapshot, PortInfo, ReplayFeed};
 use std::sync::{Arc, Mutex, MutexGuard};
 use std::time::{Duration, Instant};
 
@@ -138,7 +138,7 @@ impl GpsCard {
                         );
                         ui.menu_button(icons::LIST, |ui| {
                             if self.ports.is_empty() {
-                                self.ports = opentune_gps::list_ports();
+                                self.ports = opentune_telemetry::gps::list_ports();
                             }
                             if self.ports.is_empty() {
                                 ui.label("No serial ports");
@@ -159,7 +159,9 @@ impl GpsCard {
                             }
                         }
                         if theme::primary_button(ui, &t, None, "Open").clicked() {
-                            self.note = gps.open(&self.spec, opentune_gps::DEFAULT_BAUD).err();
+                            self.note = gps
+                                .open(&self.spec, opentune_telemetry::gps::DEFAULT_BAUD)
+                                .err();
                         }
                     });
                     if let Some(n) = &self.note {

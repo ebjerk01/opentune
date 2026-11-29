@@ -4,7 +4,7 @@
 //!
 //! * **Replay** (every build): open any log the Log viewer reads (a Live-log
 //!   CSV, a Dashboard recording, a CLI log or a generic CSV) and play it
-//!   back at 1–8× ([`opentune_logview::series::replay`]); seek, pause, and
+//!   back at 1–8× ([`opentune_telemetry::logview::series::replay`]); seek, pause, and
 //!   min / max hold that never skips a spike between frames. Offline.
 //! * **Live** (alpha / bench builds only): the tiles follow the app's live
 //!   feed, which the Dashboard and the Live log publish their polls to. This
@@ -641,8 +641,11 @@ impl DriveView {
 }
 
 fn load_replay(path: &std::path::Path) -> Result<Prepared, String> {
-    let log = opentune_logview::parse_file(path, &opentune_logview::ParseOptions::default())
-        .map_err(|e| e.to_string())?;
+    let log = opentune_telemetry::logview::parse_file(
+        path,
+        &opentune_telemetry::logview::ParseOptions::default(),
+    )
+    .map_err(|e| e.to_string())?;
     core::prepare(&log, core::REPLAY_ROWS)
 }
 

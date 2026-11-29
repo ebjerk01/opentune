@@ -500,7 +500,7 @@ pub enum Command {
         #[arg(long, value_name = "PORT|FILE")]
         gps: Option<String>,
         /// Baud rate of a UART GPS receiver (USB CDC-ACM ignores it).
-        #[arg(long, default_value_t = opentune_gps::DEFAULT_BAUD)]
+        #[arg(long, default_value_t = opentune_telemetry::gps::DEFAULT_BAUD)]
         gps_baud: u32,
         /// Vehicle-speed channel for speed_error_kmh (default: detected, e.g.
         /// OBD PID 0x0D or an id like `vss` / `vehicle_speed`).

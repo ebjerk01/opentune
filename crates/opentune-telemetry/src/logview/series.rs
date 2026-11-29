@@ -5,7 +5,7 @@
 //! shows every spike of the full-resolution log, so a 100 000-sample log
 //! plots as fast as a 1 000-sample one without hiding peaks.
 
-use crate::{Log, LogError, Result};
+use crate::logview::{Log, LogError, Result};
 use serde::Serialize;
 
 /// Summary statistics of one channel over a time range.
@@ -292,7 +292,7 @@ pub const MAX_REPLAY_CELLS: usize = 4_000_000;
 /// never mixes minima and maxima: a decimated row holds what a live display
 /// would have shown at the end of its block (the latest valid sample).
 pub fn replay(log: &Log, channels: &[&str], max_rows: usize) -> Result<Replay> {
-    let chans: Vec<&crate::Channel> = if channels.is_empty() {
+    let chans: Vec<&crate::logview::Channel> = if channels.is_empty() {
         log.channels.iter().collect()
     } else {
         channels
@@ -336,7 +336,7 @@ pub fn replay(log: &Log, channels: &[&str], max_rows: usize) -> Result<Replay> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::{Channel, LogFormat, TimeSource, TimeUnit};
+    use crate::logview::{Channel, LogFormat, TimeSource, TimeUnit};
 
     fn synth(n: usize) -> Log {
         // A slow sine with sharp single-sample spikes that a naive

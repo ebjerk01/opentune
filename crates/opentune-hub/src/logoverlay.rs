@@ -1,7 +1,7 @@
 //! Map overlay of a log: place a parsed log's samples on a calibration map's
 //! breakpoints (per-cell hits, time-in-cell and a value channel's range).
 //!
-//! The binning itself is [`opentune_logview::overlay::map_hits`]; this module
+//! The binning itself is [`opentune_telemetry::logview::overlay::map_hits`]; this module
 //! adds what it needs from the definition and the image: the axis
 //! breakpoints ([`axis_values`], stored axes read through [`crate::maps`]),
 //! the unit check between a channel and a map axis ([`unit_value`], compare,
@@ -9,11 +9,13 @@
 //! ([`overlay_value`]). Breakpoints that cannot be known are refused, never
 //! guessed.
 //!
-//! It lives here rather than in `opentune-logview` because it reads axes and
+//! It lives here rather than in `opentune-telemetry`'s logview module because it reads axes and
 //! cells with this crate's map codecs.
 
 use opentune_core::ecudef::{AxisDef, EcuDef, MapDef};
-use opentune_logview::{overlay, series, units, BinMode, Log, OverlayInput, TimeUnit, UnitCheck};
+use opentune_telemetry::logview::{
+    overlay, series, units, BinMode, Log, OverlayInput, TimeUnit, UnitCheck,
+};
 use serde_json::{json, Value};
 
 /// The time axis label of a log: `samples` for an index axis, else `s`.
@@ -244,7 +246,7 @@ pub fn overlay_value(
 mod tests {
     use super::*;
     use opentune_core::ecudef::{DataType, Endian};
-    use opentune_logview::ParseOptions;
+    use opentune_telemetry::logview::ParseOptions;
     use std::path::PathBuf;
 
     fn repo(p: &str) -> PathBuf {
@@ -282,7 +284,7 @@ mod tests {
     }
 
     fn log_of(csv: &str) -> Log {
-        opentune_logview::parse(csv, &ParseOptions::default()).unwrap()
+        opentune_telemetry::logview::parse(csv, &ParseOptions::default()).unwrap()
     }
 
     fn req(x: &str, y: &str) -> OverlayReq {

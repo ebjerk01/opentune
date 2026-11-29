@@ -4,7 +4,7 @@
 //!
 //! The binning, the axis breakpoints (inline, or stored in the image) and
 //! the unit check are the core's ([`opentune_hub::logoverlay::overlay_value`]
-//! over [`opentune_logview::overlay::map_hits`]): per-cell hits (nearest
+//! over [`opentune_telemetry::logview::overlay::map_hits`]): per-cell hits (nearest
 //! cell, or bilinear weights), time in cell and a value channel's range.
 //! Units are compared, never converted; a mismatch is refused unless
 //! explicitly accepted. Breakpoints that cannot be known (a stored axis
@@ -18,7 +18,7 @@ use crate::theme::{self, font, Tokens, MONO_MEDIUM};
 use eframe::egui::{self, Color32, Pos2, Rect, RichText, Sense, Stroke, Ui, Vec2};
 use opentune_core::ecudef::{AxisDef, EcuDef, MapDef};
 use opentune_hub::logoverlay::{overlay_value, OverlayReq};
-use opentune_logview::{BinMode, Log};
+use opentune_telemetry::logview::{BinMode, Log};
 use serde::Deserialize;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;

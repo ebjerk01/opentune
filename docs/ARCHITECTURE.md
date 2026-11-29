@@ -69,7 +69,7 @@ Thin shells that wire drivers into a `Registry` and drive core operations.
   definition packs, link validation, CAN-log decode) and
   `opentune_hub::logoverlay` (a log's map overlay: axis breakpoints from the
   definition and image, unit checks, the binned payload over
-  `opentune_logview::overlay`).
+  `opentune_telemetry::logview::overlay`).
 - **`android/`** — a Kotlin/Compose app over the same core via UniFFI
   (`opentune-ffi`); the APK builds in CI and has been run on a real device
   (see [`android.md`](android.md)).
@@ -225,8 +225,7 @@ apps that need it.
 | `opentune-servicefn` | Declarative service-function scripts run by one safe executor |
 | `opentune-autoscan` | Full-vehicle module scan: presence, identity, stored DTCs |
 | `opentune-logdef` | RomRaider-style `logger.xml` parser, RomRaider logger import/export with a safe conversion-expression evaluator and calculated parameters, `LogDef::validate` + live logging: per-channel polling, fast mode over UDS `0x2C` dynamic DIDs, Subaru SSM2 parameter selection + batched `A8` reads, and datalogging triggers (gated windows, marker rows) ([LIVE-LOGGING.md](LIVE-LOGGING.md)) |
-| `opentune-gps` | Optional GPS/GNSS source for live logging: own NMEA 0183 parser (`$--RMC`/`GGA`/`VTG`, any talker, checksum-verified, rejected lines counted), latest-fix tracker with staleness, background serial reader (u-blox style CDC-ACM, no gpsd) and deterministic file replay; `opentune_logdef::gps` turns it into `gps_*` channels ([LIVE-LOGGING.md](LIVE-LOGGING.md#gps-channels)) |
-| `opentune-logview` | Log file reader (Live log + generic CSV), series decimation/stats, map-overlay binning |
+| `opentune-telemetry` | Telemetry capture and log analysis in three modules. `candump`: full CAN dump over a driver's `CanMonitor` (candump / CSV / Vector ASC writers, live stats, capture loop). `logview`: log file reader (Live log + generic CSV), series decimation/stats, map-overlay binning. `gps`: optional GPS/GNSS source for live logging (own NMEA 0183 parser — `$--RMC`/`GGA`/`VTG`, any talker, checksum-verified, rejected lines counted; latest-fix tracker with staleness; background serial reader, u-blox style CDC-ACM, no gpsd; deterministic file replay); `opentune_logdef::gps` turns it into `gps_*` channels ([LIVE-LOGGING.md](LIVE-LOGGING.md#gps-channels)) |
 | `opentune-mapfind` | Single-image map finder: counted-table headers + axis pairs, scored candidates with evidence; `diff`: stock/tuned region clustering, 16-bit shape guess and per-map cell deltas (shared by `findmaps`/`compare` in the CLI and the desktop) |
 | `opentune-recipe` | Portable tune recipes: anchored patches + source identity, strict/relocating apply |
 | `opentune-packs` | Versioned definition packs (defs, labels, channels, scripts, …) |
@@ -237,7 +236,6 @@ apps that need it.
 | `opentune-udssim` | In-memory UDS ECU + DoIP entity (TCP data side and UDP discovery / status side, loopback socket servers) for conformance tests; optional flashable-ECU model with fault injection |
 | `opentune-attest` | Flash checksum attestation bound to an image's bytes |
 | `opentune-db` | Control-unit reference database (ECU / TCU / AWD units in [`database/`](../database/)): load, search, validate |
-| `opentune-candump` | Full CAN dump over a driver's `CanMonitor`: candump / CSV / Vector ASC writers, live stats, capture loop |
 | `opentune-haldex` | Haldex AWD: read-only Gen4 KWP2000/TP2.0 engine, passive Haldex CAN decoder + candump/SavvyCAN log readers, OpenHaldex backend (modes, 0x6B0/0x6A0 frames, UDS DIDs, BLE status), chart series + decimation and Live-log CSV export of a decoded log (`series`), simulated units ([`HALDEX.md`](HALDEX.md)) |
 | `opentune-dsg` | VAG DQ250 02E read-only diagnostics engine: KWP2000 over a core TP2.0 channel to address `0x02` — identification, DTCs with KWP status-byte decode, measuring groups as unconfirmed numbered cells (shared VAG formula table in `opentune_core::protocol::vagmeas`), meanings hooked from the controller definition's `live[]`; scripted DQ250 responder ([`DSG.md`](DSG.md)) |
 | `opentune-ctrldef` | Data-defined drivetrain controller definitions ([`ctrldefs/`](../ctrldefs/), schema `docs/ctrldef.schema.json`): identity, ecudef/unit links, diagnostic channels, DBC-style CAN frame sets, live channels, adaptations, tables with axes, gear ratios; loader, validation, CAN decoder + log summary ([`CONTROLLER-DEFS.md`](CONTROLLER-DEFS.md), [`MERCEDES-722.6.md`](MERCEDES-722.6.md)) |

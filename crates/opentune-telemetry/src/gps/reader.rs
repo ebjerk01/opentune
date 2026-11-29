@@ -2,8 +2,8 @@
 //! [`Read`]), splits lines, parses them and keeps the latest fix behind a
 //! mutex. [`GpsReader::snapshot`] never blocks on I/O.
 
-use crate::fix::{FixTracker, GpsSnapshot, LineAssembler, LineItem, DEFAULT_STALE_AFTER_MS};
-use crate::GpsFeed;
+use crate::gps::fix::{FixTracker, GpsSnapshot, LineAssembler, LineItem, DEFAULT_STALE_AFTER_MS};
+use crate::gps::GpsFeed;
 use std::io::{ErrorKind, Read};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, MutexGuard};

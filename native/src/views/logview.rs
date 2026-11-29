@@ -1,6 +1,6 @@
 //! Datalog viewer: open a CSV log and plot its channels over time.
 //!
-//! Parsing is the core's `opentune-logview` (the same reader as the webview
+//! Parsing is the core's `opentune-telemetry` logview (the same reader as the webview
 //! Log viewer): the OpenTune **Live log** (`obd read --out`, the desktop Live
 //! log: `ts,param_id,name,raw,value,units,note,text`; `opentune log`: the same
 //! with a leading `round` and a trailing `ts`) and **generic wide CSV**
@@ -48,7 +48,9 @@ use eframe::egui::{
     Stroke, Ui, UiBuilder, Vec2,
 };
 use egui_plot::{HLine, Line, LineStyle, Plot, PlotPoint, PlotPoints, Points, Text, VLine};
-use opentune_logview::{self as lv, ChannelStats, Log, LogFormat, ParseOptions, TimeUnit};
+use opentune_telemetry::logview::{
+    self as lv, ChannelStats, Log, LogFormat, ParseOptions, TimeUnit,
+};
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
 
@@ -123,7 +125,7 @@ pub(crate) struct Loaded {
     gap: Vec<f64>,
 }
 
-/// Parse CSV log text: the channels (via `opentune-logview`) and, for an
+/// Parse CSV log text: the channels (via `opentune-telemetry` logview) and, for an
 /// OpenTune Live log, its marker rows.
 pub(crate) fn load_text(text: &str) -> Result<(Log, Vec<Marker>), String> {
     let log = lv::parse(text, &ParseOptions::default()).map_err(|e| e.to_string())?;

@@ -8,8 +8,8 @@
 //! the same lines however the bytes are chunked; the tracker's counters add
 //! up and a "good" snapshot is never stale or invalid; the replay clock never
 //! runs backwards.
-use opentune_gps::nmea::{checksum, parse_sentence, Body, NmeaError};
-use opentune_gps::{FixTracker, LineAssembler, LineItem, ReplayFeed, MAX_LINE};
+use opentune_telemetry::gps::nmea::{checksum, parse_sentence, Body, NmeaError};
+use opentune_telemetry::gps::{FixTracker, LineAssembler, LineItem, ReplayFeed, MAX_LINE};
 
 const CASES: u64 = 5000;
 

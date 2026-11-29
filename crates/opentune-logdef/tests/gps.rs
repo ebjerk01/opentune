@@ -68,7 +68,7 @@ fn def(params: Vec<LogParam>) -> LogDef {
 
 fn fixture(name: &str) -> Vec<u8> {
     let p = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../opentune-gps/tests/fixtures")
+        .join("../opentune-telemetry/tests/fixtures")
         .join(name);
     std::fs::read(p).unwrap()
 }

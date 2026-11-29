@@ -1,5 +1,5 @@
 //! A live source that re-opens itself after it ends: a USB receiver that is
-//! unplugged mid-log ends its [`GpsReader`](crate::GpsReader) with a read
+//! unplugged mid-log ends its [`GpsReader`](crate::gps::GpsReader) with a read
 //! error; [`ReopenFeed`] then tries to open it again on later snapshots,
 //! with backoff, and carries on once it is back. Until then the snapshots are
 //! not good and say why, so the log keeps going with empty GPS channels.
@@ -8,8 +8,8 @@
 //! and an attempt is only made once the backoff has passed, so a missing port
 //! costs one failed open per backoff period, not one per sample.
 
-use crate::fix::GpsSnapshot;
-use crate::GpsFeed;
+use crate::gps::fix::GpsSnapshot;
+use crate::gps::GpsFeed;
 use std::time::Instant;
 
 /// Opens (or re-opens) the underlying source.
@@ -147,7 +147,7 @@ impl GpsFeed for ReopenFeed {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ReplayFeed;
+    use crate::gps::ReplayFeed;
     use std::sync::atomic::{AtomicU32, AtomicU64, Ordering};
     use std::sync::Arc;
 

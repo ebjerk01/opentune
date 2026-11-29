@@ -975,9 +975,15 @@ mod tests {
                 csv.push('\n');
             }
         }
-        let log =
-            opentune_logview::parse(&csv, &opentune_logview::ParseOptions::default()).unwrap();
-        assert_eq!(log.format, opentune_logview::LogFormat::OpentuneLong);
+        let log = opentune_telemetry::logview::parse(
+            &csv,
+            &opentune_telemetry::logview::ParseOptions::default(),
+        )
+        .unwrap();
+        assert_eq!(
+            log.format,
+            opentune_telemetry::logview::LogFormat::OpentuneLong
+        );
         assert_eq!(log.t, vec![0.0, 0.5]);
         assert_eq!(
             log.channel("Engine speed").unwrap().values,

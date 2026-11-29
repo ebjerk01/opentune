@@ -6,7 +6,7 @@
 //! serial reader uses wall-clock time since it started, the file replay the
 //! NMEA UTC timestamps. That keeps staleness testable without sleeping.
 
-use crate::nmea::{parse_sentence, Body, NmeaError, Sentence, UtcDate, UtcTime};
+use crate::gps::nmea::{parse_sentence, Body, NmeaError, Sentence, UtcDate, UtcTime};
 use serde::{Deserialize, Serialize};
 
 /// Default staleness limit: a 1 Hz receiver has missed a whole epoch.
@@ -274,7 +274,7 @@ impl FixTracker {
                         self.last_pos_ms = Some(now_ms);
                     }
                     if let Some(k) = r.speed_knots {
-                        self.fix.speed_kmh = Some(k * crate::nmea::KNOTS_TO_KMH);
+                        self.fix.speed_kmh = Some(k * crate::gps::nmea::KNOTS_TO_KMH);
                     }
                     if r.course_deg.is_some() {
                         self.fix.course_deg = r.course_deg;
@@ -434,7 +434,7 @@ impl LineAssembler {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::nmea::checksum;
+    use crate::gps::nmea::checksum;
 
     fn s(body: &str) -> String {
         format!("${body}*{:02X}", checksum(body))

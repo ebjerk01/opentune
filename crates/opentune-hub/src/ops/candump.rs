@@ -20,8 +20,8 @@
 //! the desktop commands' replies.
 
 use crate::adapter::{AdapterHub, Session};
-use opentune_candump::{run_capture, CaptureParams, CaptureStats, Format, FrameWriter};
 use opentune_core::{Interface, MonitorOpts};
+use opentune_telemetry::candump::{run_capture, CaptureParams, CaptureStats, Format, FrameWriter};
 use serde_json::{json, Value};
 use std::io::BufWriter;
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -337,8 +337,10 @@ mod tests {
     use crate::adapter::testkit::SimBus;
 
     fn tmp(name: &str) -> String {
-        let dir =
-            std::env::temp_dir().join(format!("opentune-candump-test-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!(
+            "opentune-telemetry-candump-test-{}",
+            std::process::id()
+        ));
         std::fs::create_dir_all(&dir).unwrap();
         dir.join(name).to_string_lossy().into_owned()
     }

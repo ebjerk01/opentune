@@ -134,8 +134,9 @@ pub use live::{decode_text, poll_once, poll_to_csv, Sample, CSV_HEADER};
 
 pub mod gps;
 pub use gps::{GpsLogger, GPS_CHANNELS, SPEED_ERROR_ID, SPEED_ERROR_MIN_KMH};
-/// The GPS source crate, re-exported for [`GpsLogger`] callers.
-pub use opentune_gps;
+/// The GPS source module, re-exported (as `opentune_gps`) for [`GpsLogger`]
+/// callers.
+pub use opentune_telemetry::gps as opentune_gps;
 
 pub mod fast;
 pub use fast::{

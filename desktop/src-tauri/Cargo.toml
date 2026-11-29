@@ -64,18 +64,15 @@ opentune-adaptation = { path = "../../crates/opentune-adaptation" }
 opentune-autoscan = { path = "../../crates/opentune-autoscan" }
 opentune-servicefn = { path = "../../crates/opentune-servicefn" }
 opentune-logdef = { path = "../../crates/opentune-logdef" }
-# Optional GPS/GNSS source (NMEA serial reader + replay) for Live log / Dashboard.
-opentune-gps = { path = "../../crates/opentune-gps" }
 # Definition packs: the panels' pack picker lists them.
 opentune-packs = { path = "../../crates/opentune-packs" }
 opentune-udssim = { path = "../../crates/opentune-udssim" }
 
 # Control-unit reference database (Database panel).
 opentune-db = { path = "../../crates/opentune-db" }
-# Full CAN bus capture (CAN capture panel).
-opentune-candump = { path = "../../crates/opentune-candump" }
-# Offline log viewer + map overlay (Log viewer panel).
-opentune-logview = { path = "../../crates/opentune-logview" }
+# Telemetry: full CAN capture (CAN capture panel), offline log viewer + map
+# overlay (Log viewer panel) and the optional GPS/GNSS source (Live log / Dashboard).
+opentune-telemetry = { path = "../../crates/opentune-telemetry" }
 # Haldex AWD: OpenHaldex UDS client, Gen4 read, CAN-log decode (Haldex panel).
 opentune-haldex = { path = "../../crates/opentune-haldex" }
 # Drivetrain controller definitions: list / show / offline CAN-log decode (Controllers panel).
