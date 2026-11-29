@@ -1,5 +1,5 @@
 [package]
-name = "opentune-packs"
+name = "opentune-data"
 version.workspace = true
 edition.workspace = true
 license.workspace = true
@@ -7,11 +7,13 @@ repository.workspace = true
 authors.workspace = true
 rust-version.workspace = true
 publish = false
-description = "Definition packs for OpenTune: one versioned, loadable bundle of ECU defs, coding labels, adaptation channels, service-function scripts, logger defs, module lists and drivetrain controller definitions."
+description = "OpenTune's data layer in two modules: the control-unit reference database (db) and versioned definition packs (packs)."
 
 [dependencies]
 serde = { workspace = true }
 serde_json = { workspace = true }
+thiserror = { workspace = true }
+opentune-checksum = { path = "../opentune-checksum" }
 opentune-core = { path = "../opentune-core" }
 opentune-coding = { path = "../opentune-coding" }
 opentune-adaptation = { path = "../opentune-adaptation" }
@@ -21,6 +23,6 @@ opentune-autoscan = { path = "../opentune-autoscan" }
 opentune-ctrldef = { path = "../opentune-ctrldef" }
 
 [dev-dependencies]
-# tests/repo_packs.rs re-fits every shipped logger conversion with the same
-# fitter the importers use, so a hand-edited factor/offset cannot drift.
+# tests/packs_repo_packs.rs re-fits every shipped logger conversion with the
+# same fitter the importers use, so a hand-edited factor/offset cannot drift.
 opentune-xdf = { path = "../opentune-xdf" }

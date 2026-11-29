@@ -4,8 +4,8 @@
 //! coding bytes; nothing here describes a real vehicle's coding.
 use opentune_coding::{decode, get, read_coding, set, write_coding, WriteOptions};
 use opentune_core::{ConnectConfig, CoreDiag, Interface};
+use opentune_data::packs::load_pack;
 use opentune_driver_vcar::{Profile, SharedVehicle, VcarDriver, Vehicle};
-use opentune_packs::load_pack;
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
 

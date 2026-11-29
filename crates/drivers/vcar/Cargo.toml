@@ -26,4 +26,4 @@ opentune-coding = { path = "../../opentune-coding" }
 opentune-adaptation = { path = "../../opentune-adaptation" }
 opentune-servicefn = { path = "../../opentune-servicefn" }
 opentune-telemetry = { path = "../../opentune-telemetry", default-features = false }
-opentune-packs = { path = "../../opentune-packs" }
+opentune-data = { path = "../../opentune-data" }

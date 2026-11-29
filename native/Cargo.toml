@@ -25,7 +25,6 @@ path = "src/main.rs"
 opentune-core = { path = "../crates/opentune-core" }
 opentune-checksum = { path = "../crates/opentune-checksum" }
 opentune-scan = { path = "../crates/opentune-scan" }
-opentune-db = { path = "../crates/opentune-db" }
 # The flash backup vault (Host::backup / guarded writes).
 opentune-flash = { path = "../crates/opentune-flash" }
 # Controllers view: drivetrain controller definitions (ctrldefs/).
@@ -38,7 +37,7 @@ opentune-diaglog = { path = "../crates/opentune-diaglog" }
 egui_commonmark = { version = "=0.26.0", default-features = false, features = ["pulldown_cmark"] }
 # Engines the ported panels use (added once by the scaffold batch so the
 # feature batches never touch this file).
-opentune-packs = { path = "../crates/opentune-packs" }
+opentune-data = { path = "../crates/opentune-data" }
 opentune-coding = { path = "../crates/opentune-coding" }
 opentune-adaptation = { path = "../crates/opentune-adaptation" }
 opentune-autoscan = { path = "../crates/opentune-autoscan" }

@@ -36,7 +36,7 @@ opentune-dtc = { path = "../opentune-dtc" }
 opentune-xdf = { path = "../opentune-xdf" }
 opentune-a2l = { path = "../opentune-a2l" }
 opentune-ecuflash = { path = "../opentune-ecuflash" }
-opentune-packs = { path = "../opentune-packs" }
+opentune-data = { path = "../opentune-data" }
 opentune-vin = { path = "../opentune-vin" }
 opentune-scan = { path = "../opentune-scan" }
 opentune-container = { path = "../opentune-container" }
@@ -49,7 +49,6 @@ opentune-ols = { path = "../opentune-ols" }
 opentune-udssim = { path = "../opentune-udssim" }
 opentune-attest = { path = "../opentune-attest" }
 opentune-logdef = { path = "../opentune-logdef" }
-opentune-db = { path = "../opentune-db" }
 opentune-telemetry = { path = "../opentune-telemetry" }
 opentune-mapfind = { path = "../opentune-mapfind" }
 opentune-recipe = { path = "../opentune-recipe" }

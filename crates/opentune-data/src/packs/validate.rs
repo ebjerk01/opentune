@@ -1,6 +1,6 @@
 //! Contributor-facing checks for a definition pack (`opentune packs validate`).
 //!
-//! Loading a pack ([`crate::load_pack`]) is deliberately lenient: a bad file is
+//! Loading a pack ([`crate::packs::load_pack`]) is deliberately lenient: a bad file is
 //! noted and skipped, and a manifest needs only `id` and `name`. Validation is
 //! the strict gate a contribution must pass (CI runs it on `packs/`):
 //!
@@ -18,7 +18,7 @@ use std::path::{Path, PathBuf};
 use opentune_core::validate::{Severity, ValidationIssue};
 use opentune_core::{privacy, provenance};
 
-use crate::{discover, load_pack, Kind, PackManifest};
+use crate::packs::{discover, load_pack, Kind, PackManifest};
 
 /// File extensions the privacy scan reads inside a pack.
 const TEXT_EXTENSIONS: &[&str] = &["json", "md", "txt", "csv"];

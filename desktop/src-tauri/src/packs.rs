@@ -2,7 +2,7 @@
 //!
 //! The coding / adaptation / service / live-log / auto-scan engines each run on
 //! one definition *file*. The pack picker lets the user choose that file from a
-//! loaded [definition pack](opentune_packs) instead of browsing for it, and
+//! loaded [definition pack](opentune_data::packs) instead of browsing for it, and
 //! shows which pack (id, version) it came from and whether the pack loaded
 //! cleanly. Two read-only commands, both async (they read directories):
 //!
@@ -17,7 +17,7 @@
 //! absolute `path`, `id`, `name`) — the `path` is what the panels pass to their
 //! engine commands. Packs are small, so they are re-read per call.
 
-use opentune_packs::{discover, load_pack, Pack};
+use opentune_data::packs::{discover, load_pack, Pack};
 use serde_json::{json, Value};
 use std::path::{Component, Path, PathBuf};
 

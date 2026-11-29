@@ -195,7 +195,7 @@ deliberate synthetic values the heuristics flag, list them in a file and pass
 A definition is `synthetic-tested` only when a test decodes it. The test must
 build its frames **from the source, not from your JSON**, or it will repeat a
 transcription mistake instead of catching it.
-[`crates/opentune-packs/tests/community_drivetrain.rs`](../crates/opentune-packs/tests/community_drivetrain.rs)
+[`crates/opentune-data/tests/packs_community_drivetrain.rs`](../crates/opentune-data/tests/packs_community_drivetrain.rs)
 packs each payload straight from the DBC start bits:
 
 ```rust
@@ -214,7 +214,7 @@ without a test fails the build. Copy the file, rename it after your pack and
 replace the frames. Run it with:
 
 ```sh
-cargo test -p opentune-packs
+cargo test -p opentune-data
 ```
 
 (the `repo_packs` tests there also load and validate every pack under `packs/`).
@@ -277,7 +277,7 @@ Run what CI runs: `scripts/check.sh` (all gates), or at least
 opentune packs validate packs
 opentune controller validate ctrldefs
 opentune privacy-scan ecudefs packs ctrldefs
-cargo test -p opentune-packs
+cargo test -p opentune-data
 ```
 
 Commit with a sign-off (`git commit -s`, see

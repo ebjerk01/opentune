@@ -1,7 +1,7 @@
 # Unit access profiles and wiring diagrams
 
 Every control unit in the database (`database/units/*.json`, crate
-`opentune-db`) describes how it can be read and wired. This page covers the
+`opentune-data`, the `db` module) describes how it can be read and wired. This page covers the
 **access profile** (the `access` block: OBD, bench, boot mode, security) and
 the **wiring diagram** that the app draws from the pin data. Schema:
 [`database-unit.schema.json`](database-unit.schema.json); general database
@@ -114,7 +114,7 @@ in `scripts/check.sh`:
 
 `.access-pending` holds the units that predate the profile. **It only
 shrinks**: remove an id in the same change that fills its profile, never add
-one. A test (`crates/opentune-db/tests/access.rs`) caps its length; lower the
+one. A test (`crates/opentune-data/tests/db_access.rs`) caps its length; lower the
 cap when you fill a unit.
 
 ### Sources: what is allowed

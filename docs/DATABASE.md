@@ -5,9 +5,9 @@ The desktop **ECU database** panel and `opentune db list|show|validate` read
 it is, how it can be read (OBD / bench / boot), which OpenTune checksum applies,
 which vehicles use it and - only where a public source can be cited - its bench
 pinout. Schema: [`database-unit.schema.json`](database-unit.schema.json). Loader and
-validator: `crates/opentune-db`.
+validator: `crates/opentune-data` (the `db` module).
 
-## Rules (enforced by `cargo test -p opentune-db` / `opentune db validate`)
+## Rules (enforced by `cargo test -p opentune-data` / `opentune db validate`)
 
 A wrong pin on the bench can destroy a control unit, so the pinout rules are strict:
 

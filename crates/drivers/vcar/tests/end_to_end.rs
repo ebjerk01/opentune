@@ -474,7 +474,7 @@ fn candump_capture_produces_engine_consistent_frames() {
 
 #[test]
 fn demo_pack_matches_the_virtual_car() {
-    let pack = opentune_packs::load_pack(&pack_dir()).unwrap();
+    let pack = opentune_data::packs::load_pack(&pack_dir()).unwrap();
     assert!(pack.report.is_clean(), "{:?}", pack.report.notes);
     assert_eq!(pack.coding.len(), 6);
     assert_eq!(pack.adaptation.len(), 6);

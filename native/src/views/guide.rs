@@ -212,7 +212,7 @@ fn sanitize_line(line: &str) -> String {
 
 /// The bundled database, loaded on the first pinout embed.
 enum Db {
-    Loaded(opentune_db::Database),
+    Loaded(opentune_data::db::Database),
     Failed(String),
 }
 
@@ -240,7 +240,7 @@ impl GuideView {
         }
         self.db = Some(match host.data_dir(DataRoot::Database) {
             None => Db::Failed("the ECU database folder was not found in this build".into()),
-            Some(d) => match opentune_db::Database::load_dir(d) {
+            Some(d) => match opentune_data::db::Database::load_dir(d) {
                 Ok(db) => Db::Loaded(db),
                 Err(e) => Db::Failed(format!("the ECU database did not load: {e}")),
             },

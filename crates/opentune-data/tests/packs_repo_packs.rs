@@ -7,8 +7,8 @@ use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
 use opentune_autoscan::Protocol;
+use opentune_data::packs::{load_pack, Pack, PackLibrary};
 use opentune_logdef::{Addressing, ConversionFit, ProtocolKind};
-use opentune_packs::{load_pack, Pack, PackLibrary};
 use opentune_xdf::math::{linear_from_equation, LinearFit};
 
 fn packs_root() -> PathBuf {
@@ -258,7 +258,7 @@ fn obd_clear_is_the_only_shipped_write() {
 /// passes the privacy scan.
 #[test]
 fn every_shipped_pack_passes_contribution_validation() {
-    let results = opentune_packs::validate_all(&packs_root(), &[]);
+    let results = opentune_data::packs::validate_all(&packs_root(), &[]);
     assert!(results.len() >= 4, "found only {} packs", results.len());
     for v in &results {
         let errs: Vec<_> = v

@@ -15,7 +15,7 @@ use std::path::{Path, PathBuf};
 
 use opentune_ctrldef::decode::{summarize, RawFrame};
 use opentune_ctrldef::{ControllerDef, DecodedFrame, Decoder, Value};
-use opentune_packs::{load_pack, Pack, PackLibrary};
+use opentune_data::packs::{load_pack, Pack, PackLibrary};
 
 const PACK: &str = "community-drivetrain";
 

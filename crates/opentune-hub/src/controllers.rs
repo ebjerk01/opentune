@@ -19,7 +19,7 @@
 //! Where the built-in directory is and which checksum ids a plugin resolver
 //! knows are the front end's business; they are passed in.
 //!
-//! It lives here rather than in `opentune-ctrldef` because `opentune-packs`
+//! It lives here rather than in `opentune-ctrldef` because `opentune-data` (packs)
 //! depends on `opentune-ctrldef` (the pack catalog would be a cycle) and the
 //! log decode reads captures with `opentune-haldex`.
 
@@ -28,7 +28,7 @@ use opentune_ctrldef::decode::{summarize, RawFrame, SignalStats};
 use opentune_ctrldef::{
     ControllerDef, Decoder, Issue, LinkContext, LiveSource, Severity, ValidationState,
 };
-use opentune_packs::{discover, load_pack, Kind, Pack};
+use opentune_data::packs::{discover, load_pack, Kind, Pack};
 use serde_json::{json, Value};
 use std::borrow::Cow;
 use std::collections::BTreeMap;
@@ -153,7 +153,7 @@ pub fn catalog(
 /// [`ctx_for`] adds a pack's own ecudefs and plugin checksums.
 pub fn link_context(ecudefs: Vec<EcuDef>, database: Option<&Path>) -> LinkContext {
     let unit_ids = database
-        .and_then(|d| opentune_db::Database::load_dir(d).ok())
+        .and_then(|d| opentune_data::db::Database::load_dir(d).ok())
         .map(|db| db.entries().iter().map(|e| e.unit.id.clone()).collect())
         .unwrap_or_default();
     let checksum_ids: Vec<String> = opentune_checksum::algorithms()

@@ -64,12 +64,10 @@ opentune-adaptation = { path = "../../crates/opentune-adaptation" }
 opentune-autoscan = { path = "../../crates/opentune-autoscan" }
 opentune-servicefn = { path = "../../crates/opentune-servicefn" }
 opentune-logdef = { path = "../../crates/opentune-logdef" }
-# Definition packs: the panels' pack picker lists them.
-opentune-packs = { path = "../../crates/opentune-packs" }
+# Data layer: definition packs (the panels' pack picker lists them) and the
+# control-unit reference database (Database panel).
+opentune-data = { path = "../../crates/opentune-data" }
 opentune-udssim = { path = "../../crates/opentune-udssim" }
-
-# Control-unit reference database (Database panel).
-opentune-db = { path = "../../crates/opentune-db" }
 # Telemetry: full CAN capture (CAN capture panel), offline log viewer + map
 # overlay (Log viewer panel) and the optional GPS/GNSS source (Live log / Dashboard).
 opentune-telemetry = { path = "../../crates/opentune-telemetry" }

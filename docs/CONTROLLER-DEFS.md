@@ -257,7 +257,7 @@ my-pack/
   controllers/acme-t1.json     # one ControllerDef, file named after its id
 ```
 
-`opentune-packs` loads each file as a `ControllerDef` (unknown fields
+`opentune-data` (the `packs` module) loads each file as a `ControllerDef` (unknown fields
 rejected) and runs `validate()` plus the file-name rule; a file with an error
 is skipped and listed in the pack's load report with the reasons, the others
 become pack entries of kind `controller` (sub-directory `controllers`). The

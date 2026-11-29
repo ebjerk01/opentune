@@ -3,7 +3,7 @@
 //! `.access-pending` gate behind `opentune db validate --require-access`.
 //! Synthetic units only, apart from the repository checks.
 
-use opentune_db::{
+use opentune_data::db::{
     ecudef_ids, load_access_pending, Database, ObdAccess, Unit, ACCESS_PENDING_FILE, NO_KEY_PHRASE,
 };
 use serde_json::{json, Value};
@@ -221,7 +221,7 @@ fn rule_boot_possible_needs_point_entry_and_reachable() {
 
 #[test]
 fn possible_reads_bools_and_unknown_and_rejects_other_strings() {
-    use opentune_db::Possible;
+    use opentune_data::db::Possible;
     assert_eq!(
         serde_json::from_value::<Possible>(json!(true)).unwrap(),
         Possible::Yes

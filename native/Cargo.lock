@@ -2255,10 +2255,17 @@ dependencies = [
 ]
 
 [[package]]
-name = "opentune-db"
+name = "opentune-data"
 version = "1.0.0-beta.1"
 dependencies = [
+ "opentune-adaptation",
+ "opentune-autoscan",
  "opentune-checksum",
+ "opentune-coding",
+ "opentune-core",
+ "opentune-ctrldef",
+ "opentune-logdef",
+ "opentune-servicefn",
  "serde",
  "serde_json",
  "thiserror 1.0.69",
@@ -2427,7 +2434,7 @@ dependencies = [
  "opentune-checksum",
  "opentune-core",
  "opentune-ctrldef",
- "opentune-db",
+ "opentune-data",
  "opentune-driver-doip",
  "opentune-driver-efp02c",
  "opentune-driver-elm327",
@@ -2446,7 +2453,6 @@ dependencies = [
  "opentune-haldex",
  "opentune-logdef",
  "opentune-mapfind",
- "opentune-packs",
  "opentune-sa2",
  "opentune-seedkey-loader",
  "opentune-telemetry",
@@ -2492,14 +2498,13 @@ dependencies = [
  "opentune-container",
  "opentune-core",
  "opentune-ctrldef",
- "opentune-db",
+ "opentune-data",
  "opentune-diaglog",
  "opentune-dtc",
  "opentune-flash",
  "opentune-haldex",
  "opentune-hub",
  "opentune-logdef",
- "opentune-packs",
  "opentune-recipe",
  "opentune-sa2",
  "opentune-scan",
@@ -2514,21 +2519,6 @@ dependencies = [
  "serde",
  "serde_json",
  "serialport",
-]
-
-[[package]]
-name = "opentune-packs"
-version = "1.0.0-beta.1"
-dependencies = [
- "opentune-adaptation",
- "opentune-autoscan",
- "opentune-coding",
- "opentune-core",
- "opentune-ctrldef",
- "opentune-logdef",
- "opentune-servicefn",
- "serde",
- "serde_json",
 ]
 
 [[package]]

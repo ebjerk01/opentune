@@ -4,7 +4,7 @@
 //! the pinout honesty rules hold. Also keeps docs/database-unit.schema.json in
 //! sync with the Rust model.
 
-use opentune_db::{ecudef_ids, Database, Signal};
+use opentune_data::db::{ecudef_ids, Database, Signal};
 use serde_json::Value;
 use std::collections::BTreeSet;
 use std::path::PathBuf;

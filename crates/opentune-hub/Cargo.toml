@@ -45,10 +45,9 @@ opentune-adaptation = { path = "../opentune-adaptation" }
 # Controller catalog (src/controllers.rs): definitions, the packs that carry
 # them, link checks against the database units and checksum ids, and the CAN
 # log reader its decode shares with the Haldex tools. Not in opentune-ctrldef:
-# opentune-packs depends on it.
+# opentune-data (packs) depends on it.
 opentune-ctrldef = { path = "../opentune-ctrldef" }
-opentune-packs = { path = "../opentune-packs" }
-opentune-db = { path = "../opentune-db" }
+opentune-data = { path = "../opentune-data" }
 opentune-checksum = { path = "../opentune-checksum" }
 opentune-haldex = { path = "../opentune-haldex" }
 

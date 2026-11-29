@@ -2,7 +2,7 @@
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "$id": "https://github.com/ebjerk01/opentune/docs/database-unit.schema.json",
   "title": "OpenTune control-unit database record (database/units/<id>.json)",
-  "description": "One ECU / TCU / AWD family or variant. Rules beyond this schema (source counts, bench wiring honesty) are enforced by opentune-db's validator; see docs/DATABASE.md.",
+  "description": "One ECU / TCU / AWD family or variant. Rules beyond this schema (source counts, bench wiring honesty) are enforced by opentune-data's db validator; see docs/DATABASE.md.",
   "type": "object",
   "additionalProperties": false,
   "required": [
