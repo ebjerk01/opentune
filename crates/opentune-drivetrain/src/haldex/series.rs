@@ -4,8 +4,8 @@
 //! log ([`decode_text`]); and the series as a Live-log CSV the Log viewer
 //! opens ([`series_csv`]). Offline: nothing is transmitted.
 
-use crate::canlog::{parse_log, summarize, LogFrame};
-use crate::{Bus, HaldexFrame};
+use crate::haldex::canlog::{parse_log, summarize, LogFrame};
+use crate::haldex::{Bus, HaldexFrame};
 use serde_json::{json, Value};
 
 /// Most points per chart series (longer logs are decimated evenly).

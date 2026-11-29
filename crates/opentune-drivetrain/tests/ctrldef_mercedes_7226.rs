@@ -8,8 +8,8 @@
 //! OFFSET -> DBC conversion were wrong, these tests would fail.
 //!
 //! Validation state: synthetic-tested only. Nothing here comes from a car.
-use opentune_ctrldef::decode::{summarize, RawFrame};
-use opentune_ctrldef::{ControllerDef, Decoder, Value};
+use opentune_drivetrain::ctrldef::decode::{summarize, RawFrame};
+use opentune_drivetrain::ctrldef::{ControllerDef, Decoder, Value};
 use std::path::Path;
 
 fn def() -> ControllerDef {
@@ -32,13 +32,13 @@ fn nag(fields: &[(u32, u32, u64)]) -> [u8; 8] {
     raw.to_be_bytes()
 }
 
-fn val<'a>(f: &'a opentune_ctrldef::DecodedFrame, name: &str) -> &'a Value {
+fn val<'a>(f: &'a opentune_drivetrain::ctrldef::DecodedFrame, name: &str) -> &'a Value {
     &f.get(name)
         .unwrap_or_else(|| panic!("no signal {name}"))
         .value
 }
 
-fn enum_name(f: &opentune_ctrldef::DecodedFrame, name: &str) -> Option<String> {
+fn enum_name(f: &opentune_drivetrain::ctrldef::DecodedFrame, name: &str) -> Option<String> {
     match val(f, name) {
         Value::Enum(n) => n.clone(),
         v => panic!("{name} is {v:?}"),
@@ -241,7 +241,7 @@ fn gear_ratios_and_tables() {
     assert!(d
         .tables
         .iter()
-        .all(|t| t.confidence == opentune_ctrldef::Confidence::StructureOnly));
+        .all(|t| t.confidence == opentune_drivetrain::ctrldef::Confidence::StructureOnly));
     assert!(d.checksum.is_none() && d.flash.is_none() && d.ecudefs.is_empty());
 }
 
@@ -256,7 +256,13 @@ fn every_signal_round_trips_through_insert() {
                 let mut data = vec![0u8; f.dlc.unwrap_or(8) as usize];
                 let v = 1u64 << (s.len - 1);
                 assert!(
-                    opentune_ctrldef::signal::insert(&mut data, s.start, s.len, s.byte_order, v),
+                    opentune_drivetrain::ctrldef::signal::insert(
+                        &mut data,
+                        s.start,
+                        s.len,
+                        s.byte_order,
+                        v
+                    ),
                     "{}/{}/{}",
                     bus.name,
                     f.name,

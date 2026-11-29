@@ -6,7 +6,7 @@
   "family": "Haldex Gen5",
   "vehicles": ["Golf 7 R", "Audi S3 8V", "Tiguan AD", "TT 8S"],
   "validation": "synthetic-tested",
-  "notes": "MQB Gen5 coupling controller: UDS module address from VW_Flash, the MQB status/wheel frames opentune-haldex decodes, and the 'haldex' block word-sum (VW_Flash, synthetic-tested only - no real Gen5 dump). The PQ unit 0AY 907 554 F that OpenHaldex treats as Gen5 is not covered here. No flash size or region layout is claimed.",
+  "notes": "MQB Gen5 coupling controller: UDS module address from VW_Flash, the MQB status/wheel frames opentune-drivetrain decodes, and the 'haldex' block word-sum (VW_Flash, synthetic-tested only - no real Gen5 dump). The PQ unit 0AY 907 554 F that OpenHaldex treats as Gen5 is not covered here. No flash size or region layout is claimed.",
   "identify": {"part_numbers": ["0CQ907554"], "sw_numbers": [], "gearbox_codes": []},
   "ecudefs": [],
   "units": ["haldex-gen5"],

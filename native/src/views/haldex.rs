@@ -1,7 +1,7 @@
 //! Haldex AWD: the OpenHaldex controller (status, mode hold / mode set), the
 //! Haldex Gen4 read over VW TP2.0, and the offline drivetrain CAN-log decode
 //! with chart series and Live-log CSV export (port of the webview app's Haldex
-//! panel, `feat_haldex.rs`, over the `opentune-haldex` crate).
+//! panel, `feat_haldex.rs`, over the `opentune-drivetrain` crate).
 //!
 //! ## Per-op table (reviewed before merge)
 //!
@@ -48,9 +48,9 @@ use crate::host::{
 use crate::icons;
 use crate::theme::{self, Tone};
 use eframe::egui::{self, RichText};
-use opentune_haldex::gen4::Gen4Report;
-use opentune_haldex::openhaldex::{LockStatus, Mode};
-use opentune_haldex::Bus;
+use opentune_drivetrain::haldex::gen4::Gen4Report;
+use opentune_drivetrain::haldex::openhaldex::{LockStatus, Mode};
+use opentune_drivetrain::haldex::Bus;
 use ops::{Decoded, HoldEnd, HoldReport, HoldShared, OhStatus, OH, OH_NAME};
 use std::path::PathBuf;
 use std::sync::Arc;
@@ -872,7 +872,7 @@ fn decoded_ui(ui: &mut egui::Ui, host: &Host<'_>, d: &Decoded) {
             t.fg,
         );
     });
-    let range = |name: &str, r: &Option<opentune_haldex::canlog::Range>, unit: &str| {
+    let range = |name: &str, r: &Option<opentune_drivetrain::haldex::canlog::Range>, unit: &str| {
         r.as_ref().map(|r| {
             format!(
                 "{name}: {:.0}..{:.0} {unit} (last {:.0}, {} samples)",

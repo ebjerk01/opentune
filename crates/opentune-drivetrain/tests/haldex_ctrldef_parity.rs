@@ -3,8 +3,8 @@
 //! hand. Decode a spread of frames both ways and require the same values, so
 //! the migration to the generic schema loses no behaviour and the two cannot
 //! drift apart.
-use opentune_ctrldef::{ControllerDef, DecodedFrame, Decoder, Value};
-use opentune_haldex::can::{decode_frame, Bus, HaldexFrame};
+use opentune_drivetrain::ctrldef::{ControllerDef, DecodedFrame, Decoder, Value};
+use opentune_drivetrain::haldex::can::{decode_frame, Bus, HaldexFrame};
 use std::path::Path;
 
 fn load(id: &str) -> ControllerDef {

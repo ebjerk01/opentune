@@ -42,9 +42,7 @@ opentune-udssim = { path = "../opentune-udssim" }
 opentune-attest = { path = "../opentune-attest" }
 opentune-telemetry = { path = "../opentune-telemetry" }
 opentune-recipe = { path = "../opentune-recipe" }
-opentune-haldex = { path = "../opentune-haldex" }
-opentune-dsg = { path = "../opentune-dsg" }
-opentune-ctrldef = { path = "../opentune-ctrldef" }
+opentune-drivetrain = { path = "../opentune-drivetrain" }
 opentune-aftermarket = { path = "../opentune-aftermarket" }
 # VAG SA2 seed/key VM + the off-by-default loader for the user's own
 # UnlockECU-format seed/key files.

@@ -17,4 +17,4 @@ opentune-checksum = { path = "../opentune-checksum" }
 opentune-core = { path = "../opentune-core" }
 opentune-diag = { path = "../opentune-diag" }
 opentune-definitions = { path = "../opentune-definitions" }
-opentune-ctrldef = { path = "../opentune-ctrldef" }
+opentune-drivetrain = { path = "../opentune-drivetrain" }

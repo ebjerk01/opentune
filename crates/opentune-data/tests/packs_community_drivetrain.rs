@@ -5,7 +5,7 @@
 //! The payloads are built here straight from the opendbc DBC lines
 //! (`SG_ NAME : start|len@1+ (factor,offset)`, Intel byte order: bit `n` of the
 //! frame is bit `n % 8` of byte `n / 8`), independently of the pack's JSON and
-//! of `opentune-ctrldef`'s own bit helpers. A transcription slip in a start
+//! of `opentune-drivetrain`'s own bit helpers. A transcription slip in a start
 //! bit, length or scale makes these tests fail.
 //!
 //! Validation state: synthetic-tested only. Nothing here comes from a car.
@@ -13,9 +13,9 @@
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
-use opentune_ctrldef::decode::{summarize, RawFrame};
-use opentune_ctrldef::{ControllerDef, DecodedFrame, Decoder, Value};
 use opentune_data::packs::{load_pack, Pack, PackLibrary};
+use opentune_drivetrain::ctrldef::decode::{summarize, RawFrame};
+use opentune_drivetrain::ctrldef::{ControllerDef, DecodedFrame, Decoder, Value};
 
 const PACK: &str = "community-drivetrain";
 

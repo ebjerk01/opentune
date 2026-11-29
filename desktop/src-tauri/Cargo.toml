@@ -61,10 +61,10 @@ opentune-udssim = { path = "../../crates/opentune-udssim" }
 # Telemetry: full CAN capture (CAN capture panel), offline log viewer + map
 # overlay (Log viewer panel) and the optional GPS/GNSS source (Live log / Dashboard).
 opentune-telemetry = { path = "../../crates/opentune-telemetry" }
-# Haldex AWD: OpenHaldex UDS client, Gen4 read, CAN-log decode (Haldex panel).
-opentune-haldex = { path = "../../crates/opentune-haldex" }
-# Drivetrain controller definitions: list / show / offline CAN-log decode (Controllers panel).
-opentune-ctrldef = { path = "../../crates/opentune-ctrldef" }
+# Drivetrain: Haldex AWD — OpenHaldex UDS client, Gen4 read, CAN-log decode
+# (Haldex panel) — and controller definitions: list / show / offline CAN-log
+# decode (Controllers panel).
+opentune-drivetrain = { path = "../../crates/opentune-drivetrain" }
 # TunerStudio-compatible aftermarket ECUs: INI + .msq, serial protocol (TS panel).
 opentune-aftermarket = { path = "../../crates/opentune-aftermarket" }
 # VAG SA2 seed/key VM + the off-by-default UnlockECU-format seed/key loader

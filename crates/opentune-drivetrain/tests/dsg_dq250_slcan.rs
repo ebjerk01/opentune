@@ -5,8 +5,8 @@ use opentune_core::protocol::tp20sim::Tp20EcuConfig;
 use opentune_core::{ConnectConfig, Interface};
 use opentune_driver_slcan::sim::SimSlcanPort;
 use opentune_driver_slcan::SlcanDriver;
-use opentune_dsg::sim::{sim_bus, SimDq250};
-use opentune_dsg::{
+use opentune_drivetrain::dsg::sim::{sim_bus, SimDq250};
+use opentune_drivetrain::dsg::{
     dsg_connect_config, Dq250Reader, GroupLabels, DEFAULT_ID_OPTIONS, KWP_SESSION, READ_SERVICES,
 };
 use std::sync::{Arc, Mutex};

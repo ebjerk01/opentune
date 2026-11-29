@@ -6,7 +6,7 @@
   "family": "OpenHaldex",
   "vehicles": ["VAG PQ / MQB cars with a Haldex Gen1/2/4/5 coupling"],
   "validation": "synthetic-tested",
-  "notes": "Aftermarket box that sits between the car and the Haldex and rewrites the lock request. Its CAN broadcast/command frames and supplier UDS DIDs as opentune-haldex implements them (parity-tested). The mode write is done by `opentune haldex mode set` (confirm-gated, read back).",
+  "notes": "Aftermarket box that sits between the car and the Haldex and rewrites the lock request. Its CAN broadcast/command frames and supplier UDS DIDs as opentune-drivetrain implements them (parity-tested). The mode write is done by `opentune haldex mode set` (confirm-gated, read back).",
   "identify": {"part_numbers": [], "sw_numbers": [], "gearbox_codes": ["OpenHaldex"]},
   "ecudefs": [],
   "units": [],

@@ -1,5 +1,5 @@
 //! Decode CAN frames with a definition's broadcast sets, and summarise a log.
-use crate::{CanBus, CanFrameDef, ControllerDef, LiveSource, Signal, SignalKind};
+use crate::ctrldef::{CanBus, CanFrameDef, ControllerDef, LiveSource, Signal, SignalKind};
 use serde::Serialize;
 use std::collections::{BTreeMap, HashMap};
 

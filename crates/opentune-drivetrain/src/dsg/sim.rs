@@ -2,7 +2,7 @@
 //! KWP2000 application behind a TP2.0 channel. **Synthetic only**: the part
 //! number, texts, codes and cell values below are made up (no real unit's
 //! identity) and the groups carry no meaning.
-use crate::{TP20_LOGICAL_ADDRESS, TP20_SETUP_ID, TP20_TESTER_RX_ID};
+use crate::dsg::{TP20_LOGICAL_ADDRESS, TP20_SETUP_ID, TP20_TESTER_RX_ID};
 use opentune_core::protocol::isotp::CanLink;
 use opentune_core::protocol::tp20channel::{Tp20Channel, Tp20Options};
 use opentune_core::protocol::tp20sim::{Tp20Ecu, Tp20EcuConfig, Tp20SimLink};
@@ -59,7 +59,7 @@ impl Default for SimDq250 {
             ids,
             dtcs: Vec::new(),
             groups,
-            session: Some(crate::KWP_SESSION),
+            session: Some(crate::dsg::KWP_SESSION),
             require_session: true,
             seen: Vec::new(),
             session_open: false,

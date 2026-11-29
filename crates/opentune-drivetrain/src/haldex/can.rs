@@ -19,7 +19,7 @@
 //! PQ and MQB use disjoint ids for these frames, so [`Bus::Auto`] decodes both;
 //! pass [`Bus::Pq`] or [`Bus::Mqb`] to ignore the other platform's ids when a
 //! bus reuses one of them for something else.
-use crate::openhaldex::{self, Broadcast, Mode};
+use crate::haldex::openhaldex::{self, Broadcast, Mode};
 use serde::Serialize;
 
 /// PQ `Bremse_4` — ABS lock request to the Haldex.

@@ -1,5 +1,5 @@
 //! Bit extraction with DBC semantics, and raw -> physical conversion.
-use crate::{ByteOrder, Signal, SignalKind};
+use crate::ctrldef::{ByteOrder, Signal, SignalKind};
 
 /// Byte positions (0-based) a signal occupies, in bit order from the LSB
 /// (`Little`) or MSB (`Big`). `None` when the layout runs off a 64-byte frame

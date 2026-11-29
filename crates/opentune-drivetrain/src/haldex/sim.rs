@@ -1,8 +1,8 @@
 //! Simulated Haldex units for tests and the CLI's `--sim` mode. Synthetic data
 //! only: the identity, values and codes below are made up, not read from a
 //! real unit.
-use crate::gen4::{TP20_LOGICAL_ADDRESS, TP20_SETUP_ID, TP20_SETUP_RESPONSE_ID};
-use crate::openhaldex::{Mode, DID_LOCK, DID_MODE, DID_SLIP};
+use crate::haldex::gen4::{TP20_LOGICAL_ADDRESS, TP20_SETUP_ID, TP20_SETUP_RESPONSE_ID};
+use crate::haldex::openhaldex::{Mode, DID_LOCK, DID_MODE, DID_SLIP};
 use opentune_core::protocol::diag::DiagTransport;
 use opentune_core::protocol::isotp::CanLink;
 use opentune_core::{Error, RawDiag, Result};

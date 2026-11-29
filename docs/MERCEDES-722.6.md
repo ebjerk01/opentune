@@ -73,7 +73,7 @@ Upstream's `can_data.txt` gives `OFFSET` counted from the most-significant
 bit of the frame read as a big-endian 64-bit word. That is a Motorola signal;
 the definition stores the DBC start bit
 `(OFFSET / 8) * 8 + (7 - OFFSET % 8)` with `byte_order: big`. The tests in
-`crates/opentune-ctrldef/tests/mercedes_7226.rs` build their frames the
+`crates/opentune-drivetrain/tests/ctrldef_mercedes_7226.rs` build their frames the
 upstream way, independently of that conversion.
 
 ## Gear ratios

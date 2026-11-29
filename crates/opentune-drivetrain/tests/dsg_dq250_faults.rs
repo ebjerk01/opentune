@@ -12,8 +12,8 @@ use opentune_core::protocol::tp20sim::{
     Fault, FaultAction, FaultDir, FrameClass, Tp20Ecu, Tp20EcuConfig,
 };
 use opentune_core::{Error, Result};
-use opentune_dsg::sim::{open_sim_channel_resetting, SimDq250, SIM_TESTER_TX_ID};
-use opentune_dsg::{
+use opentune_drivetrain::dsg::sim::{open_sim_channel_resetting, SimDq250, SIM_TESTER_TX_ID};
+use opentune_drivetrain::dsg::{
     decode_group, Dq250Reader, GroupLabels, DEFAULT_ID_OPTIONS, KWP_SESSION, READ_SERVICES,
     TP20_LOGICAL_ADDRESS,
 };

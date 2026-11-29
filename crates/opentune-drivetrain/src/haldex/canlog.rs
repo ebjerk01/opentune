@@ -16,8 +16,8 @@
 //!
 //! Header and comment lines are skipped; malformed lines are counted, not
 //! fatal.
-use crate::can::{decode_frame, Bus, HaldexFrame};
-use crate::openhaldex::Mode;
+use crate::haldex::can::{decode_frame, Bus, HaldexFrame};
+use crate::haldex::openhaldex::Mode;
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet};
 

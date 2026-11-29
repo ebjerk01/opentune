@@ -3,9 +3,9 @@
 //! scripted DQ250 responder behind it. Everything between `Dq250Reader` and
 //! the simulated CAN frames is production code.
 use opentune_core::protocol::tp20sim::Tp20EcuConfig;
-use opentune_ctrldef::ControllerDef;
-use opentune_dsg::sim::{open_sim_channel, sim_bus, SimDq250, SIM_TESTER_TX_ID};
-use opentune_dsg::{
+use opentune_drivetrain::ctrldef::ControllerDef;
+use opentune_drivetrain::dsg::sim::{open_sim_channel, sim_bus, SimDq250, SIM_TESTER_TX_ID};
+use opentune_drivetrain::dsg::{
     Dq250Reader, FamilyHint, GroupLabels, MeaningState, StorageState, DEFAULT_ID_OPTIONS,
     KWP_SESSION, READ_SERVICES, TP20_LOGICAL_ADDRESS, TP20_SETUP_ID, TP20_TESTER_RX_ID,
 };
@@ -191,7 +191,7 @@ fn ctrldef_channel_matches_the_engine() {
     }]);
     let def2 = ControllerDef::from_json(&v.to_string()).unwrap();
     let labels = GroupLabels::from_ctrldef(&def2);
-    let g = opentune_dsg::decode_group(1, &[0x1A, 0, 60, 0x1A, 0, 61], &labels);
+    let g = opentune_drivetrain::dsg::decode_group(1, &[0x1A, 0, 60, 0x1A, 0, 61], &labels);
     assert_eq!(g.cells[0].state, MeaningState::FromDefinition);
     assert_eq!(g.cells[0].meaning.as_ref().unwrap().source, "vag-dq250-02e");
     assert_eq!(g.cells[1].state, MeaningState::Unconfirmed);

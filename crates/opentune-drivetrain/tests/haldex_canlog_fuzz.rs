@@ -9,8 +9,8 @@
 //! and a finite timestamp (or none); a well-formed frame line round-trips
 //! exactly, whatever noise (comments, events, CAN FD lines, odd timestamps)
 //! surrounds it; the summary's ranges are finite and ordered.
-use opentune_haldex::can::Bus;
-use opentune_haldex::canlog::{parse_log, summarize, LogFrame};
+use opentune_drivetrain::haldex::can::Bus;
+use opentune_drivetrain::haldex::canlog::{parse_log, summarize, LogFrame};
 
 const CASES: u64 = 3000;
 

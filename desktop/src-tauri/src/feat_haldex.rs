@@ -1,6 +1,6 @@
 //! # Haldex panel (backend)
 //!
-//! A thin shell over [`opentune_haldex`] (docs/HALDEX.md, "Backend API for a
+//! A thin shell over [`opentune_drivetrain::haldex`] (docs/HALDEX.md, "Backend API for a
 //! desktop panel"); nothing protocol-specific lives here.
 //!
 //! - **OpenHaldex** — live lock / slip over its supplier UDS DIDs on
@@ -28,17 +28,17 @@
 use crate::adapter::{AdapterHub, Addr, ConnKey, Session};
 use opentune_core::protocol::vwtp20::VwTp20;
 use opentune_core::RawDiag;
-use opentune_haldex::canlog::{parse_log, summarize};
-use opentune_haldex::gen4::{
+use opentune_drivetrain::haldex::canlog::{parse_log, summarize};
+use opentune_drivetrain::haldex::gen4::{
     read_gen4, tp20_refusal, Gen4ReadOptions, DEFAULT_GROUPS, TP20_LOGICAL_ADDRESS,
     TP20_TESTER_RX_ID,
 };
-use opentune_haldex::openhaldex::{self, Mode, OpenHaldexUds};
-use opentune_haldex::sim::{SimGen4, SimGen4Link, SimOpenHaldex};
-use opentune_haldex::Bus;
+use opentune_drivetrain::haldex::openhaldex::{self, Mode, OpenHaldexUds};
+use opentune_drivetrain::haldex::sim::{SimGen4, SimGen4Link, SimOpenHaldex};
+use opentune_drivetrain::haldex::Bus;
 // The chart series, their decimation, the decoded-log payload and the
-// Live-log CSV export live in `opentune_haldex::series`.
-pub use opentune_haldex::series::{build_series, decode_text, series_csv, MAX_POINTS};
+// Live-log CSV export live in `opentune_drivetrain::haldex::series`.
+pub use opentune_drivetrain::haldex::series::{build_series, decode_text, series_csv, MAX_POINTS};
 use serde_json::{json, Value};
 use std::sync::Mutex;
 
@@ -411,7 +411,7 @@ mod tests {
         use opentune_core::protocol::tp20channel::Tp20Options;
         use opentune_core::protocol::tp20sim::{Tp20Ecu, Tp20EcuConfig};
         use opentune_driver_slcan::{sim::SimSlcanPort, SlcanDriver};
-        use opentune_haldex::sim::SIM_TESTER_TX_ID;
+        use opentune_drivetrain::haldex::sim::SIM_TESTER_TX_ID;
         use std::sync::Arc;
 
         let key = gen4_key("slcan", Some("/dev/ttyACM0"), None, None);

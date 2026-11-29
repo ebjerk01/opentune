@@ -4,7 +4,7 @@
 //! parks the DSG group meanings until a real capture exists — so every cell
 //! reads as unconfirmed until entries are added there (or in a user's own
 //! definition passed to the CLI).
-use opentune_ctrldef::{ControllerDef, LiveSource};
+use crate::ctrldef::{ControllerDef, LiveSource};
 use serde::Serialize;
 use std::collections::BTreeMap;
 

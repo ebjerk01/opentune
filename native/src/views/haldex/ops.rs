@@ -6,15 +6,15 @@
 use super::super::coding::plumbing as pl;
 use crate::host::{Ack, Actuation, AdapterAccess, BackupReceipt, DiagTarget, RawTransport};
 use opentune_core::RawDiag;
-use opentune_haldex::canlog::{parse_log, summarize, HaldexSummary};
-use opentune_haldex::gen4::{
+use opentune_drivetrain::haldex::canlog::{parse_log, summarize, HaldexSummary};
+use opentune_drivetrain::haldex::gen4::{
     read_gen4, tp20_refusal, Gen4ReadOptions, Gen4Report, TP20_LOGICAL_ADDRESS, TP20_TESTER_RX_ID,
 };
-use opentune_haldex::openhaldex::{
+use opentune_drivetrain::haldex::openhaldex::{
     LockStatus, Mode, OpenHaldexUds, Slip, DID_LOCK, DID_MODE, UDS_REQ_ID, UDS_RESP_ID,
 };
-use opentune_haldex::series::{build_series, series_csv, Series, MAX_POINTS, MAX_ROWS};
-use opentune_haldex::Bus;
+use opentune_drivetrain::haldex::series::{build_series, series_csv, Series, MAX_POINTS, MAX_ROWS};
+use opentune_drivetrain::haldex::Bus;
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
@@ -397,7 +397,7 @@ pub(crate) fn gen4_read_op(
 /// against the crate's synthetic Gen4 unit. No adapter, nothing on a bus.
 pub(crate) fn gen4_sim(opts: &Gen4ReadOptions) -> Gen4Report {
     use opentune_core::protocol::vwtp20::VwTp20;
-    use opentune_haldex::sim::{SimGen4, SimGen4Link};
+    use opentune_drivetrain::haldex::sim::{SimGen4, SimGen4Link};
     let link = SimGen4Link::new(SimGen4::default());
     let mut tp = VwTp20::new(Box::new(link), TP20_LOGICAL_ADDRESS, TP20_TESTER_RX_ID);
     let r = read_gen4(&mut tp, opts);

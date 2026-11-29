@@ -4,8 +4,8 @@
 //! are a run of 3-byte cells `(formula, a, b)`, typically four per group.
 //! The formula byte selects how `a` and `b` scale to a physical value.
 //!
-//! This is the one shared formula table (used by `opentune-haldex` and
-//! `opentune-dsg`). It holds only formulas with a public, cross-checked source:
+//! This is the one shared formula table (used by `opentune-drivetrain` and
+//! `opentune-drivetrain`). It holds only formulas with a public, cross-checked source:
 //! the six below come from Forbes-Automotive/OpenHaldex-C6 (MIT) — README
 //! "Live Diagnostics" and `src/OpenHaldexC6_UDS.cpp` — which state they were
 //! checked against a scan tool on a Haldex Gen4 unit, and OpenTune's Haldex

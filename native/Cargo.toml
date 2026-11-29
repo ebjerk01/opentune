@@ -27,8 +27,8 @@ opentune-checksum = { path = "../crates/opentune-checksum" }
 opentune-diag = { path = "../crates/opentune-diag" }
 # The flash backup vault (Host::backup / guarded writes) and EcuFlash import.
 opentune-flashing = { path = "../crates/opentune-flashing" }
-# Controllers view: drivetrain controller definitions (ctrldefs/).
-opentune-ctrldef = { path = "../crates/opentune-ctrldef" }
+# Drivetrain: controller definitions (Controllers view) + Haldex AWD (Haldex view).
+opentune-drivetrain = { path = "../crates/opentune-drivetrain" }
 # The shared adapter session (driver registry, one owner of the hardware).
 opentune-hub = { path = "../crates/opentune-hub" }
 # The Guide view's Markdown (MIT OR Apache-2.0; pinned: the egui-0.37 release).
@@ -38,7 +38,6 @@ egui_commonmark = { version = "=0.26.0", default-features = false, features = ["
 opentune-data = { path = "../crates/opentune-data" }
 opentune-definitions = { path = "../crates/opentune-definitions" }
 opentune-telemetry = { path = "../crates/opentune-telemetry" }
-opentune-haldex = { path = "../crates/opentune-haldex" }
 opentune-aftermarket = { path = "../crates/opentune-aftermarket" }
 opentune-security = { path = "../crates/opentune-security" }
 opentune-containers = { path = "../crates/opentune-containers" }

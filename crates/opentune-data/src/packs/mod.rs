@@ -6,7 +6,7 @@
 //! module lists, drivetrain controller definitions and datalogging triggers. It is how OpenTune's coverage grows by *data* rather than
 //! code — the app (or a community contributor) ships a pack, and every service
 //! engine (`opentune-diag`'s coding / adaptation / servicefn / autoscan
-//! modules, `opentune-definitions`'s logdef, `opentune-ctrldef`) picks up what it needs.
+//! modules, `opentune-definitions`'s logdef, `opentune-drivetrain`) picks up what it needs.
 //!
 //! ## Layout
 //!
@@ -22,7 +22,7 @@
 //!     services/*.json     # opentune_diag::servicefn::ServiceScript
 //!     loggers/*.json      # opentune_definitions::logdef::LogDef
 //!     modules/*.json      # opentune_diag::autoscan::VehicleModules
-//!     controllers/*.json  # opentune_ctrldef::ControllerDef (TCU / AWD)
+//!     controllers/*.json  # opentune_drivetrain::ctrldef::ControllerDef (TCU / AWD)
 //!     triggers/*.json     # opentune_definitions::logdef::TriggerSet (datalogging triggers)
 //! ```
 //!
@@ -31,7 +31,7 @@
 //! pack or silently vanishes. [`load_pack`] errors only when the manifest itself
 //! is missing or unparseable. Definitions that carry a `validate()` (coding,
 //! adaptation, service scripts, ECU defs, controller definitions) are validated
-//! on load. A controller definition goes through `opentune-ctrldef`'s own
+//! on load. A controller definition goes through `opentune-drivetrain`'s own
 //! structural/honesty rules plus its file-name rule (the file stem is the id);
 //! its links (ecudefs, database units, checksum ids) need the repository and
 //! are checked by the consumer that has it (`opentune controller validate`, the
@@ -46,12 +46,12 @@ use std::path::{Path, PathBuf};
 
 use opentune_core::ecudef::{is_scaffolding_file, EcuDef};
 use opentune_core::validate::has_errors;
-use opentune_ctrldef::ControllerDef;
 use opentune_definitions::logdef::{LogDef, TriggerSet};
 use opentune_diag::adaptation::AdaptationDef;
 use opentune_diag::autoscan::VehicleModules;
 use opentune_diag::coding::CodingDef;
 use opentune_diag::servicefn::ServiceScript;
+use opentune_drivetrain::ctrldef::ControllerDef;
 
 mod validate;
 pub use validate::{validate_all, validate_pack, PackValidation};
@@ -439,7 +439,7 @@ fn load_one(
                     .validate()
                     .into_iter()
                     .chain(d.validate_filename(stem))
-                    .filter(|i| i.severity == opentune_ctrldef::Severity::Error)
+                    .filter(|i| i.severity == opentune_drivetrain::ctrldef::Severity::Error)
                     .collect();
                 if !issues.is_empty() {
                     return Err(format!(
@@ -693,7 +693,7 @@ mod tests {
         std::fs::remove_dir_all(&d).ok();
     }
 
-    /// A minimal controller definition that passes `opentune-ctrldef`'s rules.
+    /// A minimal controller definition that passes `opentune-drivetrain`'s rules.
     fn controller(id: &str) -> String {
         format!(
             r#"{{"id":"{id}","name":"Demo TCU","kind":"tcu","maker":"Demo","family":"T1",

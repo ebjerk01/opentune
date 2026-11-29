@@ -7,7 +7,7 @@
 use crate::icons;
 use crate::theme::{self, font, Tokens, Tone, MONO_MEDIUM, UI_MEDIUM, UI_STRONG};
 use eframe::egui::{self, Label, RichText, Ui, Vec2};
-use opentune_ctrldef::ControllerDef;
+use opentune_drivetrain::ctrldef::ControllerDef;
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 use std::sync::mpsc;
@@ -44,7 +44,7 @@ pub(crate) fn decode_file(def: &ControllerDef, log: &Path, bus: &str) -> Result<
 
 /// A number without trailing noise (12, 12.5, 0.004), like the CLI.
 fn fmt_num(v: f64) -> String {
-    opentune_ctrldef::decode::fmt_num(v)
+    opentune_drivetrain::ctrldef::decode::fmt_num(v)
 }
 
 /// A decoded value (`{type, value}`) as text, like the CLI.

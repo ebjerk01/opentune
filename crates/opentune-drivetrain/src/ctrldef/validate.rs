@@ -4,8 +4,8 @@
 //! [`ControllerDef::validate_links`] also checks the ids it points at (ecudefs,
 //! database units, checksum algorithms) against a [`LinkContext`] the caller
 //! fills from the repository (the CLI and the repository test do).
-use crate::signal::{bits, bytes_needed};
-use crate::{ControllerDef, DiagChannel, LiveSource, SignalKind, TableAxis, TableDef};
+use crate::ctrldef::signal::{bits, bytes_needed};
+use crate::ctrldef::{ControllerDef, DiagChannel, LiveSource, SignalKind, TableAxis, TableDef};
 use opentune_core::ecudef::EcuDef;
 use opentune_core::Protocol;
 use std::collections::HashSet;
@@ -226,7 +226,7 @@ fn check_table(o: &mut Out, t: &TableDef, ecudefs: &[String]) {
         None if t.rows > 1 => o.err("table.y_axis", &loc, "a table with rows > 1 needs a y_axis"),
         None => {}
     }
-    let structure_only = t.confidence == crate::Confidence::StructureOnly;
+    let structure_only = t.confidence == crate::ctrldef::Confidence::StructureOnly;
     if structure_only && (t.storage.is_some() || t.ecudef_map.is_some()) {
         o.err(
             "table.confidence",
@@ -719,7 +719,7 @@ impl ControllerDef {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::ControllerDef;
+    use crate::ctrldef::ControllerDef;
 
     fn minimal() -> serde_json::Value {
         serde_json::json!({

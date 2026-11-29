@@ -104,7 +104,7 @@ gate), a manifest also needs:
   directory a pack);
 - load each definition file into its typed form and, where the type supports it
   (coding / adaptation / service scripts / ECU defs / controller defs),
-  **validate** it. Controller definitions get `opentune-ctrldef`'s structure and
+  **validate** it. Controller definitions get `opentune-drivetrain`'s structure and
   honesty rules plus its file-name rule; their links (ecudefs, database units,
   checksum ids) need the repository and are checked by the consumer (see
   [CONTROLLER-DEFS.md](CONTROLLER-DEFS.md#in-definition-packs)). Trigger sets

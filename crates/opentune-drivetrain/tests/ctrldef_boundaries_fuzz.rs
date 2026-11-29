@@ -10,9 +10,11 @@
 //! * One table-driven test per validation rule: each mutation of a clean
 //!   definition must raise exactly the rule it breaks, so a rule cannot
 //!   silently stop firing.
-use opentune_ctrldef::decode::{decode_signal, summarize, RawFrame};
-use opentune_ctrldef::signal::{bits, bytes_needed, extract, insert, interpolate, sign_extend};
-use opentune_ctrldef::{ControllerDef, Decoder, Severity, Signal, Value};
+use opentune_drivetrain::ctrldef::decode::{decode_signal, summarize, RawFrame};
+use opentune_drivetrain::ctrldef::signal::{
+    bits, bytes_needed, extract, insert, interpolate, sign_extend,
+};
+use opentune_drivetrain::ctrldef::{ControllerDef, Decoder, Severity, Signal, Value};
 use serde_json::json;
 
 const CASES: u64 = 4000;
@@ -35,11 +37,11 @@ impl Rng {
     }
 }
 
-fn order(r: &mut Rng) -> opentune_ctrldef::ByteOrder {
+fn order(r: &mut Rng) -> opentune_drivetrain::ctrldef::ByteOrder {
     if r.below(2) == 0 {
-        opentune_ctrldef::ByteOrder::Little
+        opentune_drivetrain::ctrldef::ByteOrder::Little
     } else {
-        opentune_ctrldef::ByteOrder::Big
+        opentune_drivetrain::ctrldef::ByteOrder::Big
     }
 }
 

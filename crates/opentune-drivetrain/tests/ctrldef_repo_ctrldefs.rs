@@ -2,7 +2,7 @@
 //! after its id, and its links (ecudefs, database units, checksum ids, ecudef
 //! maps) resolve. Also checks the JSON schema in `docs/ctrldef.schema.json`
 //! names exactly the fields the loader knows.
-use opentune_ctrldef::{load_dir, ControllerDef, LinkContext, Severity};
+use opentune_drivetrain::ctrldef::{load_dir, ControllerDef, LinkContext, Severity};
 use std::path::{Path, PathBuf};
 
 fn root() -> PathBuf {
@@ -109,9 +109,10 @@ fn migrated_definitions_keep_their_ecudef_facts() {
 #[test]
 fn guide_documents_rules_fields_and_shipped_defs() {
     let doc = std::fs::read_to_string(root().join("docs/CONTROLLER-DEFS.md")).unwrap();
-    let src =
-        std::fs::read_to_string(Path::new(env!("CARGO_MANIFEST_DIR")).join("src/validate.rs"))
-            .unwrap();
+    let src = std::fs::read_to_string(
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("src/ctrldef/validate.rs"),
+    )
+    .unwrap();
     // Rule codes are the `"area.rule"` string literals in validate.rs.
     let mut codes: Vec<&str> = src
         .split('"')
@@ -183,7 +184,7 @@ fn schema_matches_the_loader() {
     let signal = serde_json::json!({"name":"s","start":0,"len":8,"byte_order":"little","signed":false,
         "kind":"number","factor":2.0,"offset":1.0,"curve":[[0.0,0.0],[1.0,1.0]],"unit":"u","invalid":[1],
         "raw_range":[0,9],"values":[{"raw":1,"name":"a"}],"notes":""});
-    let s: opentune_ctrldef::Signal = serde_json::from_value(signal).unwrap();
+    let s: opentune_drivetrain::ctrldef::Signal = serde_json::from_value(signal).unwrap();
     assert_eq!(
         sample("signal"),
         fields(&serde_json::to_value(&s).unwrap()),

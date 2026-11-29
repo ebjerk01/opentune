@@ -3,12 +3,12 @@
 //! the independent `opentune-udssim` server and the OpenHaldex simulator.
 use opentune_core::protocol::vwtp20::VwTp20;
 use opentune_core::CoreDiag;
-use opentune_haldex::gen4::{
+use opentune_drivetrain::haldex::gen4::{
     read_gen4, Gen4ReadOptions, GenerationHint, TP20_LOGICAL_ADDRESS, TP20_SETUP_ID,
     TP20_TESTER_RX_ID,
 };
-use opentune_haldex::openhaldex::{Mode, OhError, OpenHaldexUds, DID_LOCK, DID_SLIP};
-use opentune_haldex::sim::{SimGen4, SimGen4Link, SimOpenHaldex, SIM_TESTER_TX_ID};
+use opentune_drivetrain::haldex::openhaldex::{Mode, OhError, OpenHaldexUds, DID_LOCK, DID_SLIP};
+use opentune_drivetrain::haldex::sim::{SimGen4, SimGen4Link, SimOpenHaldex, SIM_TESTER_TX_ID};
 use opentune_udssim::server::UdsServer;
 use opentune_udssim::transport::SimTransport;
 

@@ -2623,23 +2623,14 @@ dependencies = [
 ]
 
 [[package]]
-name = "opentune-ctrldef"
-version = "1.0.0-beta.1"
-dependencies = [
- "opentune-core",
- "serde",
- "serde_json",
-]
-
-[[package]]
 name = "opentune-data"
 version = "1.0.0-beta.1"
 dependencies = [
  "opentune-checksum",
  "opentune-core",
- "opentune-ctrldef",
  "opentune-definitions",
  "opentune-diag",
+ "opentune-drivetrain",
  "serde",
  "serde_json",
  "thiserror 1.0.69",
@@ -2665,14 +2656,13 @@ dependencies = [
  "opentune-checksum",
  "opentune-containers",
  "opentune-core",
- "opentune-ctrldef",
  "opentune-data",
  "opentune-definitions",
  "opentune-diag",
  "opentune-driver-slcan",
+ "opentune-drivetrain",
  "opentune-dtc",
  "opentune-flashing",
- "opentune-haldex",
  "opentune-hub",
  "opentune-security",
  "opentune-telemetry",
@@ -2828,6 +2818,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "opentune-drivetrain"
+version = "1.0.0-beta.1"
+dependencies = [
+ "opentune-core",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "opentune-dtc"
 version = "0.1.0"
 
@@ -2844,21 +2843,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "opentune-haldex"
-version = "1.0.0-beta.1"
-dependencies = [
- "opentune-core",
- "serde",
- "serde_json",
-]
-
-[[package]]
 name = "opentune-hub"
 version = "1.0.0-beta.1"
 dependencies = [
  "opentune-checksum",
  "opentune-core",
- "opentune-ctrldef",
  "opentune-data",
  "opentune-definitions",
  "opentune-diag",
@@ -2877,7 +2866,7 @@ dependencies = [
  "opentune-driver-slcan",
  "opentune-driver-socketcan",
  "opentune-driver-vcar",
- "opentune-haldex",
+ "opentune-drivetrain",
  "opentune-security",
  "opentune-telemetry",
  "opentune-udssim",

@@ -7,11 +7,11 @@ use opentune_core::protocol::tp20sim::{Tp20Ecu, Tp20EcuConfig};
 use opentune_core::{ConnectConfig, Interface};
 use opentune_driver_slcan::sim::SimSlcanPort;
 use opentune_driver_slcan::SlcanDriver;
-use opentune_haldex::gen4::{
+use opentune_drivetrain::haldex::gen4::{
     gen4_connect_config, read_gen4, Gen4ReadOptions, GenerationHint, TP20_LOGICAL_ADDRESS,
     TP20_SETUP_ID,
 };
-use opentune_haldex::sim::{SimGen4, SIM_TESTER_TX_ID};
+use opentune_drivetrain::haldex::sim::{SimGen4, SIM_TESTER_TX_ID};
 use std::sync::{Arc, Mutex};
 
 fn bus(unit: Arc<Mutex<SimGen4>>, cfg: Tp20EcuConfig) -> Arc<Mutex<Tp20Ecu>> {

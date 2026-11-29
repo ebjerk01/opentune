@@ -1,5 +1,5 @@
 //! Drivetrain controller definitions (TCU / AWD) for a front end's
-//! "Controllers" view, over `opentune-ctrldef` (docs/CONTROLLER-DEFS.md):
+//! "Controllers" view, over `opentune-drivetrain` (docs/CONTROLLER-DEFS.md):
 //!
 //! * [`catalog`] — every definition: a built-in directory (the repository's
 //!   `ctrldefs/`) plus the `controllers/` of every definition pack under a
@@ -12,23 +12,23 @@
 //!   as the JSON the desktop's `ctrl_list` / `ctrl_get` return.
 //! * [`decode_text`] — decode a candump / OpenTune CSV / SavvyCAN CSV /
 //!   Vector ASC capture with a definition's frame sets: the same reader
-//!   (`opentune_haldex::canlog::parse_log`) and the same decoder + summary
-//!   (`opentune_ctrldef::decode`) as `opentune controller decode`. Nothing is
+//!   (`opentune_drivetrain::haldex::canlog::parse_log`) and the same decoder + summary
+//!   (`opentune_drivetrain::ctrldef::decode`) as `opentune controller decode`. Nothing is
 //!   transmitted.
 //!
 //! Where the built-in directory is and which checksum ids a plugin resolver
 //! knows are the front end's business; they are passed in.
 //!
-//! It lives here rather than in `opentune-ctrldef` because `opentune-data` (packs)
-//! depends on `opentune-ctrldef` (the pack catalog would be a cycle) and the
-//! log decode reads captures with `opentune-haldex`.
+//! It lives here rather than in `opentune-drivetrain` because `opentune-data` (packs)
+//! depends on `opentune-drivetrain` (the pack catalog would be a cycle) and the
+//! log decode reads captures with `opentune-drivetrain`.
 
 use opentune_core::ecudef::EcuDef;
-use opentune_ctrldef::decode::{summarize, RawFrame, SignalStats};
-use opentune_ctrldef::{
+use opentune_data::packs::{discover, load_pack, Kind, Pack};
+use opentune_drivetrain::ctrldef::decode::{summarize, RawFrame, SignalStats};
+use opentune_drivetrain::ctrldef::{
     ControllerDef, Decoder, Issue, LinkContext, LiveSource, Severity, ValidationState,
 };
-use opentune_data::packs::{discover, load_pack, Kind, Pack};
 use serde_json::{json, Value};
 use std::borrow::Cow;
 use std::collections::BTreeMap;
@@ -66,7 +66,7 @@ fn read_builtin(dir: &Path, found: &mut Vec<Found>, failed: &mut Vec<Value>) {
         .map(|e| e.path())
         .filter(|p| {
             let name = p.file_name().and_then(|s| s.to_str()).unwrap_or("");
-            !opentune_ctrldef::is_scaffolding_file(name)
+            !opentune_drivetrain::ctrldef::is_scaffolding_file(name)
                 && p.extension().and_then(|s| s.to_str()) == Some("json")
         })
         .collect();
@@ -369,7 +369,7 @@ pub fn decode_text(
         .map(str::to_string)
         .or_else(|| (def.buses.len() == 1).then(|| def.buses[0].name.clone()));
     let dec = Decoder::new(def, bus.as_deref())?;
-    let parsed = opentune_haldex::canlog::parse_log(text);
+    let parsed = opentune_drivetrain::haldex::canlog::parse_log(text);
     let label = bus.clone().unwrap_or_else(|| "all".into());
     let (summary, decoded) = summarize(
         &dec,

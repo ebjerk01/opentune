@@ -3,14 +3,16 @@
 use anyhow::{anyhow, bail, Context, Result};
 use opentune_core::protocol::vwtp20::VwTp20;
 use opentune_core::{ConnectConfig, CoreDiag, Interface, MonitorOpts, Registry};
-use opentune_haldex::canlog::{parse_log, summarize, HaldexSummary, LogFrame, ParsedLog};
-use opentune_haldex::gen4::{
+use opentune_drivetrain::haldex::canlog::{
+    parse_log, summarize, HaldexSummary, LogFrame, ParsedLog,
+};
+use opentune_drivetrain::haldex::gen4::{
     gen4_connect_config, read_gen4, tp20_refusal, Gen4ReadOptions, Gen4Report, DEFAULT_GROUPS,
     TP20_LOGICAL_ADDRESS, TP20_TESTER_RX_ID,
 };
-use opentune_haldex::openhaldex::{self, Mode, OpenHaldexUds};
-use opentune_haldex::sim::{SimGen4, SimGen4Link};
-use opentune_haldex::{Bus, HaldexFrame};
+use opentune_drivetrain::haldex::openhaldex::{self, Mode, OpenHaldexUds};
+use opentune_drivetrain::haldex::sim::{SimGen4, SimGen4Link};
+use opentune_drivetrain::haldex::{Bus, HaldexFrame};
 use std::path::PathBuf;
 use std::time::{Duration, Instant};
 
@@ -263,7 +265,7 @@ fn print_summary(s: &HaldexSummary) {
     for (k, n) in &s.per_kind {
         println!("  {k:<22} {n}");
     }
-    let range = |name: &str, r: &Option<opentune_haldex::canlog::Range>, unit: &str| {
+    let range = |name: &str, r: &Option<opentune_drivetrain::haldex::canlog::Range>, unit: &str| {
         if let Some(r) = r {
             println!(
                 "  {name:<22} min {:.1} max {:.1} last {:.1} {unit} ({} samples)",
@@ -518,9 +520,9 @@ fn status_can(reg: &Registry, a: StatusArgs) -> Result<()> {
         bitrate: a.bitrate.unwrap_or(0),
         filter_ids: vec![
             openhaldex::BROADCAST_ID,
-            opentune_haldex::can::ID_ALLRAD_1,
-            opentune_haldex::can::ID_BREMSE_4,
-            opentune_haldex::can::ID_ALLRAD_03,
+            opentune_drivetrain::haldex::can::ID_ALLRAD_1,
+            opentune_drivetrain::haldex::can::ID_BREMSE_4,
+            opentune_drivetrain::haldex::can::ID_ALLRAD_03,
         ],
         ..MonitorOpts::default()
     };
