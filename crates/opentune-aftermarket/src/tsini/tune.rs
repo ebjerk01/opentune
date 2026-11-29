@@ -1,7 +1,7 @@
 //! [`Tune`]: the page bytes of a calibration, read and written by name.
-use crate::model::{Ini, Kind};
-use crate::value::{self, Scaling, Value};
-use crate::{Error, Result};
+use crate::tsini::model::{Ini, Kind};
+use crate::tsini::value::{self, Scaling, Value};
+use crate::tsini::{Error, Result};
 use std::collections::BTreeMap;
 
 /// The bytes of every page plus the PC-side variables of one tune.
@@ -59,13 +59,13 @@ impl Tune {
     fn var_depth(&self, ini: &Ini, name: &str, depth: usize) -> Option<f64> {
         if ini.constant(name).is_none() && !self.pc.contains_key(name) {
             let ch = ini.output_channel(name)?;
-            let crate::model::ChannelKind::Expr { expr } = &ch.kind else {
+            let crate::tsini::model::ChannelKind::Expr { expr } = &ch.kind else {
                 return None;
             };
             if depth >= 8 {
                 return None;
             }
-            return crate::expr::Expr::parse(expr)
+            return crate::tsini::expr::Expr::parse(expr)
                 .ok()?
                 .eval(&|n| self.var_depth(ini, n, depth + 1))
                 .ok();

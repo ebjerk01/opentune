@@ -1,10 +1,10 @@
 //! Whole-tune operations built on [`Client`]: plan and perform a verified
 //! write.
-use crate::client::Client;
-use crate::crc::crc32;
-use crate::port::Port;
-use crate::{ProtoError, Result, WriteAuth};
-use opentune_tsini::Tune;
+use crate::tsini::Tune;
+use crate::tsproto::client::Client;
+use crate::tsproto::crc::crc32;
+use crate::tsproto::port::Port;
+use crate::tsproto::{ProtoError, Result, WriteAuth};
 
 /// Bytes that differ in one page, as `(start, end)` ranges.
 #[derive(Debug, Clone, PartialEq, Eq)]

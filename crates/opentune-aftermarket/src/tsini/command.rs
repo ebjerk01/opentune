@@ -8,7 +8,7 @@
 //! - `%Ni` page identifier (N bytes), `%No` offset, `%Nc` count (N bytes, in the
 //!   definition's `endianness`; N defaults to 1), `%v` the value bytes;
 //! - `%%` a literal `%`.
-use crate::model::Endian;
+use crate::tsini::model::Endian;
 use serde::Serialize;
 
 /// One piece of a template.

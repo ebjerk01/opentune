@@ -1,5 +1,5 @@
 //! INI parsing on the synthetic demo definitions and hand-written snippets.
-use opentune_tsini::*;
+use opentune_aftermarket::tsini::*;
 use std::path::PathBuf;
 
 fn sample(name: &str) -> PathBuf {

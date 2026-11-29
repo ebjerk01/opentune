@@ -56,8 +56,7 @@ opentune-recipe = { path = "../opentune-recipe" }
 opentune-haldex = { path = "../opentune-haldex" }
 opentune-dsg = { path = "../opentune-dsg" }
 opentune-ctrldef = { path = "../opentune-ctrldef" }
-opentune-tsini = { path = "../opentune-tsini" }
-opentune-tsproto = { path = "../opentune-tsproto" }
+opentune-aftermarket = { path = "../opentune-aftermarket" }
 opentune-sa2 = { path = "../opentune-sa2" }
 # Off-by-default loader for the user's own UnlockECU-format seed/key files.
 opentune-seedkey-loader = { path = "../opentune-seedkey-loader" }

@@ -32,6 +32,7 @@ pub mod widgets;
 // its line once its view does.
 use opentune_a2l as _;
 use opentune_adaptation as _;
+use opentune_aftermarket as _;
 use opentune_autoscan as _;
 use opentune_candump as _;
 use opentune_coding as _;
@@ -42,8 +43,6 @@ use opentune_logdef as _;
 use opentune_recipe as _;
 use opentune_sa2 as _;
 use opentune_servicefn as _;
-use opentune_tsini as _;
-use opentune_tsproto as _;
 use opentune_udssim as _;
 use opentune_vin as _;
 use opentune_xdf as _;

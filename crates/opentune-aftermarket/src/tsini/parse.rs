@@ -1,7 +1,7 @@
 //! The section parser and `#if` preprocessor.
-use crate::command::CommandTemplate;
-use crate::model::*;
-use crate::text::{
+use crate::tsini::command::CommandTemplate;
+use crate::tsini::model::*;
+use crate::tsini::text::{
     braced_inner, logical_lines, parse_number, quoted_inner, split_key_value, split_values,
     text_value,
 };

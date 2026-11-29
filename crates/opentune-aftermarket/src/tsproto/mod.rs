@@ -1,6 +1,6 @@
 //! Serial protocol for TunerStudio-compatible aftermarket ECUs.
 //!
-//! The command strings come from the ECU's INI ([`opentune_tsini::Ini`]):
+//! The command strings come from the ECU's INI ([`crate::tsini::Ini`]):
 //! `queryCommand`, `pageReadCommand`, `pageChunkWrite`/`pageValueWrite`,
 //! `burnCommand`, `crc32CheckCommand`, `ochGetCommand`, sized by `pageSize`,
 //! `blockingFactor` and `ochBlockSize`. They are framed one of two ways
@@ -89,7 +89,7 @@ pub enum ProtoError {
     #[error("page {page}: ECU CRC32 0x{ecu:08X} after burn, expected 0x{local:08X}")]
     CrcCheck { page: usize, ecu: u32, local: u32 },
     #[error(transparent)]
-    Tune(#[from] opentune_tsini::Error),
+    Tune(#[from] crate::tsini::Error),
 }
 
 pub type Result<T> = std::result::Result<T, ProtoError>;

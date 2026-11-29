@@ -1,10 +1,12 @@
 //! The protocol against the simulated ECU: framing, chunking, retries,
 //! verified writes and burns, for envelope (Speeduino/rusEFI-style) and plain
 //! (MegaSquirt-style) definitions.
-use opentune_tsini::{decode_channels, load_ini, parse_ini, Ini, IniOptions, Tune, Value};
-use opentune_tsproto::crc::crc32;
-use opentune_tsproto::framing::{self, STATUS_CRC_FAILURE, STATUS_UNRECOGNIZED};
-use opentune_tsproto::*;
+use opentune_aftermarket::tsini::{
+    decode_channels, load_ini, parse_ini, Ini, IniOptions, Tune, Value,
+};
+use opentune_aftermarket::tsproto::crc::crc32;
+use opentune_aftermarket::tsproto::framing::{self, STATUS_CRC_FAILURE, STATUS_UNRECOGNIZED};
+use opentune_aftermarket::tsproto::*;
 use std::io;
 use std::path::PathBuf;
 use std::time::Duration;

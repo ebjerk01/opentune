@@ -2596,6 +2596,17 @@ dependencies = [
 ]
 
 [[package]]
+name = "opentune-aftermarket"
+version = "1.0.0-beta.1"
+dependencies = [
+ "roxmltree",
+ "serde",
+ "serde_json",
+ "serialport",
+ "thiserror 1.0.69",
+]
+
+[[package]]
 name = "opentune-autoscan"
 version = "0.1.0"
 dependencies = [
@@ -2678,6 +2689,7 @@ dependencies = [
  "libc",
  "opentune-a2l",
  "opentune-adaptation",
+ "opentune-aftermarket",
  "opentune-autoscan",
  "opentune-candump",
  "opentune-checksum",
@@ -2700,8 +2712,6 @@ dependencies = [
  "opentune-scan",
  "opentune-seedkey-loader",
  "opentune-servicefn",
- "opentune-tsini",
- "opentune-tsproto",
  "opentune-udssim",
  "opentune-vin",
  "opentune-xdf",
@@ -2996,25 +3006,6 @@ dependencies = [
  "opentune-core",
  "serde",
  "serde_json",
-]
-
-[[package]]
-name = "opentune-tsini"
-version = "1.0.0-beta.1"
-dependencies = [
- "roxmltree",
- "serde",
- "serde_json",
- "thiserror 1.0.69",
-]
-
-[[package]]
-name = "opentune-tsproto"
-version = "1.0.0-beta.1"
-dependencies = [
- "opentune-tsini",
- "serialport",
- "thiserror 1.0.69",
 ]
 
 [[package]]

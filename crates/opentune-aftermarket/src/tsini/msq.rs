@@ -7,10 +7,10 @@
 //! raw XML), so reading and writing a file loses nothing. [`Msq::to_tune`] and
 //! [`Msq::from_tune`] convert through an [`Ini`]; values are written with as
 //! many decimals as needed for the stored raw value to read back bit-exact.
-use crate::model::{Constant, DataType, Ini, Kind};
-use crate::tune::Tune;
-use crate::value::{self, Scaling, Value};
-use crate::{normalize_signature, text, Error, Result};
+use crate::tsini::model::{Constant, DataType, Ini, Kind};
+use crate::tsini::tune::Tune;
+use crate::tsini::value::{self, Scaling, Value};
+use crate::tsini::{normalize_signature, text, Error, Result};
 use std::collections::BTreeSet;
 use std::fmt::Write as _;
 
@@ -323,7 +323,7 @@ impl Msq {
     }
 
     /// Condition names stored under `<settings>` (the project settings the
-    /// tune was saved with), for [`crate::IniOptions`].
+    /// tune was saved with), for [`crate::tsini::IniOptions`].
     pub fn settings_conditions(&self) -> BTreeSet<String> {
         self.settings
             .iter()

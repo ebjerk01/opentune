@@ -1,5 +1,5 @@
 //! The parsed definition: pages, constants, output channels, editors, menus.
-use crate::command::CommandTemplate;
+use crate::tsini::command::CommandTemplate;
 use serde::Serialize;
 use std::collections::{BTreeMap, BTreeSet, HashMap};
 

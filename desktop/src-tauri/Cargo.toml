@@ -81,8 +81,7 @@ opentune-haldex = { path = "../../crates/opentune-haldex" }
 # Drivetrain controller definitions: list / show / offline CAN-log decode (Controllers panel).
 opentune-ctrldef = { path = "../../crates/opentune-ctrldef" }
 # TunerStudio-compatible aftermarket ECUs: INI + .msq, serial protocol (TS panel).
-opentune-tsini = { path = "../../crates/opentune-tsini" }
-opentune-tsproto = { path = "../../crates/opentune-tsproto" }
+opentune-aftermarket = { path = "../../crates/opentune-aftermarket" }
 # VAG SA2 seed/key interpreter + the user's own flash containers (SA2 panel).
 opentune-sa2 = { path = "../../crates/opentune-sa2" }
 # Off-by-default loader for the user's own UnlockECU-format seed/key files

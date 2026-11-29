@@ -4,7 +4,7 @@
 //! ```sh
 //! cargo run -p opentune-tsini --example ts_survey -- /path/to/inis [--ini for.msq]
 //! ```
-use opentune_tsini::*;
+use opentune_aftermarket::tsini::*;
 use std::path::{Path, PathBuf};
 
 fn walk(dir: &Path, out: &mut Vec<PathBuf>) {

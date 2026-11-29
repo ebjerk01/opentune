@@ -1,8 +1,10 @@
 //! [`Client`]: the INI-driven request/response layer.
-use crate::framing::{self, status_name, STATUS_BUSY, STATUS_CRC_FAILURE, STATUS_UNDERRUN};
-use crate::port::{recv_exact, recv_until_idle, Port};
-use crate::{ProtoError, Result, WriteAuth};
-use opentune_tsini::{normalize_signature, CommandTemplate, Ini, RenderCtx, Tune};
+use crate::tsini::{normalize_signature, CommandTemplate, Ini, RenderCtx, Tune};
+use crate::tsproto::framing::{
+    self, status_name, STATUS_BUSY, STATUS_CRC_FAILURE, STATUS_UNDERRUN,
+};
+use crate::tsproto::port::{recv_exact, recv_until_idle, Port};
+use crate::tsproto::{ProtoError, Result, WriteAuth};
 use std::time::Duration;
 
 /// How requests and responses are framed on the wire.
@@ -310,7 +312,7 @@ impl<'a, P: Port> Client<'a, P> {
         self.ini.comms.blocking_factor.unwrap_or(256).max(1)
     }
 
-    fn page_def(&self, page: usize) -> Result<&'a opentune_tsini::PageDef> {
+    fn page_def(&self, page: usize) -> Result<&'a crate::tsini::PageDef> {
         self.ini
             .pages
             .get(page)

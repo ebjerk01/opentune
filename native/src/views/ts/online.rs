@@ -8,8 +8,12 @@
 //! The serial port is the ECU's own, not the vehicle adapter's; connecting
 //! is refused when it is the port the app's adapter link uses.
 
-use opentune_tsini::{decode_channels, normalize_signature, ChannelKind, ChannelSample, Ini, Tune};
-use opentune_tsproto::{Client, ClientOptions, Framing, Port, SerialPort, SimEcu, SimOptions};
+use opentune_aftermarket::tsini::{
+    decode_channels, normalize_signature, ChannelKind, ChannelSample, Ini, Tune,
+};
+use opentune_aftermarket::tsproto::{
+    Client, ClientOptions, Framing, Port, SerialPort, SimEcu, SimOptions,
+};
 use std::sync::Arc;
 use std::time::{Duration, Instant};
 

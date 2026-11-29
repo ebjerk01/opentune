@@ -4,7 +4,7 @@
 //! JSON shapes of an INI summary, a constant's metadata and value, a table /
 //! curve axis and an `.msq` load report. Pure: no I/O, no state.
 
-use crate::{
+use crate::tsini::{
     AxisRef, ChannelKind, Constant, Ini, Kind, MsqReport, Num, Tune, Value as TsValue, WarnKind,
 };
 use serde_json::{json, Value};
@@ -188,7 +188,7 @@ pub fn report_json(r: &MsqReport) -> Value {
 }
 
 /// A constant's value read from a tune: `{ name, value, display, error }`.
-pub fn value_json(c: &Constant, v: &Result<TsValue, crate::Error>) -> Value {
+pub fn value_json(c: &Constant, v: &Result<TsValue, crate::tsini::Error>) -> Value {
     match v {
         Ok(v) => json!({ "name": c.name, "value": v, "display": fmt_value(c, v), "error": null }),
         Err(e) => json!({ "name": c.name, "value": null, "display": null, "error": e.to_string() }),

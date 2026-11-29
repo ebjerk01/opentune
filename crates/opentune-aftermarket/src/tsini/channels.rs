@@ -1,7 +1,7 @@
 //! Decode the realtime output-channel block (`ochGetCommand` response).
-use crate::expr::{Expr, ExprError};
-use crate::model::{ChannelKind, Ini, Num};
-use crate::value::{eval_num, read_raw};
+use crate::tsini::expr::{Expr, ExprError};
+use crate::tsini::model::{ChannelKind, Ini, Num};
+use crate::tsini::value::{eval_num, read_raw};
 use serde::Serialize;
 use std::collections::HashMap;
 

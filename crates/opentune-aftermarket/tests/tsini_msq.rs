@@ -1,5 +1,5 @@
 //! Page <-> constant mapping and the .msq format.
-use opentune_tsini::*;
+use opentune_aftermarket::tsini::*;
 use std::path::PathBuf;
 
 fn demo() -> Ini {

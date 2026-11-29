@@ -1,5 +1,5 @@
 //! Realtime output-channel decoding.
-use opentune_tsini::*;
+use opentune_aftermarket::tsini::*;
 use std::path::PathBuf;
 
 fn demo(opts: &IniOptions) -> Ini {

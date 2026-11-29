@@ -4,9 +4,9 @@
 //! the definition format specifies. Integer types round to the nearest raw
 //! value; a user value whose raw value does not fit the storage type is an
 //! error, never clamped silently.
-use crate::expr::Expr;
-use crate::model::{Constant, DataType, Endian, Kind, Num};
-use crate::Error;
+use crate::tsini::expr::Expr;
+use crate::tsini::model::{Constant, DataType, Endian, Kind, Num};
+use crate::tsini::Error;
 use serde::Serialize;
 
 /// A constant's value in user units.

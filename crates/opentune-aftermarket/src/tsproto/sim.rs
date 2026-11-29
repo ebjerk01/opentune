@@ -6,14 +6,14 @@
 //! the definition. It keeps working memory (`ram`) and burned memory
 //! (`flash`) per page, logs every request ([`SimEvent`]) and can inject
 //! transfer faults ([`Fault`]) to exercise the client's error handling.
-use crate::client::Framing;
-use crate::crc::crc32;
-use crate::framing::{
+use crate::tsini::{CommandTemplate, Ini, RenderCtx, Tune};
+use crate::tsproto::client::Framing;
+use crate::tsproto::crc::crc32;
+use crate::tsproto::framing::{
     self, STATUS_BURN_OK, STATUS_CRC_FAILURE, STATUS_OK, STATUS_OUT_OF_RANGE, STATUS_UNDERRUN,
     STATUS_UNRECOGNIZED,
 };
-use crate::port::Port;
-use opentune_tsini::{CommandTemplate, Ini, RenderCtx, Tune};
+use crate::tsproto::port::Port;
 use std::collections::VecDeque;
 use std::io;
 use std::time::Duration;
@@ -205,7 +205,7 @@ impl SimEcu {
         t: &Option<CommandTemplate>,
         req: &[u8],
         page_id: &[u8],
-    ) -> Option<opentune_tsini::Matched> {
+    ) -> Option<crate::tsini::Matched> {
         let t = t.as_ref()?;
         let vars = self.vars();
         t.match_request(req, self.ini.endianness, page_id, &vars)
@@ -260,7 +260,7 @@ impl SimEcu {
             let pd = self.ini.pages[page].clone();
             let id = self.page_id(page);
             let size = pd.size;
-            let range = |m: &opentune_tsini::Matched, dflt: usize| {
+            let range = |m: &crate::tsini::Matched, dflt: usize| {
                 let off = m.offset.unwrap_or(0);
                 let len = m.count.unwrap_or(dflt);
                 (off + len <= size).then_some((off, len))

@@ -1,7 +1,9 @@
 //! `opentune ts …` smoke tests through the library entry point, against the
 //! synthetic demo INIs and the simulated ECU (`--port sim`).
+use opentune_aftermarket::tsini::{
+    load_ini, IniOptions, Msq, MsqLoadOptions, MsqMeta, Tune, Value,
+};
 use opentune_cli::{try_run_from, CliConfig};
-use opentune_tsini::{load_ini, IniOptions, Msq, MsqLoadOptions, MsqMeta, Tune, Value};
 use std::path::{Path, PathBuf};
 
 fn sample(name: &str) -> String {

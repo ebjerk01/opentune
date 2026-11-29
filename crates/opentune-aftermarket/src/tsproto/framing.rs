@@ -7,9 +7,9 @@
 //! ```
 //!
 //! Status codes below 0x80 are success; 0x80 and above are errors.
-use crate::crc::crc32;
-use crate::port::{recv_exact, Port};
-use crate::ProtoError;
+use crate::tsproto::crc::crc32;
+use crate::tsproto::port::{recv_exact, Port};
+use crate::tsproto::ProtoError;
 use std::time::Duration;
 
 pub const STATUS_OK: u8 = 0x00;

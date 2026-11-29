@@ -49,8 +49,7 @@ opentune-logdef = { path = "../crates/opentune-logdef" }
 opentune-gps = { path = "../crates/opentune-gps" }
 opentune-candump = { path = "../crates/opentune-candump" }
 opentune-haldex = { path = "../crates/opentune-haldex" }
-opentune-tsini = { path = "../crates/opentune-tsini" }
-opentune-tsproto = { path = "../crates/opentune-tsproto" }
+opentune-aftermarket = { path = "../crates/opentune-aftermarket" }
 opentune-sa2 = { path = "../crates/opentune-sa2" }
 opentune-container = { path = "../crates/opentune-container" }
 opentune-vin = { path = "../crates/opentune-vin" }
