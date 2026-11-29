@@ -1,5 +1,5 @@
 //! Service functions: plan (dry run) and run data-defined service scripts
-//! over [`opentune_servicefn`] (port of the webview app's Service functions
+//! over [`opentune_diag::servicefn`] (port of the webview app's Service functions
 //! panel, `feat_service.rs`).
 //!
 //! A script is data, so the panel classifies it by the step KINDS it
@@ -45,9 +45,9 @@ use crate::icons;
 use crate::theme::{self, Tone};
 use crate::widgets::packs::{PackKind, PackPicker};
 use eframe::egui;
-use opentune_autoscan::{scan_module, Dtc, ModuleAddr, Protocol};
 use opentune_core::RawDiag;
-use opentune_servicefn::{
+use opentune_diag::autoscan::{scan_module, Dtc, ModuleAddr, Protocol};
+use opentune_diag::servicefn::{
     run_script, RunOptions, RunOutcome, RunReport, ServiceError, ServiceScript, Step as SStep,
     StepStatus,
 };

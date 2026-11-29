@@ -10,21 +10,21 @@
 //! ECU only sent negative responses is alive ([`crate::adapter::PollLink`]).
 //!
 //! Parameter definitions are RomRaider-style `logger.xml` files parsed by
-//! [`opentune_logdef`], or a definition pack's `loggers/*.json` (the same
-//! [`opentune_logdef::LogDef`] model, serialised as JSON). UDS `0x22` DIDs,
+//! [`opentune_definitions::logdef`], or a definition pack's `loggers/*.json` (the same
+//! [`opentune_definitions::logdef::LogDef`] model, serialised as JSON). UDS `0x22` DIDs,
 //! OBD-II mode-01 PIDs and UDS `0x23` memory reads are driven (see
-//! [`opentune_logdef::poll_once`]); anything else comes back with an
+//! [`opentune_definitions::logdef::poll_once`]); anything else comes back with an
 //! explanatory `note` rather than a value, which the UI shows verbatim.
 //!
 //! ## Live session (UDS `0x2C` fast mode, Subaru SSM)
 //!
 //! [`log_start`] / [`log_tick`] / [`log_stop`] drive an
-//! [`opentune_logdef::LiveSession`] (docs/LIVE-LOGGING.md): the channels are
+//! [`opentune_definitions::logdef::LiveSession`] (docs/LIVE-LOGGING.md): the channels are
 //! packed into dynamically defined DIDs where the ECU allows it, with a
 //! per-channel polling fallback and the reason; or, with an SSM transport,
 //! the module is identified (`BF`), the definition reduced to what it
 //! supports and the channels read in batched `A8` requests
-//! ([`opentune_logdef::ssm`], the same code as `opentune log --transport
+//! ([`opentune_definitions::logdef::ssm`], the same code as `opentune log --transport
 //! ssm|ssm-can`). Because the dynamic DIDs live in the ECU's diagnostic
 //! session, the session is **one long-running adapter operation**
 //! ([`AdapterHub::start_op`]): it holds the adapter until it stops, so another
@@ -43,7 +43,7 @@
 //! **through this session's own hub `Session`** with a growing backoff, and
 //! `LiveSession::start` runs again so the dynamic DIDs are re-defined. Every
 //! link event becomes a marker sample (`param_id` `link`,
-//! [`opentune_logdef::link_event_sample`]) in the next tick's samples, and
+//! [`opentune_definitions::logdef::link_event_sample`]) in the next tick's samples, and
 //! each tick reports the link state
 //! ([`LinkView`](opentune_hub::livelog::LinkView)). The session stops —
 //! clearing the dynamic DIDs while the link is alive — on [`log_stop`] and

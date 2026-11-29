@@ -41,54 +41,36 @@ rustls = { version = "0.23", default-features = false, features = ["ring", "std"
 # The shared OpenTune core and helpers, by relative path into the workspace.
 opentune-core = { path = "../../crates/opentune-core" }
 opentune-checksum = { path = "../../crates/opentune-checksum" }
-opentune-flash = { path = "../../crates/opentune-flash" }
+opentune-flashing = { path = "../../crates/opentune-flashing" }
 
 # Offline analysis + definition-import + utility crates wired into the panels.
-opentune-scan = { path = "../../crates/opentune-scan" }
+opentune-diag = { path = "../../crates/opentune-diag" }
 opentune-vin = { path = "../../crates/opentune-vin" }
 opentune-dtc = { path = "../../crates/opentune-dtc" }
-opentune-xdf = { path = "../../crates/opentune-xdf" }
-opentune-a2l = { path = "../../crates/opentune-a2l" }
+opentune-definitions = { path = "../../crates/opentune-definitions" }
 
 # The adapter/session layer (hub, addressing, driver registry + probe, seed/key
 # lookup, build channel, map codecs, vault listing), shared with other front
 # ends; the interface drivers are wired into its registry.
 opentune-hub = { path = "../../crates/opentune-hub" }
-# The local diagnostics log (records, masking, rotation, panic hook,
-# read-back), shared with other front ends; src/diaglog.rs adds the Tauri side.
-opentune-diaglog = { path = "../../crates/opentune-diaglog" }
 
-# Service engines + conformance sim, wired into the (alpha) Debug panel.
-opentune-coding = { path = "../../crates/opentune-coding" }
-opentune-adaptation = { path = "../../crates/opentune-adaptation" }
-opentune-autoscan = { path = "../../crates/opentune-autoscan" }
-opentune-servicefn = { path = "../../crates/opentune-servicefn" }
-opentune-logdef = { path = "../../crates/opentune-logdef" }
-# Optional GPS/GNSS source (NMEA serial reader + replay) for Live log / Dashboard.
-opentune-gps = { path = "../../crates/opentune-gps" }
-# Definition packs: the panels' pack picker lists them.
-opentune-packs = { path = "../../crates/opentune-packs" }
+# Data layer: definition packs (the panels' pack picker lists them) and the
+# control-unit reference database (Database panel).
+opentune-data = { path = "../../crates/opentune-data" }
 opentune-udssim = { path = "../../crates/opentune-udssim" }
-
-# Control-unit reference database (Database panel).
-opentune-db = { path = "../../crates/opentune-db" }
-# Full CAN bus capture (CAN capture panel).
-opentune-candump = { path = "../../crates/opentune-candump" }
-# Offline log viewer + map overlay (Log viewer panel).
-opentune-logview = { path = "../../crates/opentune-logview" }
-# Haldex AWD: OpenHaldex UDS client, Gen4 read, CAN-log decode (Haldex panel).
-opentune-haldex = { path = "../../crates/opentune-haldex" }
-# Drivetrain controller definitions: list / show / offline CAN-log decode (Controllers panel).
-opentune-ctrldef = { path = "../../crates/opentune-ctrldef" }
+# Telemetry: full CAN capture (CAN capture panel), offline log viewer + map
+# overlay (Log viewer panel) and the optional GPS/GNSS source (Live log / Dashboard).
+opentune-telemetry = { path = "../../crates/opentune-telemetry" }
+# Drivetrain: Haldex AWD — OpenHaldex UDS client, Gen4 read, CAN-log decode
+# (Haldex panel) — and controller definitions: list / show / offline CAN-log
+# decode (Controllers panel).
+opentune-drivetrain = { path = "../../crates/opentune-drivetrain" }
 # TunerStudio-compatible aftermarket ECUs: INI + .msq, serial protocol (TS panel).
-opentune-tsini = { path = "../../crates/opentune-tsini" }
-opentune-tsproto = { path = "../../crates/opentune-tsproto" }
-# VAG SA2 seed/key interpreter + the user's own flash containers (SA2 panel).
-opentune-sa2 = { path = "../../crates/opentune-sa2" }
-# Off-by-default loader for the user's own UnlockECU-format seed/key files
+opentune-aftermarket = { path = "../../crates/opentune-aftermarket" }
+# VAG SA2 seed/key VM + the off-by-default UnlockECU-format seed/key loader
 # (DesktopConfig::seedkey_loader; Bench tier: alpha / bench channels only).
-opentune-seedkey-loader = { path = "../../crates/opentune-seedkey-loader" }
-opentune-container = { path = "../../crates/opentune-container" }
+opentune-security = { path = "../../crates/opentune-security" }
+opentune-containers = { path = "../../crates/opentune-containers" }
 
 [features]
 # Tauri's default behaviour for a release build.

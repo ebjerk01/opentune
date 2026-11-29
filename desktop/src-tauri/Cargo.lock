@@ -2580,37 +2580,14 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7e036b411754132fd6b74e94b74e9a13c5cf606fa93d1885c35860d3060820b1"
 
 [[package]]
-name = "opentune-a2l"
+name = "opentune-aftermarket"
 version = "1.0.0-beta.1"
 dependencies = [
- "opentune-core",
-]
-
-[[package]]
-name = "opentune-adaptation"
-version = "0.1.0"
-dependencies = [
- "opentune-core",
+ "roxmltree",
  "serde",
  "serde_json",
-]
-
-[[package]]
-name = "opentune-autoscan"
-version = "0.1.0"
-dependencies = [
- "opentune-core",
- "opentune-dtc",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "opentune-candump"
-version = "1.0.0-beta.1"
-dependencies = [
- "opentune-core",
- "serde",
+ "serialport",
+ "thiserror 1.0.69",
 ]
 
 [[package]]
@@ -2621,24 +2598,17 @@ dependencies = [
 ]
 
 [[package]]
-name = "opentune-coding"
-version = "0.1.0"
-dependencies = [
- "opentune-core",
- "roxmltree",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "opentune-container"
-version = "0.1.0"
+name = "opentune-containers"
+version = "1.0.0-beta.1"
 dependencies = [
  "aes",
  "bzip2",
  "flate2",
  "opentune-checksum",
  "roxmltree",
+ "serde",
+ "serde_json",
+ "thiserror 1.0.69",
 ]
 
 [[package]]
@@ -2653,22 +2623,28 @@ dependencies = [
 ]
 
 [[package]]
-name = "opentune-ctrldef"
-version = "1.0.0-beta.1"
-dependencies = [
- "opentune-core",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "opentune-db"
+name = "opentune-data"
 version = "1.0.0-beta.1"
 dependencies = [
  "opentune-checksum",
+ "opentune-core",
+ "opentune-definitions",
+ "opentune-diag",
+ "opentune-drivetrain",
  "serde",
  "serde_json",
  "thiserror 1.0.69",
+]
+
+[[package]]
+name = "opentune-definitions"
+version = "1.0.0-beta.1"
+dependencies = [
+ "opentune-core",
+ "opentune-telemetry",
+ "roxmltree",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -2676,35 +2652,22 @@ name = "opentune-desktop"
 version = "1.0.0-beta.1"
 dependencies = [
  "libc",
- "opentune-a2l",
- "opentune-adaptation",
- "opentune-autoscan",
- "opentune-candump",
+ "opentune-aftermarket",
  "opentune-checksum",
- "opentune-coding",
- "opentune-container",
+ "opentune-containers",
  "opentune-core",
- "opentune-ctrldef",
- "opentune-db",
- "opentune-diaglog",
+ "opentune-data",
+ "opentune-definitions",
+ "opentune-diag",
  "opentune-driver-slcan",
+ "opentune-drivetrain",
  "opentune-dtc",
- "opentune-flash",
- "opentune-gps",
- "opentune-haldex",
+ "opentune-flashing",
  "opentune-hub",
- "opentune-logdef",
- "opentune-logview",
- "opentune-packs",
- "opentune-sa2",
- "opentune-scan",
- "opentune-seedkey-loader",
- "opentune-servicefn",
- "opentune-tsini",
- "opentune-tsproto",
+ "opentune-security",
+ "opentune-telemetry",
  "opentune-udssim",
  "opentune-vin",
- "opentune-xdf",
  "reqwest",
  "rustls",
  "serde",
@@ -2716,10 +2679,17 @@ dependencies = [
 ]
 
 [[package]]
-name = "opentune-diaglog"
+name = "opentune-diag"
 version = "1.0.0-beta.1"
 dependencies = [
+ "anyhow",
+ "clap",
+ "memchr",
+ "opentune-checksum",
  "opentune-core",
+ "opentune-dtc",
+ "opentune-vin",
+ "roxmltree",
  "serde",
  "serde_json",
 ]
@@ -2848,32 +2818,26 @@ dependencies = [
 ]
 
 [[package]]
-name = "opentune-dtc"
-version = "0.1.0"
-
-[[package]]
-name = "opentune-flash"
+name = "opentune-drivetrain"
 version = "1.0.0-beta.1"
 dependencies = [
- "opentune-container",
  "opentune-core",
  "serde",
  "serde_json",
 ]
 
 [[package]]
-name = "opentune-gps"
-version = "1.0.0-beta.1"
-dependencies = [
- "serde",
- "serialport",
-]
+name = "opentune-dtc"
+version = "0.1.0"
 
 [[package]]
-name = "opentune-haldex"
+name = "opentune-flashing"
 version = "1.0.0-beta.1"
 dependencies = [
+ "opentune-containers",
  "opentune-core",
+ "opentune-definitions",
+ "roxmltree",
  "serde",
  "serde_json",
 ]
@@ -2882,12 +2846,11 @@ dependencies = [
 name = "opentune-hub"
 version = "1.0.0-beta.1"
 dependencies = [
- "opentune-adaptation",
- "opentune-candump",
  "opentune-checksum",
  "opentune-core",
- "opentune-ctrldef",
- "opentune-db",
+ "opentune-data",
+ "opentune-definitions",
+ "opentune-diag",
  "opentune-driver-doip",
  "opentune-driver-efp02c",
  "opentune-driver-elm327",
@@ -2903,116 +2866,29 @@ dependencies = [
  "opentune-driver-slcan",
  "opentune-driver-socketcan",
  "opentune-driver-vcar",
- "opentune-haldex",
- "opentune-logdef",
- "opentune-logview",
- "opentune-mapfind",
- "opentune-packs",
- "opentune-sa2",
- "opentune-seedkey-loader",
+ "opentune-drivetrain",
+ "opentune-security",
+ "opentune-telemetry",
  "opentune-udssim",
  "serde",
  "serde_json",
 ]
 
 [[package]]
-name = "opentune-logdef"
+name = "opentune-security"
 version = "1.0.0-beta.1"
 dependencies = [
  "opentune-core",
- "opentune-gps",
- "opentune-xdf",
- "roxmltree",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "opentune-logview"
-version = "1.0.0-beta.1"
-dependencies = [
- "serde",
- "thiserror 1.0.69",
-]
-
-[[package]]
-name = "opentune-mapfind"
-version = "1.0.0-beta.1"
-dependencies = [
- "opentune-core",
- "serde",
-]
-
-[[package]]
-name = "opentune-packs"
-version = "1.0.0-beta.1"
-dependencies = [
- "opentune-adaptation",
- "opentune-autoscan",
- "opentune-coding",
- "opentune-core",
- "opentune-ctrldef",
- "opentune-logdef",
- "opentune-servicefn",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "opentune-sa2"
-version = "1.0.0-beta.1"
-dependencies = [
- "opentune-core",
- "thiserror 1.0.69",
-]
-
-[[package]]
-name = "opentune-scan"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "clap",
- "memchr",
- "opentune-checksum",
- "opentune-core",
- "opentune-vin",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "opentune-seedkey-loader"
-version = "1.0.0-beta.1"
-dependencies = [
- "opentune-core",
- "opentune-sa2",
- "serde_json",
-]
-
-[[package]]
-name = "opentune-servicefn"
-version = "0.1.0"
-dependencies = [
- "opentune-core",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "opentune-tsini"
-version = "1.0.0-beta.1"
-dependencies = [
- "roxmltree",
- "serde",
  "serde_json",
  "thiserror 1.0.69",
 ]
 
 [[package]]
-name = "opentune-tsproto"
+name = "opentune-telemetry"
 version = "1.0.0-beta.1"
 dependencies = [
- "opentune-tsini",
+ "opentune-core",
+ "serde",
  "serialport",
  "thiserror 1.0.69",
 ]
@@ -3027,14 +2903,6 @@ dependencies = [
 [[package]]
 name = "opentune-vin"
 version = "0.1.0"
-
-[[package]]
-name = "opentune-xdf"
-version = "1.0.0-beta.1"
-dependencies = [
- "opentune-core",
- "roxmltree",
-]
 
 [[package]]
 name = "option-ext"

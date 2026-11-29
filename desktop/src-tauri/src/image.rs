@@ -191,7 +191,7 @@ pub(crate) fn part_breakdown(pn: &opentune_vin::PartNumber) -> Value {
 /// `identify` gap (the mock driver reports almost nothing on a raw `.bin`).
 ///
 /// `ecudefs_dir` / `catalog_dir` override the bundled data directories; both
-/// fall back to the resolved app data. Confidence is graded by opentune-scan,
+/// fall back to the resolved app data. Confidence is graded by opentune-diag's scan module,
 /// which never assigns a car it cannot justify from a DB/VIN/part match.
 #[tauri::command]
 pub fn analyze_image(
@@ -209,7 +209,7 @@ pub fn analyze_image(
         .or_else(|| state.catalog.clone());
     let ecudefs = load_defs(&ecudefs_dir);
     let catalog = load_cat(&catalog_dir);
-    let ctx = opentune_scan::ScanContext {
+    let ctx = opentune_diag::scan::ScanContext {
         catalog: catalog.to_vec(),
         ecudefs: ecudefs.to_vec(),
     };
@@ -217,7 +217,7 @@ pub fn analyze_image(
     let bytes = std::fs::read(&path).map_err(|e| e.to_string())?;
     let p = Path::new(&path);
     let root = p.parent().unwrap_or_else(|| Path::new("."));
-    let rec = opentune_scan::scan_file(&ctx, root, p, &bytes);
+    let rec = opentune_diag::scan::scan_file(&ctx, root, p, &bytes);
 
     // Checksum blocks for the detected family (best effort).
     let algo_id = family_to_algo(rec.ecu_family);

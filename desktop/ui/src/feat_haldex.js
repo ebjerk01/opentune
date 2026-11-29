@@ -1,6 +1,6 @@
 // OpenTune — Haldex AWD panel (OpenHaldex status + mode, Gen4 read, CAN-log decode).
 // Backend: feat_haldex.rs (haldex_modes / _status / _set_mode / _gen4_read /
-// _decode_log / _export_csv), a thin shell over opentune-haldex (docs/HALDEX.md).
+// _decode_log / _export_csv), a thin shell over opentune-drivetrain (docs/HALDEX.md).
 // Talks to the car, so it stays tier "bench" until vehicle-tested.
 "use strict";
 (function () {

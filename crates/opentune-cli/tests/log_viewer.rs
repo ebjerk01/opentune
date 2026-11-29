@@ -1,10 +1,13 @@
-//! `opentune log` CSV → the Log viewer's reader (`opentune-logview`): a CLI
+//! `opentune log` CSV → the Log viewer's reader (`opentune-telemetry` logview): a CLI
 //! log opens as an OpenTune Live log, timed by its `ts` column.
 use std::path::PathBuf;
 use std::process::Command;
 
 fn tmp(name: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("opentune-logview-cli-{}", std::process::id()));
+    let d = std::env::temp_dir().join(format!(
+        "opentune-telemetry-logview-cli-{}",
+        std::process::id()
+    ));
     std::fs::create_dir_all(&d).unwrap();
     d.join(name)
 }
@@ -52,8 +55,15 @@ fn cli_log_opens_in_the_log_viewer() {
         text.starts_with("round,param_id,name,raw,value,units,note,text,ts\n"),
         "{text}"
     );
-    let log = opentune_logview::parse(&text, &opentune_logview::ParseOptions::default()).unwrap();
-    assert_eq!(log.format, opentune_logview::LogFormat::OpentuneLong);
+    let log = opentune_telemetry::logview::parse(
+        &text,
+        &opentune_telemetry::logview::ParseOptions::default(),
+    )
+    .unwrap();
+    assert_eq!(
+        log.format,
+        opentune_telemetry::logview::LogFormat::OpentuneLong
+    );
     assert_eq!(log.time_column.as_deref(), Some("ts"));
     assert!(log.epoch_start.is_some(), "ts is Unix ms: {:?}", log.notes);
     assert_eq!(log.t.len(), 3, "one sample per round: {:?}", log.t);

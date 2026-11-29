@@ -6,7 +6,7 @@ use super::ops::{self, HoldShared, OH};
 use super::*;
 use crate::host::{AdapterAccess, DiagTarget};
 use crate::views::coding::simkit::{Bus as SimBus, Fixture};
-use opentune_haldex::sim::{SimGen4, SimOpenHaldex};
+use opentune_drivetrain::haldex::sim::{SimGen4, SimOpenHaldex};
 use std::sync::Mutex;
 
 const ECU: DiagTarget = DiagTarget::ENGINE;

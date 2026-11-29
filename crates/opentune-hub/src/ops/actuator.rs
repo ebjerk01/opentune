@@ -2,7 +2,7 @@
 //!
 //! Timed output tests over UDS InputOutputControlByIdentifier (0x2F), driven
 //! by the actuator channels an adaptation definition **declares** — a thin
-//! layer over `opentune_adaptation::actuator` (plan, run, report) on the
+//! layer over `opentune_diag::adaptation::actuator` (plan, run, report) on the
 //! app-wide adapter hub.
 //!
 //! A test is one long-running hub operation ([`AdapterHub::start_op`]): it
@@ -22,7 +22,7 @@
 //!   and the duration cap come from the definition. A **free-form** IO DID
 //!   needs the Debug gate (alpha builds) *and* a second confirmation
 //!   (`freeform_ack`), takes a raw state, is capped at
-//!   [`FREEFORM_MAX_DURATION_MS`](opentune_adaptation::actuator::FREEFORM_MAX_DURATION_MS)
+//!   [`FREEFORM_MAX_DURATION_MS`](opentune_diag::adaptation::actuator::FREEFORM_MAX_DURATION_MS)
 //!   and needs explicit Target ids.
 //! * **Known target** — a test refuses an unknown module address.
 //! * **SecurityAccess** — when the definition requires it, a seed/key id that
@@ -38,11 +38,11 @@
 use crate::adapter::{self, AdapterHub, ConnKey, Session};
 use crate::channel::BuildChannel;
 use crate::seedkeys::SeedKeys;
-use opentune_adaptation::actuator::{
+use opentune_diag::adaptation::actuator::{
     freeform_def, freeform_name, plan_test, run_test, Exchange, PlanOptions, RealClock, TestClock,
     TestLogin, TestOutcome, TestPlan, TestRequest, TestValue,
 };
-use opentune_adaptation::{AdaptationDef, IoControl};
+use opentune_diag::adaptation::{AdaptationDef, IoControl};
 use serde_json::{json, Value};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Condvar, Mutex};
@@ -548,7 +548,7 @@ pub fn stop(tests: &ActuatorState, reason: &str) -> Result<Value, String> {
 mod tests {
     use super::*;
     use crate::adapter::{testkit::SimBus, Addr};
-    use opentune_adaptation::actuator::FREEFORM_MAX_DURATION_MS;
+    use opentune_diag::adaptation::actuator::FREEFORM_MAX_DURATION_MS;
     use opentune_udssim::server::UdsServer;
 
     /// Stands in for the desktop's `DebugLog` (the same shape: a shared list

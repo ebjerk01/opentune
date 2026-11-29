@@ -27,7 +27,7 @@ use crate::host::{AdapterAccess, CaptureSpec, Host, JobHandle, NativeView, Tier,
 use crate::icons;
 use crate::theme::{self, Tone};
 use eframe::egui::{self, RichText};
-use opentune_candump::Format;
+use opentune_telemetry::candump::Format;
 use serde_json::Value;
 use std::path::PathBuf;
 use std::sync::Arc;

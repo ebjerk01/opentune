@@ -1,5 +1,5 @@
 //! The guide's ```` ```pinout <unit-id>``` ```` embeds: a data-driven bench
-//! WIRING diagram of a database unit (`database/units`, via `opentune-db`),
+//! WIRING diagram of a database unit (`database/units`, via `opentune-data`'s db module),
 //! drawn with the egui painter as the webview app's `pinout-svg.js` draws its
 //! SVG: connector pins on the left, wired to the bench targets they need on
 //! the right. It is not a picture of the connector face (the sources give pin
@@ -13,7 +13,7 @@ use eframe::egui::{
     self, epaint::CubicBezierShape, Align2, Color32, CornerRadius, Rect, Sense, Shape, Stroke,
     StrokeKind, Ui, Vec2,
 };
-use opentune_db::{Confidence, Signal, Unit};
+use opentune_data::db::{Confidence, Signal, Unit};
 
 /// Diagram width the geometry is laid out for (scaled down to fit).
 const W: f32 = 760.0;

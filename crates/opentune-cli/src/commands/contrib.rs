@@ -73,7 +73,7 @@ fn packs_validate(dir: &Path, allow: Option<&Path>, warnings: bool) -> Result<()
         return Err(anyhow!("{} is not a directory", dir.display()));
     }
     let allow = load_allow(allow)?;
-    let results = opentune_packs::validate_all(dir, &allow);
+    let results = opentune_data::packs::validate_all(dir, &allow);
     if results.is_empty() {
         return Err(anyhow!(
             "no packs found under {} (a pack is a directory with pack.json)",

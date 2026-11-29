@@ -1,0 +1,26 @@
+# opentune-drivetrain — driveline units, consolidated. `ctrldef`: data-defined
+# drivetrain controller definitions (TCU, AWD/4WD). `dsg`: VAG DQ250 02E
+# read-only diagnostics. `haldex`: BorgWarner Haldex AWD support.
+[package]
+name = "opentune-drivetrain"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+rust-version.workspace = true
+description = "Driveline units: data-defined drivetrain controller definitions (`ctrldef`), VAG DQ250 02E read-only diagnostics (`dsg`) and BorgWarner Haldex AWD support (`haldex`)."
+
+[dependencies]
+opentune-core = { path = "../opentune-core" }
+serde.workspace = true
+serde_json.workspace = true
+
+[dev-dependencies]
+# End-to-end reads through the slcan driver's TP2.0 channel (simulated adapter).
+opentune-driver-slcan = { path = "../drivers/slcan" }
+# The offline UDS simulator for the Haldex OpenHaldex UDS responder tests.
+opentune-udssim = { path = "../opentune-udssim" }
+# tests/ctrldef_repo_ctrldefs.rs checks every shipped definition's links:
+# ecudef ids, checksum ids and database unit ids must resolve.
+opentune-checksum = { path = "../opentune-checksum" }

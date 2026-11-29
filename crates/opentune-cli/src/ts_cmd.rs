@@ -6,11 +6,11 @@
 //! `--port sim` runs against the built-in simulated ECU (no hardware).
 use anyhow::{anyhow, bail, Context, Result};
 use clap::{Args, Subcommand, ValueEnum};
-use opentune_tsini::{
+use opentune_aftermarket::tsini::{
     decode_channels, load_ini, normalize_signature, ChannelKind, Constant, Ini, IniOptions, Kind,
     Msq, MsqLoadOptions, MsqMeta, Tune, Value, WarnKind,
 };
-use opentune_tsproto::{
+use opentune_aftermarket::tsproto::{
     plan_write, write_tune, Client, ClientOptions, Framing, Port, SerialPort, SimEcu, SimOptions,
     WriteAuth, WriteOptions, WriteStage,
 };
@@ -363,7 +363,7 @@ fn save_msq(path: &Path, ini: &Ini, tune: &Tune, comment: &str) -> Result<usize>
 
 // ------------------------------------------------------------------ ini
 
-fn cmd_text(t: &Option<opentune_tsini::CommandTemplate>) -> String {
+fn cmd_text(t: &Option<opentune_aftermarket::tsini::CommandTemplate>) -> String {
     t.as_ref()
         .map_or_else(|| "-".to_owned(), |t| format!("{:?}", t.raw))
 }
@@ -495,7 +495,7 @@ fn ini_info(file: &Path, cond: &CondFlags, warnings: bool, json: bool) -> Result
     Ok(())
 }
 
-fn axis_text(ini: &Ini, a: &Option<opentune_tsini::AxisRef>) -> String {
+fn axis_text(ini: &Ini, a: &Option<opentune_aftermarket::tsini::AxisRef>) -> String {
     match a {
         None => "-".into(),
         Some(a) => {
@@ -554,7 +554,7 @@ fn ini_tables(file: &Path, cond: &CondFlags) -> Result<()> {
 
 // ------------------------------------------------------------------ msq
 
-fn report_load(rep: &opentune_tsini::MsqReport) {
+fn report_load(rep: &opentune_aftermarket::tsini::MsqReport) {
     for n in &rep.notes {
         eprintln!("note: {n}");
     }
@@ -573,7 +573,11 @@ fn report_load(rep: &opentune_tsini::MsqReport) {
     }
 }
 
-fn msq_tune(ini: &Ini, msq: &Msq, force: bool) -> Result<(Tune, opentune_tsini::MsqReport)> {
+fn msq_tune(
+    ini: &Ini,
+    msq: &Msq,
+    force: bool,
+) -> Result<(Tune, opentune_aftermarket::tsini::MsqReport)> {
     Ok(msq.to_tune(
         ini,
         Tune::blank(ini),

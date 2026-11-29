@@ -1,7 +1,7 @@
 //! Flash backup vault: the full-image backups OpenTune saves before every
 //! write (`opentune-vault/` beside the edited file).
 //!
-//! The on-disk layout is the core's (`opentune_flash::vault::save_backup`):
+//! The on-disk layout is the core's (`opentune_flashing::flash::vault::save_backup`):
 //! one `<label>_<ADDR>_<unix time>.bin` per backup plus a human-readable
 //! `.meta` sidecar of `key = value` lines (ecu_name, sw_number, hw_number,
 //! vin, address, length, crc32, unix_time). The listing is a local
@@ -1107,9 +1107,13 @@ mod tests {
             ..Default::default()
         };
         let data: Vec<u8> = (0..4096u32).map(|i| (i * 7) as u8).collect();
-        let core =
-            opentune_flash::vault::save_backup(&vault, &ecu, MemoryRegion::new(0, 4096), &data)
-                .unwrap();
+        let core = opentune_flashing::flash::vault::save_backup(
+            &vault,
+            &ecu,
+            MemoryRegion::new(0, 4096),
+            &data,
+        )
+        .unwrap();
         // Hand-written synthetic backups with explicit times (older / newer).
         std::fs::write(vault.join("old_00000000_100.bin"), [1u8; 16]).unwrap();
         std::fs::write(

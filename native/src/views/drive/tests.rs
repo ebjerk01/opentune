@@ -7,7 +7,7 @@ use super::live::LiveState;
 use super::{DriveView, Mode};
 use crate::host::{BuildChannel, DiagTarget, FeedEvent, FeedValue, HostShared};
 use crate::views::coding::simkit::Fixture;
-use opentune_logview::{parse, ParseOptions};
+use opentune_telemetry::logview::{parse, ParseOptions};
 use std::time::{Duration, Instant};
 
 fn ch(key: &str, name: &str, unit: &str) -> Chan {

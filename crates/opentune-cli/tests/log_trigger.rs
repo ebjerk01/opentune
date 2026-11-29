@@ -106,9 +106,15 @@ fn obd_read_records_only_the_window() {
         (1..12).contains(&polls),
         "the armed hold drops the first polls: {text}"
     );
-    let log =
-        opentune_logview::parse_file(&csv, &opentune_logview::ParseOptions::default()).unwrap();
-    assert_eq!(log.format, opentune_logview::LogFormat::OpentuneLong);
+    let log = opentune_telemetry::logview::parse_file(
+        &csv,
+        &opentune_telemetry::logview::ParseOptions::default(),
+    )
+    .unwrap();
+    assert_eq!(
+        log.format,
+        opentune_telemetry::logview::LogFormat::OpentuneLong
+    );
     assert_eq!(log.t.len(), polls);
     let names: Vec<&str> = log.channels.iter().map(|c| c.name.as_str()).collect();
     assert!(names.contains(&"Engine speed"), "{names:?}");

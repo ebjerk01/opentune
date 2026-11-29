@@ -5,7 +5,7 @@ knowledge for a vehicle or platform. It is how coverage grows by *data* instead 
 code: drop in a pack and every service engine (coding, adaptation, service
 functions, logging, logging triggers, auto-scan, drivetrain controller
 definitions) picks up what it needs. Implemented by the
-`opentune-packs` crate; load/inspect one with `opentune packs <dir>`.
+`opentune-data` crate (the `packs` module); load/inspect one with `opentune packs <dir>`.
 
 ## Layout
 
@@ -98,13 +98,13 @@ gate), a manifest also needs:
 
 ## Loading behaviour (honest, never silent)
 
-`opentune_packs::load_pack(dir)` and `PackLibrary::load_all(root)`:
+`opentune_data::packs::load_pack(dir)` and `PackLibrary::load_all(root)`:
 
 - error only when `pack.json` is missing or unparseable (that's what makes a
   directory a pack);
 - load each definition file into its typed form and, where the type supports it
   (coding / adaptation / service scripts / ECU defs / controller defs),
-  **validate** it. Controller definitions get `opentune-ctrldef`'s structure and
+  **validate** it. Controller definitions get `opentune-drivetrain`'s structure and
   honesty rules plus its file-name rule; their links (ecudefs, database units,
   checksum ids) need the repository and are checked by the consumer (see
   [CONTROLLER-DEFS.md](CONTROLLER-DEFS.md#in-definition-packs)). Trigger sets
@@ -198,20 +198,20 @@ evidence, pull request), worked through on `packs/community-drivetrain/`.
      `opentune controller validate packs/<your-id>/controllers --warnings`.
      `packs/community-drivetrain/` is a worked example (CAN frames transcribed
      from opendbc DBCs, tested in
-     `crates/opentune-packs/tests/community_drivetrain.rs`).
+     `crates/opentune-data/tests/packs_community_drivetrain.rs`).
    - **Trigger set** (`triggers/*.json`, `TriggerSet`) — copy
      `packs/generic-obd2/triggers/wot-pull.json` and follow
      [LIVE-LOGGING.md](LIVE-LOGGING.md#triggers); try it offline with
      `opentune obd read --driver obdsim --rounds 20 --out t.csv --trigger <file>`.
-   - **Coding / adaptation / ECU defs** follow `opentune-coding`,
-     `opentune-adaptation` ([`ADAPTATION.md`](ADAPTATION.md), UDS and VAG
+   - **Coding / adaptation / ECU defs** follow `opentune-diag`'s `coding` and
+     `adaptation` modules ([`ADAPTATION.md`](ADAPTATION.md), UDS and VAG
      KWP2000 channel kinds) and [`ECU-DEFS.md`](ECU-DEFS.md). Open,
      license-compatible coding data is rare and vendor label files are
      off-limits; `vag-mib2-coding` is the one brand coding pack so far
      ([`CODING.md`](CODING.md) lists its sources and the ones rejected).
 4. **Check it.** `opentune packs validate packs/<your-id>` must report 0
    errors (it also runs on a fork: point it at any pack folder), and
-   `cargo test -p opentune-packs` (the `repo_packs` tests load and validate
+   `cargo test -p opentune-data` (the `packs_repo_packs` tests load and validate
    every pack under `packs/`). `opentune privacy-scan packs/<your-id>` must be
    clean. Claiming `synthetic-tested` or higher needs a test that exercises the
    definitions (e.g. decodes synthetic frames with them).

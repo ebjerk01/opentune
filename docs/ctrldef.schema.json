@@ -2,7 +2,7 @@
   "$schema": "http://json-schema.org/draft-07/schema#",
   "$id": "https://github.com/ebjerk01/opentune/blob/main/docs/ctrldef.schema.json",
   "title": "OpenTune drivetrain controller definition",
-  "description": "Schema for a ctrldefs/*.json controller definition (opentune_ctrldef::ControllerDef): TCU and AWD/4WD units. Structural shape only; the honesty, consistency and link rules are enforced by `opentune controller validate` (see docs/CONTROLLER-DEFS.md). CAN ids, DIDs and addresses may be written as numbers or as \"0x...\" strings.",
+  "description": "Schema for a ctrldefs/*.json controller definition (opentune_drivetrain::ctrldef::ControllerDef): TCU and AWD/4WD units. Structural shape only; the honesty, consistency and link rules are enforced by `opentune controller validate` (see docs/CONTROLLER-DEFS.md). CAN ids, DIDs and addresses may be written as numbers or as \"0x...\" strings.",
   "type": "object",
   "required": ["id", "name", "kind", "maker", "family", "validation", "safety", "sources"],
   "additionalProperties": false,

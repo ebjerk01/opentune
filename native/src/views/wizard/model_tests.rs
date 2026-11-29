@@ -4,14 +4,14 @@
 //! repeat the data, the live rating and the report.
 
 use super::model::*;
-use opentune_autoscan::{
-    Dtc as ModDtc, Identity as ModIdentity, ModuleResult as ModResult, System,
-};
 use opentune_core::obd::inspect::{
     DtcEntry, DtcReport, Ignition, Monitor, MonitorState, MonitorStatus, Readiness, VehicleInfo,
 };
 use opentune_core::obd::Inspection;
 use opentune_core::Capabilities;
+use opentune_diag::autoscan::{
+    Dtc as ModDtc, Identity as ModIdentity, ModuleResult as ModResult, System,
+};
 use std::collections::{BTreeMap, BTreeSet};
 
 const TEST_VIN: &str = "TESTVCAR0D0000001";

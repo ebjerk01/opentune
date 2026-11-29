@@ -15,7 +15,7 @@
   const num = (v) => (typeof v === "string" ? parseInt(v, 16) : Number(v));
   const hex3 = (n) => "0x" + n.toString(16).toUpperCase().padStart(3, "0");
 
-  // ---- DBC bit layout, as opentune-ctrldef's signal.rs ----------------------
+  // ---- DBC bit layout, as opentune-drivetrain's signal.rs ----------------------
   function bitPositions(start, len, order) {
     if (!len || len > 64) return null;
     const out = [];

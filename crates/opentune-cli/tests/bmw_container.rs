@@ -1,7 +1,7 @@
 //! `opentune container unpack|identify` on BMW PSdZData SWE pairs, through the
 //! built binary. Every file here is SYNTHETIC (made-up id, version, addresses,
 //! payload); no BMW file is used.
-use opentune_container::nrv2b::compress_nrv2b_8;
+use opentune_containers::container::nrv2b::compress_nrv2b_8;
 use std::path::PathBuf;
 use std::process::{Command, Output};
 

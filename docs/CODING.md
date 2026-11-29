@@ -1,6 +1,6 @@
 # Module coding
 
-The `opentune-coding` engine reads a module's configuration bytes over UDS,
+The `opentune-diag` coding engine (the `coding` module) reads a module's configuration bytes over UDS,
 decodes them with a **coding-label set** (a `CodingDef`: named bit fields with
 options), previews an edit as a byte and parameter diff, and writes it back
 safely: it re-reads the module first (that read is the backup), merges only the
@@ -17,7 +17,7 @@ A parameter is `byte`, `bit`, `len` inside one block (DID). Bit 0 is the
 least-significant bit of `byte`; wider fields continue into higher bits and
 higher bytes. Label tables usually give a byte and a **mask**: a mask such as
 `0x30` is `bit = 4, len = 2`, and option values are the field value *after*
-shifting (`0x20` masked = option `2`). `opentune_coding::mask_field` does that
+shifting (`0x20` masked = option `2`). `opentune_diag::coding::mask_field` does that
 conversion; a mask with a hole (`0x05`) is not one field and is refused.
 
 ## What ships, by brand
@@ -26,8 +26,8 @@ conversion; a mask with a hole (`0x05`) is not one field and is refused.
 |---|---|---|---|
 | VAG | Pack [`vag-mib2-coding`](../packs/vag-mib2-coding/): the long coding of the **MIB2 High** infotainment unit (module 5F), 118 parameters over bytes 0-24, DID `0x0600` | [jilleb/mib2-toolbox](https://github.com/jilleb/mib2-toolbox) `Toolbox/GEM/mqb-coding.esd` @ `a8e2f08` (**MIT**, (c) 2019 Chillout); DID `0x0600` "VW Coding Value" from [bri3d/VW_Flash](https://github.com/bri3d/VW_Flash) `lib/constants.py` @ `293f46d` (BSD-2-Clause) | `synthetic-tested` |
 | VAG, other modules | nothing | no openly licensed byte/bit table found (see below) | — |
-| Ford As-Built | **format only**: line parser, checksum, `.ab` reader, block ↔ DID mapping (`opentune_coding::asbuilt`, `opentune coding asbuilt`) — **no labels** | format: [carp3/AsBuilt-Browser](https://github.com/carp3/AsBuilt-Browser) @ `bbcff56` (**MIT**) and [consp/apim-asbuilt-decode](https://github.com/consp/apim-asbuilt-decode) @ `32ac874` (**GPL-3.0**) | `synthetic-tested` |
-| Ford/Volvo/JLR CCF / CCC | **importer only** for a parameter descriptor *you* supply (`opentune_coding::ccf`, `opentune coding import-ccf`) — **no descriptor ships** | structure as read by [5555l/ccf_parser](https://github.com/5555l/ccf_parser) @ `479ac82` (**GPL-3.0**) | `synthetic-tested` |
+| Ford As-Built | **format only**: line parser, checksum, `.ab` reader, block ↔ DID mapping (`opentune_diag::coding::asbuilt`, `opentune coding asbuilt`) — **no labels** | format: [carp3/AsBuilt-Browser](https://github.com/carp3/AsBuilt-Browser) @ `bbcff56` (**MIT**) and [consp/apim-asbuilt-decode](https://github.com/consp/apim-asbuilt-decode) @ `32ac874` (**GPL-3.0**) | `synthetic-tested` |
+| Ford/Volvo/JLR CCF / CCC | **importer only** for a parameter descriptor *you* supply (`opentune_diag::coding::ccf`, `opentune coding import-ccf`) — **no descriptor ships** | structure as read by [5555l/ccf_parser](https://github.com/5555l/ccf_parser) @ `479ac82` (**GPL-3.0**) | `synthetic-tested` |
 
 The [`vcar-demo`](../packs/vcar-demo/) pack also has coding sets, for the
 virtual car only ([VIRTUAL-CAR.md](VIRTUAL-CAR.md)).
@@ -141,6 +141,6 @@ A label set needs a source whose licence allows redistribution in this GPL-3.0
 repository (MIT, BSD, GPL-compatible, CC-BY, CC0, or your own captures of your
 own module), recorded per pack (`sources`) and per parameter (`source`). Mark
 evidence honestly (`synthetic-tested` until it has coded a real module) and add
-a round trip under `crates/opentune-coding/tests/label_sets.rs`. A wrong label
+a round trip under `crates/opentune-diag/tests/coding_label_sets.rs`. A wrong label
 can disable a function in a car; a smaller, sourced set is better than a larger
 guessed one.

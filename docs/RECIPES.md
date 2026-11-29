@@ -75,7 +75,7 @@ reader supports, is rejected.
 | Field | Meaning |
 |---|---|
 | `source.size` | Image size; must match the target in every mode. |
-| `source.family` | Structural family from `opentune-scan` (`EDC15`, `EDC16`, `EDC17`, `PCR2.1`, `Unknown`); must match. |
+| `source.family` | Structural family from `opentune-diag`'s `scan` module (`EDC15`, `EDC16`, `EDC17`, `PCR2.1`, `Unknown`); must match. |
 | `source.part_numbers` / `sw_numbers` | Identity strings found in the image (VAG/Bosch/Mercedes part numbers, `103…` software numbers). **VINs are never recorded.** |
 | `source.unchanged_sha256` | SHA-256 over the stock image with every patch range and checksum field removed (the remaining bytes concatenated in order). Equal only for the same software *and* calibration. |
 | `checksum` | `opentune-checksum` algorithm id used to correct the output; `null` if none was known (apply then needs `--checksum`). |

@@ -4,10 +4,10 @@
 
 use crate::adapter::{self, AdapterHub, Addr, ConnKey};
 use crate::{feat_adaptation, feat_coding, feat_scan};
-use opentune_adaptation::{AdaptationDef, RoutineOp};
-use opentune_autoscan::VehicleModules;
-use opentune_coding::{get, read_coding, CodingDef};
 use opentune_core::obd::ObdSession;
+use opentune_diag::adaptation::{AdaptationDef, RoutineOp};
+use opentune_diag::autoscan::VehicleModules;
+use opentune_diag::coding::{get, read_coding, CodingDef};
 
 fn pack(rel: &str) -> String {
     let p = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../packs/vcar-demo");

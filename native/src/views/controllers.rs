@@ -1,4 +1,4 @@
-//! Controller definitions browser (`opentune-ctrldef`): drivetrain units
+//! Controller definitions browser (`opentune-drivetrain`): drivetrain units
 //! (TCU, AWD couplings, transfer cases, differentials). Port of the webview
 //! app's Controllers panel (`feat_ctrl.rs`, `feat_ctrl.js`).
 //!
@@ -31,7 +31,7 @@ use eframe::egui::{
 };
 use opentune_core::ecudef::{DataType, Endian, FullRead};
 use opentune_core::{DiagLayer, Protocol};
-use opentune_ctrldef::{
+use opentune_drivetrain::ctrldef::{
     AdaptationKind, ByteOrder, CanFrameDef, Confidence, ControllerDef, ControllerKind, DiagChannel,
     LiveSource, Severity, Signal, SignalKind, TableAxis, TableDef, TableRole, ValidationState,
 };
@@ -1235,7 +1235,7 @@ fn body(ui: &mut Ui, t: &Tokens, e: &Entry) {
             theme::pill(ui, t, "checks OK", Tone::Ok, false);
             ui.label(
                 RichText::new(
-                    "opentune-ctrldef's structure, honesty and file-name rules pass, and every \
+                    "opentune-drivetrain's structure, honesty and file-name rules pass, and every \
                      link (ECU definitions, database units, checksum ids) resolves.",
                 )
                 .color(t.fg_dim),

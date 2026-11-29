@@ -1,6 +1,6 @@
 # Live logging
 
-`opentune-logdef` turns a RomRaider-style `logger.xml` (or EcuFlash/FastECU
+`opentune-definitions`'s `logdef` module turns a RomRaider-style `logger.xml` (or EcuFlash/FastECU
 `logprotocols`) definition into live samples. Each channel says how it is read:
 
 | Addressing | Request | Positive response |
@@ -59,7 +59,7 @@ seven-column files still open.
 ## Polling
 
 The default mode sends **one request per channel per sample**
-(`opentune_logdef::poll_once`, or a `LiveSession` without fast mode). Simple and
+(`opentune_definitions::logdef::poll_once`, or a `LiveSession` without fast mode). Simple and
 universally supported, but on a real bus every request is a round trip of
 typically 5–50 ms, so 20 channels cap the sample rate at a few samples per
 second.
@@ -172,7 +172,7 @@ OPENTUNE_PORT=/dev/ttyUSB0 opentune log --def logger.xml --driver kkl --transpor
 # CAN (ISO 15765, 7E0/7E8), e.g. a slcan/socketcan adapter
 opentune log --def logger.xml --driver socketcan --transport ssm-can --out run.csv
 # Offline against the simulated module
-opentune log --def crates/opentune-logdef/tests/fixtures/ssm_demo_logger.xml --driver ssmsim --transport ssm --rounds 10
+opentune log --def crates/opentune-definitions/tests/fixtures/ssm_demo_logger.xml --driver ssmsim --transport ssm --rounds 10
 ```
 
 **The wire** (`opentune_core::protocol::ssm`). On K-line every packet is
@@ -198,7 +198,7 @@ or checksum.
 A reply starting `7F <cmd> <code>` is reported as a negative response with
 the ISO 14229 NRC name.
 
-**Which parameters** (`opentune_logdef::ssm::select`). The `BF` reply's data
+**Which parameters** (`opentune_definitions::logdef::ssm::select`). The `BF` reply's data
 is indexed the way RomRaider's `ecubyteindex`/`ecubit` attributes count it:
 bytes 0–2 are the SSM ID, 3–7 the ROM ID, and the capability bitmap starts at
 index 8. A standard `<parameter>` or `<switch>` is logged only when its
@@ -229,7 +229,7 @@ The session is a `LiveSession` in mode `ssm-a8`, set by
 is the same as for every other path.
 
 **Shared setup.** The wire setup and the identify/select step live in
-`opentune_logdef::ssm` (`SsmWire::configure` / `prepare` / `with_transport`,
+`opentune_definitions::logdef::ssm` (`SsmWire::configure` / `prepare` / `with_transport`,
 `ssm::prepare` → `SsmPrepared { init, def, cfg, notes, not_logged }`), so the
 CLI and the desktop **Live log** panel (*Transport* SSM K-line / SSM CAN,
 *Module* ECU / TCU, *Simulated module*) run the same code.
@@ -279,7 +279,7 @@ them (`x*2` with no address), or its address is outside the 3-byte SSM range.
 An *alternative* conversion that cannot be evaluated is dropped from the
 parameter and named in its detail. The output passes `LogDef::validate`.
 
-**Expression grammar** (`opentune_logdef::expr`, parsed to a tree and
+**Expression grammar** (`opentune_definitions::logdef::expr`, parsed to a tree and
 evaluated; nothing is handed to an interpreter): numbers (`12`, `.004`, `1e-3`,
 `0x1F`), the raw value `x` (EcuFlash `[value]`), parameter references (a bare
 id `P8` = that parameter in its primary, first, conversion; `[P9:mph]` = in the
@@ -290,7 +290,7 @@ pow`. Comparisons, conditionals and other functions are refused with the
 construct named. Evaluation fails, leaving the sample empty with a note, on a
 division by zero, a non-finite result or a missing input.
 
-**Calculated parameters at run time** (`opentune_logdef::derived`). Selecting
+**Calculated parameters at run time** (`opentune_definitions::logdef::derived`). Selecting
 a calculated parameter also logs the parameters it references (placed before
 it in the CSV), on every path: polling, `--fast` (they are computed, not
 polled) and SSM. After each round the calculated channels are evaluated from
@@ -314,7 +314,7 @@ memory. A real RomRaider file starts with `<!DOCTYPE logger SYSTEM
 "logger.dtd">`; the declaration is accepted (the external DTD is not fetched
 and entity expansion is bounded).
 
-**Export** (`export-romraider-logger`, `opentune_logdef::export_romraider_logger`)
+**Export** (`export-romraider-logger`, `opentune_definitions::logdef::export_romraider_logger`)
 writes memory, PID and DID parameters, switches, per-ECU parameters,
 `<depends>` and conversions, and lists what it leaves out (`<alt>` addresses,
 EcuFlash unit-conversion groups, protocols without addressing). UDS DID and
@@ -326,7 +326,7 @@ definition (tested).
 independent implementation of the published format, no RomRaider code is used.
 The community definition files (RomRaider/SubaruDefs and forks) carry no
 licence, so **none are committed**: the tests use a synthetic fixture
-(`crates/opentune-logdef/tests/fixtures/romraider_logger_synthetic.xml`, every
+(`crates/opentune-definitions/tests/fixtures/romraider_logger_synthetic.xml`, every
 construct above, addresses served by the SSM simulator) and log the imported
 definition end to end against `ssmsim` and a scripted OBD-II ECU. The importer
 was also run, at development time only, against four public `logger.xml` files
@@ -336,7 +336,7 @@ without an `--ecu`, every ECU id in one file imports, and export → re-import
 reproduces the definition. To repeat that check on your own copy:
 
 ```sh
-OPENTUNE_ROMRAIDER_LOGGER=/path/to/logger.xml cargo test -p opentune-logdef --test romraider real_romraider -- --nocapture
+OPENTUNE_ROMRAIDER_LOGGER=/path/to/logger.xml cargo test -p opentune-definitions --test logdef_romraider real_romraider -- --nocapture
 ```
 
 **Validation state: synthetic-tested.** Not yet logged on a Subaru.
@@ -409,7 +409,7 @@ cannot mark every PID "not supported by ECU" for the rest of the run.
 **GPS.** A serial receiver that ends mid-log (USB unplug) leaves the GPS
 channels empty with a note (`stale: no NMEA for 3.0 s (source ended: read
 error: …)`); the ECU log carries on. With `--reconnect`, `--gps <port>` also
-re-opens the port with the same backoff (`opentune_gps::ReopenFeed`); a
+re-opens the port with the same backoff (`opentune_telemetry::gps::ReopenFeed`); a
 recorded NMEA file is never re-opened.
 
 ## Triggers
@@ -525,7 +525,7 @@ trigger: 2 fire(s) (wot-pull 2, coolant-hot 0); 2 window(s); 0 mark(s); 3412 row
   window 2: 9.705 s, 258 row(s), wot-pull -> pulls-002.csv
 ```
 
-**Library.** `opentune_logdef::trigger`: `TriggerSet` (the file, with
+**Library.** `opentune_definitions::logdef::trigger`: `TriggerSet` (the file, with
 `validate`), `TriggerEngine` (one round at a time: `push(ts, samples, rows)`
 returns rows, markers and window open/close events; pure, no clock, no I/O)
 and `TriggerCsvWriter`, a `std::io::Write` layer that runs the engine over
@@ -537,7 +537,7 @@ writer's `finish` must be called at the end.
 ## GPS channels
 
 An optional GPS/GNSS receiver adds position and true ground speed to a log
-(`opentune-gps`, parsed by OpenTune itself — no gpsd). A u-blox style
+(`opentune-telemetry`'s `gps` module, parsed by OpenTune itself — no gpsd). A u-blox style
 receiver enumerates as a plain USB CDC-ACM serial port (`/dev/ttyACM0` on
 Linux, `COMx` on Windows) and streams NMEA 0183 at 1–10 Hz:
 
@@ -698,7 +698,7 @@ and `FaultBus` injects foreign-id noise, several `0x7DF` responders,
 `0x78` delays, and faults — dead for the next N calls or until re-opened,
 failing as I/O errors, timeouts or silently, plus refused re-opens. With
 `VirtualClock` the loop's sleeps and the link's timeouts take no wall-clock
-time and can be counted. `crates/opentune-logdef/tests/resilient.rs` is a
+time and can be counted. `crates/opentune-definitions/tests/logdef_resilient.rs` is a
 worked example.
 
 **Validation state:** synthetic-tested only — the loop, `IsoTp` and
@@ -713,7 +713,7 @@ The desktop **Live log** panel's sessions (*Fast (0x2C)*, an SSM transport, or
 *Reconnect*) use this API (`desktop/src-tauri/src/feat_logging.rs`:
 `log_start` / `log_tick` / `log_stop`, synthetic-tested, thin glue over the
 shared engine in `crates/opentune-hub/src/livelog.rs`). It drives
-`opentune_logdef::LiveSession` as one long adapter operation on the app's
+`opentune_definitions::logdef::LiveSession` as one long adapter operation on the app's
 adapter hub, every request through that operation's own hub `Session`:
 
 ```rust
@@ -754,7 +754,7 @@ ticks get the link view and the markers so far, no samples. The idle stop
 `ssm_target` (`ecu` | `tcu`) and `ssm_max_packet`: the key gets the CLI's
 driver config (`ssm::SsmWire::configure`: K-line address, 4800 baud,
 `init=none`; or the module's ISO-TP ids), and on the worker
-`opentune_logdef::ssm::prepare` identifies the module and selects the
+`opentune_definitions::logdef::ssm::prepare` identifies the module and selects the
 parameters — the same code `opentune log --transport ssm|ssm-can` runs. The
 reply's `ssm` is `{ target, wire, ssm_id, rom_id, capability_bytes, logged,
 notes, not_logged }` and `params` the channels actually logged. The

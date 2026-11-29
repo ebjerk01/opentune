@@ -89,7 +89,7 @@ opentune container unpack   --in swfl_0000beef.bin.001_002_003 --outdir segs --f
 | `COMPRESSION-STATUS` | `COMPRESSION-METHOD` | Handling |
 |---|---|---|
 | `UNCOMPRESSED` (or absent) | none | Stored bytes. The source and target ranges must have the same length. |
-| `COMPRESSED` | none, `nrv`, `ucl`, `nrv2b` | UCL **NRV2B** (8-bit), a raw stream with no header ([`nrv2b`](../crates/opentune-container/src/nrv2b.rs)) |
+| `COMPRESSED` | none, `nrv`, `ucl`, `nrv2b` | UCL **NRV2B** (8-bit), a raw stream with no header ([`nrv2b`](../crates/opentune-containers/src/container/nrv2b.rs)) |
 | `COMPRESSED` | `gz`, `gzip` | gzip |
 | `UNCOMPRESSED` | any method other than none | Refused as contradictory |
 | anything else (for example an encrypted form) | any | **Refused**: reported, raw bytes kept, nothing bypassed |
@@ -103,7 +103,7 @@ segment without stopping the rest: a source range outside the `.bin`, a decode
 error, or an NRV2B stream with bytes left after its end marker. Overlapping
 target ranges are reported for the container as a whole.
 
-The module flasher (`opentune-flash`) **refuses** BMW segments. How the decoded
+The module flasher (`opentune-flashing`) **refuses** BMW segments. How the decoded
 bytes are sent over UDS (compressed or plain) and how the signature is handled
 are not publicly documented. OpenTune doesn't flash BMW ECUs.
 

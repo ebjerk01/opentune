@@ -1,7 +1,7 @@
 //! Controller feature — drivetrain controller definitions (TCU / AWD).
 //!
 //! Backs the "Controllers" panel (`desktop/ui/src/feat_ctrl.js`) with three
-//! read-only, offline commands over `opentune-ctrldef` (docs/CONTROLLER-DEFS.md):
+//! read-only, offline commands over `opentune-drivetrain` (docs/CONTROLLER-DEFS.md):
 //!
 //! * [`ctrl_list`] — `{q?, kind?, extra?}` → every definition: the built-in set
 //!   (the repository's `ctrldefs/`, bundled as a resource next to `ecudefs/`)
@@ -15,8 +15,8 @@
 //!   ecudefs) and the related tools (`opentune dsg`, the Haldex panel).
 //! * [`ctrl_decode_log`] — `{path, log, bus?, limit?}` → decode a candump /
 //!   OpenTune CSV / SavvyCAN CSV / Vector ASC capture with the definition's
-//!   frame sets: the same reader (`opentune_haldex::canlog::parse_log`) and the
-//!   same decoder + summary (`opentune_ctrldef::decode`) as
+//!   frame sets: the same reader (`opentune_drivetrain::haldex::canlog::parse_log`) and the
+//!   same decoder + summary (`opentune_drivetrain::ctrldef::decode`) as
 //!   `opentune controller decode`. Nothing is transmitted.
 //!
 //! Definitions are small, so they are re-read per call.
@@ -26,7 +26,7 @@
 //! module resolves the app's data directories and checksum resolvers and
 //! wraps them as Tauri commands.
 
-use opentune_ctrldef::{ControllerDef, LinkContext};
+use opentune_drivetrain::ctrldef::{ControllerDef, LinkContext};
 pub(crate) use opentune_hub::controllers::decode_text;
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};

@@ -1,7 +1,7 @@
 //! Offline commands over local image files: diff, map finding, compare.
 use crate::mapfind_cmd;
 use anyhow::{anyhow, Context, Result};
-use opentune_mapfind::diff::{diff_regions, u16_shape, MapDelta, U16Shape};
+use opentune_definitions::mapfind::diff::{diff_regions, u16_shape, MapDelta, U16Shape};
 use std::path::PathBuf;
 
 /// `diff`

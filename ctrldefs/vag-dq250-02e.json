@@ -31,7 +31,7 @@
       "session": "0x89",
       "identification": "1A9B",
       "validation": "synthetic-tested",
-      "notes": "VAG gearbox logical address; rx_id is the id the tester asks the unit to send on. `opentune dsg identify|dtcs|groups` is the read-only engine (opentune-dsg): session 0x89 and identification 1A9B as on the Haldex Gen4 path, tested only against a scripted responder over the core TP2.0 simulator. Raw-CAN adapters only (socketcan, slcan, gsusb). Not tried on a car."
+      "notes": "VAG gearbox logical address; rx_id is the id the tester asks the unit to send on. `opentune dsg identify|dtcs|groups` is the read-only engine (opentune-drivetrain): session 0x89 and identification 1A9B as on the Haldex Gen4 path, tested only against a scripted responder over the core TP2.0 simulator. Raw-CAN adapters only (socketcan, slcan, gsusb). Not tried on a car."
     }
   ],
   "buses": [],

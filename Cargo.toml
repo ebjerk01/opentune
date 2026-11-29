@@ -3,7 +3,7 @@ resolver = "2"
 members = [
     "crates/opentune-core",
     "crates/opentune-checksum",
-    "crates/opentune-flash",
+    "crates/opentune-flashing",
     "crates/opentune-cli",
     "crates/drivers/mock",
     "crates/drivers/j2534-openport",
@@ -22,40 +22,22 @@ members = [
     "crates/drivers/isotp-ble-bridge",
     "crates/drivers/doip",
     "crates/opentune-dtc",
-    "crates/opentune-xdf",
-    "crates/opentune-a2l",
+    "crates/opentune-definitions",
     "crates/opentune-vin",
     "crates/opentune-ffi",
-    "crates/opentune-scan",
-    "crates/opentune-container",
-    "crates/opentune-cbf",
-    "crates/opentune-coding",
-    "crates/opentune-adaptation",
-    "crates/opentune-ecuflash",
-    "crates/opentune-logdef",
-    "crates/opentune-servicefn",
-    "crates/opentune-autoscan",
+    "crates/opentune-containers",
     "crates/opentune-image",
-    "crates/opentune-sa2",
-    "crates/opentune-packs",
-    "crates/opentune-ols",
+    "crates/opentune-security",
+    "crates/opentune-data",
     "crates/opentune-udssim",
     "crates/opentune-attest",
-    "crates/opentune-db",
-    "crates/opentune-candump",
-    "crates/opentune-logview",
-    "crates/opentune-mapfind",
+    "crates/opentune-telemetry",
     "crates/opentune-recipe",
-    "crates/opentune-haldex",
-    "crates/opentune-dsg",
-    "crates/opentune-ctrldef",
-    "crates/opentune-tsini",
-    "crates/opentune-tsproto",
+    "crates/opentune-drivetrain",
+    "crates/opentune-aftermarket",
     "crates/opentune-c167bsl",
-    "crates/opentune-gps",
-    "crates/opentune-seedkey-loader",
     "crates/opentune-hub",
-    "crates/opentune-diaglog",
+    "crates/opentune-diag",
 ]
 
 [workspace.package]
@@ -77,11 +59,11 @@ socketcan = "3"
 
 # The image scanners walk whole multi-MiB dumps; unoptimised they make the
 # fixture tests crawl. Optimise just these crates in dev/test builds.
-[profile.dev.package.opentune-mapfind]
+[profile.dev.package.opentune-definitions]
 opt-level = 3
 [profile.dev.package.opentune-recipe]
 opt-level = 3
-[profile.dev.package.opentune-scan]
+[profile.dev.package.opentune-diag]
 opt-level = 3
 
 # Keep debug builds quick; optimise release for a small shippable binary.

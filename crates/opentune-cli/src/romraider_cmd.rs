@@ -3,7 +3,7 @@
 //! format of a pack's `loggers/*.json` and what `log --def` reads) and back.
 //! See docs/LIVE-LOGGING.md (RomRaider logger definitions).
 use anyhow::{anyhow, Context, Result};
-use opentune_logdef::{ParamStatus, RomRaiderImportOptions};
+use opentune_definitions::logdef::{ParamStatus, RomRaiderImportOptions};
 use std::path::PathBuf;
 
 #[derive(clap::Args)]
@@ -45,7 +45,8 @@ pub fn import(args: ImportArgs) -> Result<()> {
         protocol: args.protocol,
         ecu: args.ecu,
     };
-    let imp = opentune_logdef::import_romraider_logger(&src, &opts).map_err(|e| anyhow!(e))?;
+    let imp = opentune_definitions::logdef::import_romraider_logger(&src, &opts)
+        .map_err(|e| anyhow!(e))?;
     let proto = &imp.def.protocols[0];
     let ecu = imp
         .ecu
@@ -127,7 +128,7 @@ pub fn import(args: ImportArgs) -> Result<()> {
 
 pub fn export(args: ExportArgs) -> Result<()> {
     let raw = std::fs::read(&args.file).with_context(|| format!("read {}", args.file.display()))?;
-    let def = opentune_logdef::load(&String::from_utf8_lossy(&raw))
+    let def = opentune_definitions::logdef::load(&String::from_utf8_lossy(&raw))
         .map_err(|e| anyhow!("{}: {e}", args.file.display()))?;
     let errs = def.validate();
     if !errs.is_empty() {
@@ -137,7 +138,7 @@ pub fn export(args: ExportArgs) -> Result<()> {
             errs.join("; ")
         ));
     }
-    let (xml, notes) = opentune_logdef::export_romraider_logger(&def);
+    let (xml, notes) = opentune_definitions::logdef::export_romraider_logger(&def);
     for n in &notes {
         eprintln!("note: {n}");
     }

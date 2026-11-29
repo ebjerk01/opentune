@@ -341,11 +341,12 @@ pub fn mapdef_write(
     let matched = if fix_checksum.unwrap_or(false) && !defs.is_empty() {
         let bytes = std::fs::read(&path).map_err(|e| e.to_string())?;
         let p = Path::new(&path);
-        let ctx = opentune_scan::ScanContext {
+        let ctx = opentune_diag::scan::ScanContext {
             catalog: Vec::new(),
             ecudefs: defs.to_vec(),
         };
-        let rec = opentune_scan::scan_file(&ctx, p.parent().unwrap_or(Path::new(".")), p, &bytes);
+        let rec =
+            opentune_diag::scan::scan_file(&ctx, p.parent().unwrap_or(Path::new(".")), p, &bytes);
         rec.ecudef_match
             .and_then(|hit| defs.iter().find(|d| d.id == hit.id).cloned())
     } else {

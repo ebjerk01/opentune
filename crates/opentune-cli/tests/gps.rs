@@ -1,18 +1,18 @@
 //! `opentune gps` and `opentune log --gps` against the synthetic NMEA
-//! fixtures in crates/opentune-gps/tests/fixtures (replayed, no hardware).
+//! fixtures in crates/opentune-telemetry/tests/fixtures (replayed, no hardware).
 use std::path::PathBuf;
 use std::process::Command;
 
 fn fixture(name: &str) -> String {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../opentune-gps/tests/fixtures")
+        .join("../opentune-telemetry/tests/fixtures")
         .join(name)
         .to_string_lossy()
         .into_owned()
 }
 
 fn tmp(name: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("opentune-gps-cli-{}", std::process::id()));
+    let d = std::env::temp_dir().join(format!("opentune-telemetry-gps-cli-{}", std::process::id()));
     std::fs::create_dir_all(&d).unwrap();
     d.join(name)
 }

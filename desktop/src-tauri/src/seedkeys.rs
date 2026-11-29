@@ -15,7 +15,7 @@
 //! id, every caller keeps the honest "plan only / not available" behaviour.
 //!
 //! One generic handler is built in: the VAG **SA2 interpreter**
-//! (`opentune-sa2`), which computes nothing until the *user* supplies a
+//! (`opentune-security`), which computes nothing until the *user* supplies a
 //! script. After the plugin resolvers, `sa2` resolves to the script the user
 //! armed in the SA2 panel ([`SeedKeys::arm_sa2`], held in memory for this run
 //! only), `sa2:<hex>` to the script given inline in the id, and `sa2:@<file>`

@@ -1,6 +1,6 @@
 # SA2 differential testing
 
-`sa2_differential.py` checks OpenTune's SA2 seed/key VM (`crates/opentune-sa2`)
+`sa2_differential.py` checks OpenTune's SA2 seed/key VM (`crates/opentune-security`)
 against an independent, public implementation: **bri3d/sa2_seed_key**
 ([GitHub](https://github.com/bri3d/sa2_seed_key), MIT, on PyPI as
 `sa2-seed-key`). OpenTune's Rust is written from the instruction-set semantics;
@@ -31,17 +31,17 @@ python3 -m venv ~/sa2venv && ~/sa2venv/bin/pip install -r tools/sa2/requirements
 
 # Regenerate the committed fixture (deterministic for a given --rng-seed):
 ~/sa2venv/bin/python -I tools/sa2/sa2_differential.py generate \
-    --out crates/opentune-sa2/tests/fixtures/sa2_vectors.txt
+    --out crates/opentune-security/tests/fixtures/sa2_vectors.txt
 
 # Re-check the fixture against the reference and diff fresh random programs
 # through both VMs (sa2_eval is a tiny stdin/stdout example binary):
-cargo build -p opentune-sa2 --example sa2_eval
+cargo build -p opentune-security --example sa2_eval
 ~/sa2venv/bin/python -I tools/sa2/sa2_differential.py check \
-    --fixture crates/opentune-sa2/tests/fixtures/sa2_vectors.txt \
+    --fixture crates/opentune-security/tests/fixtures/sa2_vectors.txt \
     --eval target/debug/examples/sa2_eval --fresh 2000
 ```
 
-`cargo test -p opentune-sa2` checks the committed fixture without Python.
+`cargo test -p opentune-security` checks the committed fixture without Python.
 `scripts/check.sh` runs the full differential check as an extra gate when
 `OPENTUNE_SA2_PYTHON` names an interpreter that has `sa2-seed-key` installed
 (`OPENTUNE_SA2_FRESH` sets the number of fresh programs, default 2000).

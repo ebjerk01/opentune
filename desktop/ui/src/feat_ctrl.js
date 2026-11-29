@@ -30,7 +30,7 @@
     if (Number.isInteger(v)) return String(v);
     return String(Number(v.toPrecision(6)));
   }
-  // A decoded value ({type, value}) as text, like the CLI (opentune_ctrldef::Value).
+  // A decoded value ({type, value}) as text, like the CLI (opentune_drivetrain::ctrldef::Value).
   function fmtValue(v) {
     if (!v) return "";
     switch (v.type) {

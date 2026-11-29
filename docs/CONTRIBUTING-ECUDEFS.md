@@ -109,7 +109,7 @@ Rules that trip people up:
 ## 3. Identify keys — how matching works
 
 Matching is implemented in `crates/opentune-core/src/ecudef.rs` and fed by the
-offline string scanner in `crates/opentune-scan/src/extract.rs`. You provide:
+offline string scanner in `crates/opentune-diag/src/scan/extract.rs`. You provide:
 
 ```json
 "identify": {

@@ -1,10 +1,10 @@
 //! `opentune candump`: passive full-bus capture to a log file.
 use anyhow::{anyhow, Context, Result};
-use opentune_candump::{
+use opentune_core::Registry;
+use opentune_telemetry::candump::{
     format_for_path, monitor_opts, parse_id_list, run_capture, CaptureParams, CaptureStats, Format,
     FrameWriter,
 };
-use opentune_core::Registry;
 use std::io::{BufWriter, Write};
 use std::path::PathBuf;
 use std::sync::atomic::{AtomicBool, Ordering};

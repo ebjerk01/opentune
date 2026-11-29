@@ -12,7 +12,7 @@ path = "src/main.rs"
 log = { version = "0.4", features = ["std"] }
 opentune-core = { path = "../opentune-core" }
 opentune-checksum = { path = "../opentune-checksum" }
-opentune-flash = { path = "../opentune-flash" }
+opentune-flashing = { path = "../opentune-flashing" }
 opentune-driver-mock = { path = "../drivers/mock" }
 opentune-driver-openport2 = { path = "../drivers/j2534-openport" }
 opentune-driver-socketcan = { path = "../drivers/socketcan" }
@@ -33,45 +33,25 @@ clap.workspace = true
 anyhow.workspace = true
 serde_json.workspace = true
 opentune-dtc = { path = "../opentune-dtc" }
-opentune-xdf = { path = "../opentune-xdf" }
-opentune-a2l = { path = "../opentune-a2l" }
-opentune-ecuflash = { path = "../opentune-ecuflash" }
-opentune-packs = { path = "../opentune-packs" }
+opentune-definitions = { path = "../opentune-definitions" }
+opentune-data = { path = "../opentune-data" }
 opentune-vin = { path = "../opentune-vin" }
-opentune-scan = { path = "../opentune-scan" }
-opentune-container = { path = "../opentune-container" }
-opentune-cbf = { path = "../opentune-cbf" }
-opentune-coding = { path = "../opentune-coding" }
-opentune-adaptation = { path = "../opentune-adaptation" }
-opentune-autoscan = { path = "../opentune-autoscan" }
-opentune-servicefn = { path = "../opentune-servicefn" }
-opentune-ols = { path = "../opentune-ols" }
+opentune-diag = { path = "../opentune-diag" }
+opentune-containers = { path = "../opentune-containers" }
 opentune-udssim = { path = "../opentune-udssim" }
 opentune-attest = { path = "../opentune-attest" }
-opentune-logdef = { path = "../opentune-logdef" }
-opentune-db = { path = "../opentune-db" }
-opentune-candump = { path = "../opentune-candump" }
-opentune-mapfind = { path = "../opentune-mapfind" }
+opentune-telemetry = { path = "../opentune-telemetry" }
 opentune-recipe = { path = "../opentune-recipe" }
-opentune-haldex = { path = "../opentune-haldex" }
-opentune-dsg = { path = "../opentune-dsg" }
-opentune-ctrldef = { path = "../opentune-ctrldef" }
-opentune-tsini = { path = "../opentune-tsini" }
-opentune-tsproto = { path = "../opentune-tsproto" }
-opentune-sa2 = { path = "../opentune-sa2" }
-# Off-by-default loader for the user's own UnlockECU-format seed/key files.
-opentune-seedkey-loader = { path = "../opentune-seedkey-loader" }
+opentune-drivetrain = { path = "../opentune-drivetrain" }
+opentune-aftermarket = { path = "../opentune-aftermarket" }
+# VAG SA2 seed/key VM + the off-by-default loader for the user's own
+# UnlockECU-format seed/key files.
+opentune-security = { path = "../opentune-security" }
 opentune-c167bsl = { path = "../opentune-c167bsl" }
-# GPS/GNSS source for `log --gps` and `gps` (serial reader + NMEA replay).
-opentune-gps = { path = "../opentune-gps" }
 # Ctrl-C ends a `candump` capture cleanly (file finished, adapter released).
 ctrlc = "3"
 
 [dev-dependencies]
-# Re-import the generated XDF in the a2l2xdf round-trip integration test.
-opentune-xdf = { path = "../opentune-xdf" }
 opentune-core = { path = "../opentune-core" }
-# The `ts log` smoke test opens its CSV with the log viewer's parser.
-opentune-logview = { path = "../opentune-logview" }
 # A pty pair carries the offline fake OpenPort 2.0 in the openport2 CLI test.
 serialport.workspace = true

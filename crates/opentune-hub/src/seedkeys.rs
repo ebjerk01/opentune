@@ -15,7 +15,7 @@
 //! id, every caller keeps the honest "plan only / not available" behaviour.
 //!
 //! One generic handler is built in: the VAG **SA2 interpreter**
-//! (`opentune-sa2`), which computes nothing until the *user* supplies a
+//! (`opentune-security`), which computes nothing until the *user* supplies a
 //! script. After the plugin resolvers, `sa2` resolves to the script the user
 //! armed in the SA2 panel ([`SeedKeys::arm_sa2`], held in memory for this run
 //! only), `sa2:<hex>` to the script given inline in the id, and `sa2:@<file>`
@@ -30,7 +30,7 @@
 
 use crate::channel::BuildChannel;
 use opentune_core::protocol::seedkey::SeedKey;
-use opentune_seedkey_loader::{Loader, LoaderConfig};
+use opentune_security::seedkey_loader::{Loader, LoaderConfig};
 use std::sync::{Arc, Mutex};
 
 /// Looks up a seed/key algorithm by id (see the desktop's `DesktopConfig::seedkeys`).
@@ -160,10 +160,13 @@ impl SeedKeys {
             let spec = id.strip_prefix("sa2:")?;
             match spec.strip_prefix('@') {
                 Some(path) => sa2_script_file(path),
-                None => opentune_sa2::parse_hex(spec).map_err(|e| e.to_string()),
+                None => opentune_security::sa2::parse_hex(spec).map_err(|e| e.to_string()),
             }
         };
-        Some(script.map(|s| Box::new(opentune_sa2::Sa2SeedKey::new(s)) as Box<dyn SeedKey>))
+        Some(
+            script
+                .map(|s| Box::new(opentune_security::sa2::Sa2SeedKey::new(s)) as Box<dyn SeedKey>),
+        )
     }
 
     /// Like [`get`](SeedKeys::get), with the standard "not available" error,
@@ -412,7 +415,7 @@ mod tests {
 
     #[test]
     fn definitions_loader_is_off_by_default_and_bench_tier() {
-        use opentune_seedkey_loader::ProviderSpec;
+        use opentune_security::seedkey_loader::ProviderSpec;
         let dir = std::env::temp_dir().join(format!("ot-seedkeys-loader-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         // Synthetic definition: tape `eor 0xFFFFFFFF; finish` (key = NOT seed).

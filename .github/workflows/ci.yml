@@ -105,10 +105,10 @@ jobs:
         run: pip install -r tools/sa2/requirements.txt
 
       - name: Build the evaluator
-        run: cargo build --locked -p opentune-sa2 --example sa2_eval
+        run: cargo build --locked -p opentune-security --example sa2_eval
 
       - name: Differential check
-        run: python -I tools/sa2/sa2_differential.py check --fixture crates/opentune-sa2/tests/fixtures/sa2_vectors.txt --eval target/debug/examples/sa2_eval --fresh 2000
+        run: python -I tools/sa2/sa2_differential.py check --fixture crates/opentune-security/tests/fixtures/sa2_vectors.txt --eval target/debug/examples/sa2_eval --fresh 2000
 
   # Gate every PR on the contributed data (CONTRIBUTING.md): the ECU-definition
   # library (format / honesty / scope rules + provenance, docs/CONTRIBUTING-ECUDEFS.md),

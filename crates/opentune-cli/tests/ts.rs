@@ -1,7 +1,9 @@
 //! `opentune ts …` smoke tests through the library entry point, against the
 //! synthetic demo INIs and the simulated ECU (`--port sim`).
+use opentune_aftermarket::tsini::{
+    load_ini, IniOptions, Msq, MsqLoadOptions, MsqMeta, Tune, Value,
+};
 use opentune_cli::{try_run_from, CliConfig};
-use opentune_tsini::{load_ini, IniOptions, Msq, MsqLoadOptions, MsqMeta, Tune, Value};
 use std::path::{Path, PathBuf};
 
 fn sample(name: &str) -> String {
@@ -243,8 +245,15 @@ fn log_writes_a_live_log_csv() {
         text.contains("unsupported"),
         "smoothRpm explains its empty value"
     );
-    let log = opentune_logview::parse(&text, &opentune_logview::ParseOptions::default()).unwrap();
-    assert_eq!(log.format, opentune_logview::LogFormat::OpentuneLong);
+    let log = opentune_telemetry::logview::parse(
+        &text,
+        &opentune_telemetry::logview::ParseOptions::default(),
+    )
+    .unwrap();
+    assert_eq!(
+        log.format,
+        opentune_telemetry::logview::LogFormat::OpentuneLong
+    );
     assert_eq!(log.channel("rpm").unwrap().values.len(), 3);
     assert!(run(&[
         "ts",

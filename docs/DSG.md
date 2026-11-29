@@ -18,7 +18,7 @@ Validation words follow [`DEVELOPMENT.md` §7](DEVELOPMENT.md#7-validation-state
 | DQ200 | `0AM`, `0CW` | supplier unconfirmed | — (database unit `vag-dq200`) | none | none | identify only |
 | DL382 | `0CK`, `0CL`, `0CJ` | supplier unconfirmed | — (database unit `vag-dl382`) | none | none | identify only |
 
-`opentune-scan` recognises all of these from the part numbers in an image
+`opentune-diag`'s `scan` module recognises all of these from the part numbers in an image
 (`<code>300<ddd>[A-Z]{0,2}` software, `<code>927<ddd>…` control unit). The 02E
 ident record `<nn>02E300xxxX  \x01GSG DSG … DCT` (and DQ381's `BOSCH TCU` /
 `…_DQ380` markers) raise a detection to the high tier; a bare DQ200/DL382 part
@@ -101,7 +101,7 @@ OpenTune can show and compare these maps but cannot correct an edited image.
 
 ## Read-only diagnostics (`opentune dsg`)
 
-`crates/opentune-dsg` reads a DQ250 02E over **KWP2000 on a VW TP2.0
+`crates/opentune-drivetrain` reads a DQ250 02E over **KWP2000 on a VW TP2.0
 channel to the gearbox, logical address `0x02`**, the way `opentune haldex
 gen4` reads the Haldex (see [`HALDEX.md`](HALDEX.md)). It is **read-only**:
 the only services it sends are `0x10` (session start), `0x1A`, `0x18` and
@@ -157,7 +157,7 @@ the channel between samples) to record a capture with `--json`.
 
 ### Validation
 
-**Synthetic-tested.** `crates/opentune-dsg/tests/` drive the reader over the
+**Synthetic-tested.** `crates/opentune-drivetrain/tests/` drive the reader over the
 core TP2.0 stack (`Tp20Channel` on the core `Tp20Ecu` simulator, block size 2,
 idle timeout with keep-alive, absent unit) and end to end through the slcan
 driver's TP2.0 channel, against a scripted DQ250 responder with a made-up

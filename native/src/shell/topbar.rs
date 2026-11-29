@@ -662,7 +662,7 @@ impl TopBar {
                     self.whatsnew.open();
                     ui.close();
                 }
-                if let Some(dir) = opentune_diaglog::log_dir() {
+                if let Some(dir) = opentune_diag::diaglog::log_dir() {
                     if menu_row(ui, t, "Diagnostics log…", RowValue::None)
                         .on_hover_text(
                             "Open the folder of the local diagnostics log (masked; never \

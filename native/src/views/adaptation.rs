@@ -1,4 +1,4 @@
-//! Adaptation: data-defined adaptation channels over [`opentune_adaptation`]
+//! Adaptation: data-defined adaptation channels over [`opentune_diag::adaptation`]
 //! (port of the webview app's Adaptation panel, `feat_adaptation.rs`): UDS
 //! value channels (read / write), UDS routine channels (basic settings), and
 //! VAG KWP2000 measuring blocks and basic settings over TP2.0 / K-line.
@@ -36,10 +36,10 @@ use crate::icons;
 use crate::theme::{self, Tone};
 use crate::widgets::packs::{PackKind, PackPicker};
 use eframe::egui::{self, RichText};
-use opentune_adaptation::kwp::{
+use opentune_diag::adaptation::kwp::{
     self, BasicSettingsOutcome, BasicSettingsReport, GroupReading, KwpLogin, KwpWriteOptions,
 };
-use opentune_adaptation::{
+use opentune_diag::adaptation::{
     read_value, run_routine, write_value, AdaptationDef, ChannelKind, RoutineOp, RoutineResult,
     ValueReading, ValueWriteReport, WriteOptions, WriteOutcome,
 };
@@ -974,7 +974,7 @@ impl NativeView for AdaptationView {
 mod tests {
     use super::super::coding::simkit::{Bus, Fixture};
     use super::*;
-    use opentune_adaptation::sim::SimKwpModule;
+    use opentune_diag::adaptation::sim::SimKwpModule;
     use opentune_udssim::server::UdsServer;
 
     const ECU: DiagTarget = DiagTarget::can(0x7E0, 0x7E8);
@@ -1262,8 +1262,9 @@ mod tests {
     }
 
     fn kwp_login_keys(fx: &mut Fixture) {
-        fx.keys =
-            opentune_hub::seedkeys::SeedKeys::new(vec![opentune_adaptation::sim::test_seed_key]);
+        fx.keys = opentune_hub::seedkeys::SeedKeys::new(vec![
+            opentune_diag::adaptation::sim::test_seed_key,
+        ]);
     }
 
     #[test]
@@ -1275,7 +1276,7 @@ mod tests {
         let l = load(&def_file(&fx.dir)).unwrap();
         let u = fx
             .host(ECU, |h| {
-                h.unlocker_for(opentune_adaptation::sim::SIM_SEED_KEY_ID)
+                h.unlocker_for(opentune_diag::adaptation::sim::SIM_SEED_KEY_ID)
             })
             .unwrap();
         let ack = fx.ecu_ack(DiagTarget::tp20(0x01));

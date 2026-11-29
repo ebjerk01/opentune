@@ -5,7 +5,7 @@ automatic / dual-clutch **TCU**, an **AWD/4WD** coupling controller, a transfer
 case or an active differential — as data, so a new brand drops in as a JSON
 file instead of a new crate. The files live in [`ctrldefs/`](../ctrldefs/),
 the schema is [`ctrldef.schema.json`](ctrldef.schema.json), and the crate is
-`opentune-ctrldef` (types, loader, validation, CAN decoder). CLI:
+`opentune-drivetrain` (types, loader, validation, CAN decoder). CLI:
 
 ```sh
 opentune controller list                      # every definition
@@ -55,8 +55,8 @@ addressing. Shipped set:
 | `zf-8hp-gen1` | ZF 8HP first generation | checksum `zf8hp`, unit `zf-8hp-gen1` | synthetic-tested |
 | `mercedes-egs5x-7226` | Mercedes 722.6 (NAG1), EGS / EGS51 (EGS52 frames deliberately not included) | unit `mercedes-egs52-7226` (pinout) | synthetic-tested — see [MERCEDES-722.6.md](MERCEDES-722.6.md) |
 
-The Haldex definitions are the hand-written `opentune-haldex` decoder written
-down as data: `crates/opentune-haldex/tests/ctrldef_parity.rs` decodes 300+
+The Haldex definitions are the hand-written `opentune-drivetrain` decoder written
+down as data: `crates/opentune-drivetrain/tests/haldex_ctrldef_parity.rs` decodes 300+
 frames both ways and requires identical values, so the two cannot drift.
 
 ## Fields
@@ -257,7 +257,7 @@ my-pack/
   controllers/acme-t1.json     # one ControllerDef, file named after its id
 ```
 
-`opentune-packs` loads each file as a `ControllerDef` (unknown fields
+`opentune-data` (the `packs` module) loads each file as a `ControllerDef` (unknown fields
 rejected) and runs `validate()` plus the file-name rule; a file with an error
 is skipped and listed in the pack's load report with the reasons, the others
 become pack entries of kind `controller` (sub-directory `controllers`). The
@@ -286,7 +286,7 @@ was made.
 3. Mark what is evidence: `validation` per definition, frame and channel;
    `confidence` per table.
 4. Run `opentune controller validate --warnings` and
-   `cargo test -p opentune-ctrldef` (the `repo_ctrldefs` test loads every
+   `cargo test -p opentune-drivetrain` (the `repo_ctrldefs` test loads every
    file and checks its links). Add synthetic-frame tests for new CAN layouts,
    building the frames independently of the file (see
-   `crates/opentune-ctrldef/tests/mercedes_7226.rs`).
+   `crates/opentune-drivetrain/tests/ctrldef_mercedes_7226.rs`).

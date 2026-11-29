@@ -136,7 +136,9 @@ struct RelocateArgs {
 
 /// `ecudefs relocate`: move a definition's maps onto a sibling software read.
 fn relocate(a: RelocateArgs) -> Result<()> {
-    use opentune_mapfind::relocate::{derive_def, relocate, RelocateOptions, RelocationStatus};
+    use opentune_definitions::mapfind::relocate::{
+        derive_def, relocate, RelocateOptions, RelocationStatus,
+    };
     if !(0.0..=1.0).contains(&a.min_confidence) {
         return Err(anyhow!("--min-confidence must be within 0..1"));
     }
@@ -242,7 +244,7 @@ fn relocate(a: RelocateArgs) -> Result<()> {
 pub fn db(action: DbAction) -> Result<()> {
     match action {
         DbAction::List { kind, q, dir } => {
-            let db = opentune_db::Database::load_dir(&dir).map_err(|e| anyhow!("{e}"))?;
+            let db = opentune_data::db::Database::load_dir(&dir).map_err(|e| anyhow!("{e}"))?;
             let rows = db.list(kind.as_deref(), q.as_deref());
             println!("{} unit(s):", rows.len());
             for r in rows {
@@ -257,7 +259,7 @@ pub fn db(action: DbAction) -> Result<()> {
             }
         }
         DbAction::Show { id, dir } => {
-            let db = opentune_db::Database::load_dir(&dir).map_err(|e| anyhow!("{e}"))?;
+            let db = opentune_data::db::Database::load_dir(&dir).map_err(|e| anyhow!("{e}"))?;
             let v = db.get(&id).ok_or_else(|| anyhow!("unknown unit '{id}'"))?;
             println!("{}", serde_json::to_string_pretty(v)?);
         }
@@ -266,11 +268,12 @@ pub fn db(action: DbAction) -> Result<()> {
             ecudefs,
             require_access,
         } => {
-            let db = opentune_db::Database::load_dir(&dir).map_err(|e| anyhow!("{e}"))?;
-            let ids = opentune_db::ecudef_ids(&ecudefs).map_err(|e| anyhow!("{e}"))?;
+            let db = opentune_data::db::Database::load_dir(&dir).map_err(|e| anyhow!("{e}"))?;
+            let ids = opentune_data::db::ecudef_ids(&ecudefs).map_err(|e| anyhow!("{e}"))?;
             let mut issues = db.validate(Some(&ids));
             if require_access {
-                let pending = opentune_db::load_access_pending(&dir).map_err(|e| anyhow!("{e}"))?;
+                let pending =
+                    opentune_data::db::load_access_pending(&dir).map_err(|e| anyhow!("{e}"))?;
                 let gate = db.access_gate(&pending);
                 for w in &gate.warnings {
                     println!("  warning: {w}");
@@ -299,7 +302,7 @@ pub fn db(action: DbAction) -> Result<()> {
 
 /// `packs`
 pub fn packs(dir: PathBuf) -> Result<()> {
-    let lib = opentune_packs::PackLibrary::load_all(&dir);
+    let lib = opentune_data::packs::PackLibrary::load_all(&dir);
     if lib.packs.is_empty() && lib.failed.is_empty() {
         println!(
             "No packs found under {} (a pack is a directory with pack.json).",

@@ -43,10 +43,10 @@ fn open_coding_driver(reg: &Registry, conn: &CodingConn) -> Result<Box<dyn Inter
 }
 
 /// Load and semantically validate a coding definition from `conn.def`.
-fn load_coding_def(conn: &CodingConn) -> Result<opentune_coding::CodingDef> {
+fn load_coding_def(conn: &CodingConn) -> Result<opentune_diag::coding::CodingDef> {
     let text = std::fs::read_to_string(&conn.def)
         .with_context(|| format!("read coding def {}", conn.def.display()))?;
-    let def = opentune_coding::CodingDef::from_json(&text)
+    let def = opentune_diag::coding::CodingDef::from_json(&text)
         .map_err(|e| anyhow!("parse coding def {}: {e}", conn.def.display()))?;
     def.validate()
         .map_err(|e| anyhow!("invalid coding def {}: {e}", conn.def.display()))?;
@@ -135,7 +135,7 @@ pub fn fast_log_config(
     dynamic_did: &str,
     max_record: usize,
     session: Option<&str>,
-) -> Result<opentune_logdef::FastLogConfig> {
+) -> Result<opentune_definitions::logdef::FastLogConfig> {
     let did = crate::util::parse_num(dynamic_did)?;
     let first_did = u16::try_from(did)
         .map_err(|_| anyhow!("--dynamic-did {dynamic_did} is not a 16-bit DID"))?;
@@ -146,7 +146,7 @@ pub fn fast_log_config(
             })
         })
         .transpose()?;
-    let cfg = opentune_logdef::FastLogConfig {
+    let cfg = opentune_definitions::logdef::FastLogConfig {
         enabled: fast,
         first_did,
         max_record_len: max_record,
@@ -184,14 +184,14 @@ pub fn run_log(
     run: &crate::livelog::RunArgs,
     out: Option<&std::path::Path>,
     params: &[String],
-    fast: opentune_logdef::FastLogConfig,
+    fast: opentune_definitions::logdef::FastLogConfig,
     gps: Option<LogGps>,
     ssm: &crate::ssm_log::SsmLogArgs,
     trigger: &crate::livelog::TriggerArgs,
 ) -> Result<()> {
     use opentune_core::resilient::{RunOptions, SystemClock};
     use opentune_core::{InterfaceDiag, RawDiag};
-    use opentune_logdef::{LiveSession, LogMode};
+    use opentune_definitions::logdef::{LiveSession, LogMode};
 
     let triggers = trigger.load()?;
     let split = trigger.split || triggers.as_ref().is_some_and(|t| t.splits());
@@ -204,7 +204,7 @@ pub fn run_log(
     let raw = std::fs::read(def_path)
         .with_context(|| format!("read logger def {}", def_path.display()))?;
     let src = String::from_utf8_lossy(&raw);
-    let def = opentune_logdef::load(&src)
+    let def = opentune_definitions::logdef::load(&src)
         .map_err(|e| anyhow!("parse logger def {}: {e}", def_path.display()))?;
 
     let ids: Vec<&str> = params.iter().map(String::as_str).collect();
@@ -230,20 +230,23 @@ pub fn run_log(
     let mut gps = match gps {
         Some(g) => {
             let mut feed = if run.reconnect {
-                opentune_gps::open_source_reopening(
+                opentune_telemetry::gps::open_source_reopening(
                     &g.source,
                     g.baud,
                     policy.initial_backoff_ms,
                     policy.max_backoff_ms,
                 )
             } else {
-                opentune_gps::open_source(&g.source, g.baud)
+                opentune_telemetry::gps::open_source(&g.source, g.baud)
             }
             .map_err(|e| anyhow!("{e}"))?;
             feed.wait_ready(std::time::Duration::from_millis(2500));
-            let logger =
-                opentune_logdef::GpsLogger::new(feed, session.params(), g.speed_param.as_deref())
-                    .map_err(|e| anyhow!("--gps-speed-param: {e}"))?;
+            let logger = opentune_definitions::logdef::GpsLogger::new(
+                feed,
+                session.params(),
+                g.speed_param.as_deref(),
+            )
+            .map_err(|e| anyhow!("--gps-speed-param: {e}"))?;
             let speed = match logger.speed_channel() {
                 Some(i) => format!(
                     "speed_error_kmh vs '{}'",
@@ -379,8 +382,8 @@ pub fn run_adaptation(
     timeout_ms: u64,
     action: AdaptAction,
 ) -> Result<()> {
-    use opentune_adaptation::AdaptationDef;
     use opentune_core::CoreDiag;
+    use opentune_diag::adaptation::AdaptationDef;
 
     let text = std::fs::read_to_string(def_path)
         .with_context(|| format!("read adaptation def {}", def_path.display()))?;
@@ -402,7 +405,7 @@ pub fn run_adaptation(
                 anyhow!("driver '{driver}' does not expose a diagnostic transport")
             })?;
             let mut diag = CoreDiag::new(transport, timeout_ms);
-            let r = opentune_adaptation::read_value(&mut diag, &def, &channel)
+            let r = opentune_diag::adaptation::read_value(&mut diag, &def, &channel)
                 .map_err(|e| anyhow!("{e}"))?;
             println!(
                 "{}: raw={} engineering={} {}",
@@ -425,8 +428,8 @@ pub fn run_autoscan(
     store: Option<&std::path::Path>,
     timeout_ms: u64,
 ) -> Result<()> {
-    use opentune_autoscan::VehicleModules;
     use opentune_core::CoreDiag;
+    use opentune_diag::autoscan::VehicleModules;
 
     let text = std::fs::read_to_string(modules_path)
         .with_context(|| format!("read module map {}", modules_path.display()))?;
@@ -456,10 +459,10 @@ pub fn run_autoscan(
             .diag()
             .ok_or_else(|| anyhow!("driver '{driver}' does not expose a diagnostic transport"))?;
         let mut diag = CoreDiag::new(transport, timeout_ms);
-        results.push(opentune_autoscan::scan_module(&mut diag, m));
+        results.push(opentune_diag::autoscan::scan_module(&mut diag, m));
         let _ = drv.close();
     }
-    let scan = opentune_autoscan::VehicleScan { modules: results };
+    let scan = opentune_diag::autoscan::VehicleScan { modules: results };
 
     let present = scan.present().count();
     println!(
@@ -488,10 +491,10 @@ pub fn run_autoscan(
 }
 
 /// A [`SeedKey`](opentune_core::protocol::seedkey::SeedKey) handler used as a
-/// service script's [`KeyProvider`](opentune_servicefn::KeyProvider).
+/// service script's [`KeyProvider`](opentune_diag::servicefn::KeyProvider).
 struct SeedKeyProvider(Box<dyn opentune_core::protocol::seedkey::SeedKey>);
 
-impl opentune_servicefn::KeyProvider for SeedKeyProvider {
+impl opentune_diag::servicefn::KeyProvider for SeedKeyProvider {
     fn key(&self, seed: &[u8], level: u8) -> std::result::Result<Vec<u8>, String> {
         self.0.compute(seed, level).map_err(|e| e.to_string())
     }
@@ -508,7 +511,7 @@ pub fn run_service(
     action: ServiceAction,
 ) -> Result<()> {
     use opentune_core::CoreDiag;
-    use opentune_servicefn::{run_script, RunOptions, ServiceScript};
+    use opentune_diag::servicefn::{run_script, RunOptions, ServiceScript};
 
     let text = std::fs::read_to_string(script_path)
         .with_context(|| format!("read service script {}", script_path.display()))?;
@@ -542,7 +545,7 @@ pub fn run_service(
     // an embedding build) a secured script errors cleanly.
     let key = key
         .as_ref()
-        .map(|k| k as &dyn opentune_servicefn::KeyProvider);
+        .map(|k| k as &dyn opentune_diag::servicefn::KeyProvider);
     let report = run_script(&mut diag, &script, key, &opts).map_err(|e| anyhow!("{e}"))?;
 
     println!(
@@ -566,7 +569,11 @@ pub fn run_service(
 
 /// Resolve a user-supplied value for `name`: a number (decimal or `0x` hex), or
 /// an enum option label declared for that parameter.
-fn resolve_coding_value(def: &opentune_coding::CodingDef, name: &str, value: &str) -> Result<u64> {
+fn resolve_coding_value(
+    def: &opentune_diag::coding::CodingDef,
+    name: &str,
+    value: &str,
+) -> Result<u64> {
     let v = value.trim();
     let num = if let Some(hex) = v.strip_prefix("0x").or_else(|| v.strip_prefix("0X")) {
         u64::from_str_radix(hex, 16).ok()
@@ -591,7 +598,7 @@ fn resolve_coding_value(def: &opentune_coding::CodingDef, name: &str, value: &st
 }
 
 /// Print one coding's blocks as `DID  hex`.
-fn print_coding_blocks(coding: &opentune_coding::Coding) {
+fn print_coding_blocks(coding: &opentune_diag::coding::Coding) {
     for b in &coding.blocks {
         let hex: String = b.bytes.iter().map(|x| format!("{x:02X}")).collect();
         println!("  0x{:04X}  {}", b.did, hex);
@@ -599,7 +606,7 @@ fn print_coding_blocks(coding: &opentune_coding::Coding) {
 }
 
 /// Print a write report's plan (byte + parameter changes) and its outcome.
-fn print_coding_report(rep: &opentune_coding::WriteReport) {
+fn print_coding_report(rep: &opentune_diag::coding::WriteReport) {
     if rep.security_required {
         println!("note: this module requires SecurityAccess (0x27) to be unlocked first");
     }
@@ -624,16 +631,20 @@ fn print_coding_report(rep: &opentune_coding::WriteReport) {
         }
     }
     match &rep.outcome {
-        opentune_coding::WriteOutcome::Planned => {
+        opentune_diag::coding::WriteOutcome::Planned => {
             println!("Outcome: planned (dry run, nothing written)")
         }
-        opentune_coding::WriteOutcome::NoChange => println!("Outcome: no change (nothing written)"),
-        opentune_coding::WriteOutcome::Verified => println!("Outcome: written and verified"),
-        opentune_coding::WriteOutcome::Unverified => println!("Outcome: written (verify skipped)"),
-        opentune_coding::WriteOutcome::VerifyFailed { did } => {
+        opentune_diag::coding::WriteOutcome::NoChange => {
+            println!("Outcome: no change (nothing written)")
+        }
+        opentune_diag::coding::WriteOutcome::Verified => println!("Outcome: written and verified"),
+        opentune_diag::coding::WriteOutcome::Unverified => {
+            println!("Outcome: written (verify skipped)")
+        }
+        opentune_diag::coding::WriteOutcome::VerifyFailed { did } => {
             println!("Outcome: VERIFY FAILED for block 0x{did:04X}")
         }
-        opentune_coding::WriteOutcome::WriteError {
+        opentune_diag::coding::WriteOutcome::WriteError {
             uncertain_did,
             message,
         } => println!(
@@ -658,7 +669,7 @@ fn run_asbuilt_check(
     module: Option<&str>,
     store_out: Option<&std::path::Path>,
 ) -> Result<()> {
-    use opentune_coding::asbuilt;
+    use opentune_diag::coding::asbuilt;
     let text =
         std::fs::read_to_string(input).with_context(|| format!("read {}", input.display()))?;
     let (lines, skipped) = if text.trim_start().starts_with('<') {
@@ -714,9 +725,9 @@ fn run_asbuilt_check(
 }
 
 /// Dispatch the `coding` subcommand: load the def, obtain a transport from the
-/// selected driver, wrap it in [`opentune_coding::CoreDiag`] and run the op.
+/// selected driver, wrap it in [`opentune_diag::coding::CoreDiag`] and run the op.
 pub fn run_coding(reg: &Registry, action: CodingAction) -> Result<()> {
-    use opentune_coding::{read_coding, set, write_coding, CoreDiag, WriteOptions};
+    use opentune_diag::coding::{read_coding, set, write_coding, CoreDiag, WriteOptions};
 
     let conn = match &action {
         CodingAction::Egs52Crc {
@@ -731,7 +742,7 @@ pub fn run_coding(reg: &Registry, action: CodingAction) -> Result<()> {
             let mut record: [u8; 42] = bytes
                 .try_into()
                 .map_err(|v: Vec<u8>| anyhow!("expected 42 coding bytes, got {}", v.len()))?;
-            let crc = opentune_coding::egs52::Crc16 {
+            let crc = opentune_diag::coding::egs52::Crc16 {
                 poly: crc.poly,
                 init: crc.init,
                 refin: crc.refin,
@@ -769,14 +780,14 @@ pub fn run_coding(reg: &Registry, action: CodingAction) -> Result<()> {
                 .map_err(|_| anyhow!("DID {did} does not fit in 16 bits"))?;
             let text =
                 std::fs::read_to_string(xml).with_context(|| format!("read {}", xml.display()))?;
-            let opts = opentune_coding::ccf::CcfOptions {
+            let opts = opentune_diag::coding::ccf::CcfOptions {
                 block: block.clone(),
                 did,
                 id: id.clone(),
                 name: name.clone(),
                 requires_security: *requires_security,
             };
-            let imp = opentune_coding::ccf::import_descriptor(&text, &opts)
+            let imp = opentune_diag::coding::ccf::import_descriptor(&text, &opts)
                 .map_err(|e| anyhow!("{e}"))?;
             write_new(out, &serde_json::to_string_pretty(&imp.def)?)?;
             println!(
@@ -816,7 +827,8 @@ pub fn run_coding(reg: &Registry, action: CodingAction) -> Result<()> {
         }
         CodingAction::Decode { .. } => {
             let coding = read_coding(&mut diag, &def).map_err(|e| anyhow!("{e}"))?;
-            let params = opentune_coding::decode(&def, &coding).map_err(|e| anyhow!("{e}"))?;
+            let params =
+                opentune_diag::coding::decode(&def, &coding).map_err(|e| anyhow!("{e}"))?;
             println!("Decoded coding for {} ({}):", def.name, def.id);
             for p in params {
                 println!("  {:<20} {:>6}  {}", p.name, p.value, p.label);

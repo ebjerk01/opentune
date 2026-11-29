@@ -4,7 +4,7 @@
 //! family). Pure: no UI and no `Host`, so it runs inside a background job and
 //! is unit-tested with synthetic images.
 //!
-//! The scan is `opentune_scan::scan_file` (as the webview app's Analyze bin
+//! The scan is `opentune_diag::scan::scan_file` (as the webview app's Analyze bin
 //! and the native Flash view use it); the family → algorithm mapping is
 //! `opentune_recipe::checksum_for_family`; catalog matching is
 //! `opentune_core::catalog::match_catalog`.
@@ -390,7 +390,7 @@ fn part_breakdown(p: &str) -> (String, Vec<(&'static str, String)>) {
 /// Analyse one image (blocking: call it from a job).
 pub(crate) fn analyze(input: &Input) -> Report {
     let t = Instant::now();
-    let ctx = opentune_scan::ScanContext {
+    let ctx = opentune_diag::scan::ScanContext {
         catalog: input.catalog.entries.to_vec(),
         ecudefs: input.defs.clone(),
     };
@@ -399,7 +399,7 @@ pub(crate) fn analyze(input: &Input) -> Report {
         .clone()
         .unwrap_or_else(|| PathBuf::from(&input.name));
     let root = path.parent().unwrap_or(Path::new(".")).to_path_buf();
-    let rec = opentune_scan::scan_file(&ctx, &root, &path, &input.bytes);
+    let rec = opentune_diag::scan::scan_file(&ctx, &root, &path, &input.bytes);
 
     // The identity the scanner matched with: best part, first SW, VIN.
     let best_part = rec
@@ -519,7 +519,7 @@ pub(crate) fn kind_label(kind: &str) -> &str {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use opentune_scan::synth::{build, SynthFamily};
+    use opentune_diag::scan::synth::{build, SynthFamily};
 
     /// A synthetic definition (no maps unless given).
     pub(crate) fn def(id: &str, name: &str, family: &str, checksum: Option<&str>) -> EcuDef {

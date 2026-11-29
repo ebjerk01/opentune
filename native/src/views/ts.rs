@@ -34,7 +34,7 @@ use crate::theme::{self, Tone};
 use eframe::egui::{self, RichText};
 use model::{Class, TsModel};
 use online::{Conn, ConnectInfo};
-use opentune_tsini::{ChannelSample, Tune, Value as TsValue};
+use opentune_aftermarket::tsini::{ChannelSample, Tune, Value as TsValue};
 use save::Saver;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};

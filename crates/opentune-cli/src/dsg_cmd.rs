@@ -5,9 +5,9 @@ use anyhow::{anyhow, bail, Result};
 use opentune_core::protocol::diag::DiagTransport;
 use opentune_core::protocol::tp20sim::Tp20EcuConfig;
 use opentune_core::{ConnectConfig, Registry};
-use opentune_ctrldef::ControllerDef;
-use opentune_dsg::sim::{open_sim_channel, sim_bus, SimDq250};
-use opentune_dsg::{
+use opentune_drivetrain::ctrldef::ControllerDef;
+use opentune_drivetrain::dsg::sim::{open_sim_channel, sim_bus, SimDq250};
+use opentune_drivetrain::dsg::{
     dsg_connect_config, tp20_refusal, Dq250Reader, Group, GroupLabels, IdentifyReport,
     MeaningState, StorageState, DEFAULT_ID_OPTIONS,
 };
@@ -434,7 +434,7 @@ mod tests {
         assert_eq!(parse_session("none").unwrap(), None);
         assert_eq!(
             parse_session("0x89").unwrap(),
-            Some(opentune_dsg::KWP_SESSION)
+            Some(opentune_drivetrain::dsg::KWP_SESSION)
         );
     }
 

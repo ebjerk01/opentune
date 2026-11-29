@@ -19,7 +19,7 @@ above the core talks to hardware, and no driver can bypass the safety rules.
           │     diag (RawDiag/CoreDiag) · catalog · validate│
           │     ECU definitions (ecudef)                    │
           │                                                 │
-          │   opentune-checksum   opentune-flash            │
+          │   opentune-checksum   opentune-flashing         │
           │     ChecksumAlgo        safety orchestrator     │
           │   + format / engine crates (see table below)    │
           └───────────────────────┬───────────────────────┘
@@ -50,7 +50,7 @@ Thin shells that wire drivers into a `Registry` and drive core operations.
   plugin seed/key lookup with the built-in SA2 interpreter and the seed/key
   calculator's generic transforms (`seedkeys::generic`), the build
   channel, map cell codecs, vault listing, the Find maps / Compare payloads
-  (`compare`, over `opentune_mapfind::diff`), the "What's new" changelog
+  (`compare`, over `opentune_definitions::mapfind::diff`), the "What's new" changelog
   highlights, semver order and seen-version check (`whatsnew`) and the
   live-log session engine (`opentune_hub::livelog`: the `0x2C` fast / SSM
   live session held as one long hub operation, link-loss detection and
@@ -62,14 +62,14 @@ Thin shells that wire drivers into a `Registry` and drive core operations.
   stop and return of control (`ops::actuator`), each on
   `AdapterHub::start_op`; the desktop keeps only their Tauri commands.
   Its local diagnostics log lives in the workspace crate
-  **`opentune-diaglog`** (re-exported as `opentune_desktop::diaglog`; the
+  **`opentune-diag`** (the `diaglog` module; re-exported as `opentune_desktop::diaglog`; the
   desktop adds only its Tauri `init` and `diag_log*` commands).
   It also holds panel logic that joins several crates:
   `opentune_hub::controllers` (the controller catalog over `ctrldefs/` and
   definition packs, link validation, CAN-log decode) and
   `opentune_hub::logoverlay` (a log's map overlay: axis breakpoints from the
   definition and image, unit checks, the binned payload over
-  `opentune_logview::overlay`).
+  `opentune_telemetry::logview::overlay`).
 - **`android/`** — a Kotlin/Compose app over the same core via UniFFI
   (`opentune-ffi`); the APK builds in CI and has been run on a real device
   (see [`android.md`](android.md)).
@@ -173,7 +173,7 @@ The abstraction every app talks to and every driver implements.
   - `kwp2000` — `Kwp2000Client`.
   - `vwtp20` — VW TP2.0 transport (KWP2000 over CAN on older VAG).
   - `vagmeas` — VAG measuring-block cells and the one shared formula table
-    (used by `opentune-haldex` and `opentune-dsg`).
+    (used by `opentune-drivetrain`'s `haldex` and `dsg` modules).
   - `canfd` — CAN-FD frames + `IsoTpFd` (ISO-TP over CAN-FD).
   - `doip` — `DoIpTransport` (ISO 13400 diagnostics over IP).
   - `doip_discovery` — `DoIpUdpClient`: UDP vehicle identification (all / by
@@ -195,7 +195,7 @@ The abstraction every app talks to and every driver implements.
   memory map, checksum id, seed/key id), loaded from JSON in
   [`ecudefs/`](../ecudefs/). See [`ECU-DEFS.md`](ECU-DEFS.md).
 
-### Core helpers — `opentune-checksum`, `opentune-flash`
+### Core helpers — `opentune-checksum`, `opentune-flashing`
 Kept as separate crates so apps and drivers can pull in only what they need.
 
 - **`opentune-checksum`** — the `ChecksumAlgo` trait (`verify`/`correct`) with a
@@ -203,12 +203,15 @@ Kept as separate crates so apps and drivers can pull in only what they need.
   `edc16`, `edc17`, `pcr21`, `me7` and `tcu` (DQ250 / DQ381 / ZF 8HP / Haldex /
   CCITT trailer) modules. The id used here is what an ECU definition names in
   its `checksum` field (`opentune checksum algos` lists them).
-- **`opentune-flash`** — the flash orchestrator. `flash_calibration` enforces the
-  safety sequence **voltage gate → verified backup → write → read-back verify**.
-  These rules live here, not in drivers, so no driver can skip them.
-  `opentune_flash::module` programs a control module over UDS from a decoded
-  container (erase → 0x34/0x36/0x37 → checksum routine per block, resumable)
-  under the same policy — see [FLASHING.md](FLASHING.md).
+- **`opentune-flashing`** — the write path, in two modules. The `flash` module
+  is the flash orchestrator: `flash_calibration` enforces the safety sequence
+  **voltage gate → verified backup → write → read-back verify**. These rules
+  live here, not in drivers, so no driver can skip them.
+  `opentune_flashing::flash::module` programs a control module over UDS from a
+  decoded container (erase → 0x34/0x36/0x37 → checksum routine per block,
+  resumable) under the same policy — see [FLASHING.md](FLASHING.md). The
+  `ecuflash` module imports EcuFlash/RomRaider/FastECU XML ROM definitions
+  (listed with the other importers below).
 
 ### Format and engine crates
 Each is standalone (pure parsing / logic, tested offline) and pulled in by the
@@ -216,36 +219,21 @@ apps that need it.
 
 | Crate | Role |
 |---|---|
-| `opentune-a2l`, `opentune-xdf`, `opentune-ecuflash`, `opentune-ols` | Import ASAM A2L, TunerPro XDF, EcuFlash/RomRaider XML (plus FastECU's reading of them and MapPack CSV, `opentune_ecuflash::fastecu`) and WinOLS `.ols` map definitions (A2L/XDF export too). `opentune_xdf::report` is the shared per-object clean/warned/refused report |
+| `opentune-definitions` | OpenTune's definition importers + log/map tooling, in five modules. `a2l`: import ASAM MCD-2 MC (A2L) calibration descriptions (A2L export too). `xdf`: import TunerPro XDF; the shared linear-equation fitter (`xdf::math`, also reused by `opentune-flashing`'s `ecuflash` importer) and the per-object clean/warned/refused report (`xdf::report`). `ols`: read WinOLS `.ols` project containers (ROM image + map defs). `logdef`: RomRaider-style `logger.xml` parser + import/export, `LogDef::validate` and the live-logging loop (per-channel polling, UDS `0x2C` fast mode, Subaru SSM2 batched `A8` reads, datalogging triggers), plus optional GPS channels ([LIVE-LOGGING.md](LIVE-LOGGING.md)). `mapfind`: single-image map finder (scored candidate tables with evidence) and `diff` (stock/tuned clustering, 16-bit shape guess, per-map cell deltas) |
 | `opentune-image` | Sparse addressed image model with Intel HEX / Motorola SREC I/O |
-| `opentune-container` | Flash containers: VAG (FRF / ODX / ODX-F / SGO), Ford VBF, BMW PSdZData SWE (read-only, NRV2B) |
-| `opentune-cbf` | Mercedes CBF diagnostic-description parser |
-| `opentune-coding` | Module coding engine (read / decode / edit / safe write-back); Ford As-Built line format, checksum and `.ab` reader (`asbuilt`); CCF/CCC descriptor importer (`ccf`) ([`CODING.md`](CODING.md)) |
-| `opentune-adaptation` | Adaptation channels, basic-settings routines, actuator tests over UDS (timed IO-control tests with tester present and automatic return of control in `actuator`); VAG KWP2000 measuring blocks, basic settings and adaptation read/test/save over TP2.0 or K-line (`kwp`, data-defined `kwp_*` channel kinds, gated writes, synthetic module in `sim`) ([`ADAPTATION.md`](ADAPTATION.md)) |
-| `opentune-servicefn` | Declarative service-function scripts run by one safe executor |
-| `opentune-autoscan` | Full-vehicle module scan: presence, identity, stored DTCs |
-| `opentune-logdef` | RomRaider-style `logger.xml` parser, RomRaider logger import/export with a safe conversion-expression evaluator and calculated parameters, `LogDef::validate` + live logging: per-channel polling, fast mode over UDS `0x2C` dynamic DIDs, Subaru SSM2 parameter selection + batched `A8` reads, and datalogging triggers (gated windows, marker rows) ([LIVE-LOGGING.md](LIVE-LOGGING.md)) |
-| `opentune-gps` | Optional GPS/GNSS source for live logging: own NMEA 0183 parser (`$--RMC`/`GGA`/`VTG`, any talker, checksum-verified, rejected lines counted), latest-fix tracker with staleness, background serial reader (u-blox style CDC-ACM, no gpsd) and deterministic file replay; `opentune_logdef::gps` turns it into `gps_*` channels ([LIVE-LOGGING.md](LIVE-LOGGING.md#gps-channels)) |
-| `opentune-logview` | Log file reader (Live log + generic CSV), series decimation/stats, map-overlay binning |
-| `opentune-mapfind` | Single-image map finder: counted-table headers + axis pairs, scored candidates with evidence; `diff`: stock/tuned region clustering, 16-bit shape guess and per-map cell deltas (shared by `findmaps`/`compare` in the CLI and the desktop) |
+| `opentune-containers` | Automotive container formats in two modules. `container`: flash containers — VAG (FRF / ODX / ODX-F / SGO), Ford VBF and BMW PSdZData SWE (read-only, NRV2B). `cbf`: Mercedes CBF diagnostic-description parser |
+| `opentune-diag` | OpenTune's diagnostics domain, in six modules. `diaglog`: front-end-neutral local diagnostics log (size-capped rotating JSON-lines records, write-time masking of SecurityAccess seeds/keys and long hex, a chained panic hook, rate-limited read-back; local only). `coding`: module coding engine (read / decode / edit / safe write-back; Ford As-Built `.ab` reader in `asbuilt`, CCF/CCC descriptor importer in `ccf`). `adaptation`: adaptation channels, basic-settings routines and actuator tests over UDS/KWP2000 (timed IO-control in `actuator`; `kwp` measuring blocks and gated writes; synthetic unit in `sim`). `scan`: offline ECU-file scanner (structural family + identity-string extraction + catalog/VIN matching). `autoscan`: full-vehicle module scan (presence, identity, stored DTCs). `servicefn`: declarative service-function scripts run by one safe executor ([`CODING.md`](CODING.md), [`ADAPTATION.md`](ADAPTATION.md)) |
+| `opentune-telemetry` | Telemetry capture and log analysis in three modules. `candump`: full CAN dump over a driver's `CanMonitor` (candump / CSV / Vector ASC writers, live stats, capture loop). `logview`: log file reader (Live log + generic CSV), series decimation/stats, map-overlay binning. `gps`: optional GPS/GNSS source for live logging (own NMEA 0183 parser — `$--RMC`/`GGA`/`VTG`, any talker, checksum-verified, rejected lines counted; latest-fix tracker with staleness; background serial reader, u-blox style CDC-ACM, no gpsd; deterministic file replay); `opentune_definitions::logdef::gps` turns it into `gps_*` channels ([LIVE-LOGGING.md](LIVE-LOGGING.md#gps-channels)) |
 | `opentune-recipe` | Portable tune recipes: anchored patches + source identity, strict/relocating apply |
-| `opentune-packs` | Versioned definition packs (defs, labels, channels, scripts, …) |
-| `opentune-sa2` | VAG SA2 seed→key script VM (real instruction set; the script is always the user's own), disassembler and assembler |
-| `opentune-seedkey-loader` | Off-by-default interop loader for the user's own UnlockECU-format seed/key definitions (`unlockecu:<name>` ids): strict validation, immobiliser/anti-theft refuse-list, external provider program over JSON stdin/stdout or the built-in SA2 VM; ships no algorithm or data ([SEEDKEY-LOADER.md](SEEDKEY-LOADER.md)) |
-| `opentune-scan` | Offline ECU-file scanner (family + identity strings) |
+| `opentune-data` | OpenTune's data layer, in two modules. `packs`: versioned definition packs (defs, labels, channels, scripts, …); discovery, loading and validation. `db`: the control-unit reference database (ECU / TCU / AWD units in [`database/`](../database/)) — load, search, validate |
+| `opentune-security` | Seed/key security access in two modules. `sa2`: VAG SA2 seed→key script VM (real instruction set; the script is always the user's own), disassembler and assembler. `seedkey_loader`: off-by-default interop loader for the user's own UnlockECU-format seed/key definitions (`unlockecu:<name>` ids) — strict validation, immobiliser/anti-theft refuse-list, external provider program over JSON stdin/stdout or the built-in SA2 VM; ships no algorithm or data ([SEEDKEY-LOADER.md](SEEDKEY-LOADER.md)) |
 | `opentune-vin`, `opentune-dtc` | VIN / part-number decoding; DTC database + decoder |
 | `opentune-udssim` | In-memory UDS ECU + DoIP entity (TCP data side and UDP discovery / status side, loopback socket servers) for conformance tests; optional flashable-ECU model with fault injection |
 | `opentune-attest` | Flash checksum attestation bound to an image's bytes |
-| `opentune-db` | Control-unit reference database (ECU / TCU / AWD units in [`database/`](../database/)): load, search, validate |
-| `opentune-candump` | Full CAN dump over a driver's `CanMonitor`: candump / CSV / Vector ASC writers, live stats, capture loop |
-| `opentune-haldex` | Haldex AWD: read-only Gen4 KWP2000/TP2.0 engine, passive Haldex CAN decoder + candump/SavvyCAN log readers, OpenHaldex backend (modes, 0x6B0/0x6A0 frames, UDS DIDs, BLE status), chart series + decimation and Live-log CSV export of a decoded log (`series`), simulated units ([`HALDEX.md`](HALDEX.md)) |
-| `opentune-dsg` | VAG DQ250 02E read-only diagnostics engine: KWP2000 over a core TP2.0 channel to address `0x02` — identification, DTCs with KWP status-byte decode, measuring groups as unconfirmed numbered cells (shared VAG formula table in `opentune_core::protocol::vagmeas`), meanings hooked from the controller definition's `live[]`; scripted DQ250 responder ([`DSG.md`](DSG.md)) |
-| `opentune-ctrldef` | Data-defined drivetrain controller definitions ([`ctrldefs/`](../ctrldefs/), schema `docs/ctrldef.schema.json`): identity, ecudef/unit links, diagnostic channels, DBC-style CAN frame sets, live channels, adaptations, tables with axes, gear ratios; loader, validation, CAN decoder + log summary ([`CONTROLLER-DEFS.md`](CONTROLLER-DEFS.md), [`MERCEDES-722.6.md`](MERCEDES-722.6.md)) |
-| `opentune-tsini` | TunerStudio INI ECU definitions (pages, constants, output channels, table/curve editors, menus, `#if` conditions) and `.msq` tunes; constant ↔ page-byte mapping, realtime channel decoding; a tune editor's presentation helpers (`present`: values as text, per-constant diffs, UI value parsing, JSON summaries) |
-| `opentune-tsproto` | Serial protocol for those ECUs from the INI's command strings: msEnvelope CRC32 or plain framing, chunked page read/write, burn, CRC32 check, realtime block; verified-write orchestration and a simulated ECU |
+| `opentune-drivetrain` | Driveline units in three modules. `ctrldef`: data-defined drivetrain controller definitions ([`ctrldefs/`](../ctrldefs/), schema `docs/ctrldef.schema.json`) — identity, ecudef/unit links, diagnostic channels, DBC-style CAN frame sets, live channels, adaptations, tables with axes, gear ratios; loader, validation, CAN decoder + log summary ([`CONTROLLER-DEFS.md`](CONTROLLER-DEFS.md), [`MERCEDES-722.6.md`](MERCEDES-722.6.md)). `dsg`: VAG DQ250 02E read-only diagnostics engine — KWP2000 over a core TP2.0 channel to address `0x02` (identification, DTCs with KWP status-byte decode, measuring groups as unconfirmed numbered cells with the shared VAG formula table in `opentune_core::protocol::vagmeas`, meanings hooked from the controller definition's `live[]`; scripted DQ250 responder, [`DSG.md`](DSG.md)). `haldex`: Haldex AWD — read-only Gen4 KWP2000/TP2.0 engine, passive Haldex CAN decoder + candump/SavvyCAN log readers, OpenHaldex backend (modes, 0x6B0/0x6A0 frames, UDS DIDs, BLE status), chart series + decimation and Live-log CSV export of a decoded log (`series`), simulated units ([`HALDEX.md`](HALDEX.md)) |
+| `opentune-aftermarket` | TunerStudio-compatible aftermarket ECUs, in two modules. `tsini`: INI ECU definitions (pages, constants, output channels, table/curve editors, menus, `#if` conditions) and `.msq` tunes; constant ↔ page-byte mapping, realtime channel decoding; a tune editor's presentation helpers (`present`: values as text, per-constant diffs, UI value parsing, JSON summaries). `tsproto`: the serial protocol from the INI's command strings (msEnvelope CRC32 or plain framing, chunked page read/write, burn, CRC32 check, realtime block), verified-write orchestration and a simulated ECU |
 | `opentune-c167bsl` | C167/ST10 bootstrap-loader (BSL) client, read only: autobaud + ID byte, 32-byte loader, user-supplied monitor kernel, register setup with read-back, checksummed block reads; EDC15 and EGS52 presets as data, dry-run plan, simulated BSL responder ([`C167-BSL.md`](C167-BSL.md)) |
 | `opentune-ffi` | UniFFI binding used by the Android app |
-| `opentune-diaglog` | Front-end-neutral local diagnostics log: size-capped, rotating JSON-lines records (`opentune.log` + 5 rotated), write-time masking of SecurityAccess seeds/keys and long hex payloads, a process-wide log with a pre-open buffer, a chained panic hook, rate-limited frontend reports and read-back (tail, latest session, sessions); local only, sends nothing |
 
 ### Drivers — `crates/drivers/*`
 Each implements `Interface`. CAN drivers typically implement the lighter
@@ -281,7 +269,7 @@ Writing a new one is covered in [`DRIVERS.md`](DRIVERS.md).
 1. The app picks a driver from the `Registry` and `open`s it with a
    `ConnectConfig` derived from the chosen `EcuDef`.
 2. `read_ecu_id` confirms identity; the app loads the matching `EcuDef`.
-3. For a calibration change, the app calls `opentune_flash::flash_calibration`
+3. For a calibration change, the app calls `opentune_flashing::flash::flash_calibration`
    with the target `MemoryRegion` and new bytes.
 4. The orchestrator reads battery voltage (gate), takes a verified backup via
    `read_memory`, writes via `write_memory`, then reads back and compares.

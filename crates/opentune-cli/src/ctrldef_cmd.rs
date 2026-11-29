@@ -2,11 +2,11 @@
 //! list, show, validate, match a part number, and decode a CAN log with a
 //! definition's broadcast frame sets. All offline.
 use anyhow::{anyhow, bail, Context, Result};
-use opentune_ctrldef::decode::{fmt_num, summarize, RawFrame, SignalStats};
-use opentune_ctrldef::{
+use opentune_drivetrain::ctrldef::decode::{fmt_num, summarize, RawFrame, SignalStats};
+use opentune_drivetrain::ctrldef::{
     load_dir, ControllerDef, Decoder, LinkContext, LiveSource, Severity, Value,
 };
-use opentune_haldex::canlog::parse_log;
+use opentune_drivetrain::haldex::canlog::parse_log;
 use std::path::{Path, PathBuf};
 
 #[derive(clap::Subcommand)]
@@ -333,7 +333,7 @@ fn show(d: &ControllerDef, signals: bool, json: bool) -> Result<()> {
     if !d.tables.is_empty() {
         println!("\nTables:");
         for t in &d.tables {
-            let axis = |a: &opentune_ctrldef::TableAxis| -> String {
+            let axis = |a: &opentune_drivetrain::ctrldef::TableAxis| -> String {
                 let pts = if !a.values.is_empty() {
                     a.values
                         .iter()
@@ -615,7 +615,7 @@ fn decode(
     if parsed.bad_lines > 0 {
         println!("  ({} unparsed line(s) skipped)", parsed.bad_lines);
     }
-    if d.validation < opentune_ctrldef::ValidationState::RealImageTested {
+    if d.validation < opentune_drivetrain::ctrldef::ValidationState::RealImageTested {
         println!(
             "\nnote: {} is {} — its layouts are not yet checked against a capture from a real car.",
             d.id,

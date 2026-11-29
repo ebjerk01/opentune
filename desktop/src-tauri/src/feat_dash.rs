@@ -293,7 +293,7 @@ pub async fn obd_read(
 }
 
 /// Header every Dashboard recording starts with: the Live-log CSV layout the
-/// Log viewer reads (`opentune_logview`, "OpenTune Live log").
+/// Log viewer reads (`opentune_telemetry::logview`, "OpenTune Live log").
 pub const RECORD_HEADER: &str = "ts,param_id,name,raw,value,units,note,text";
 
 fn record_write(path: &str, csv: &str, append: bool) -> Result<Value, String> {
@@ -348,12 +348,15 @@ mod tests {
         .unwrap();
         let r = record_write(&p, "1700000000500,rpm,Engine speed,,900,rpm,,\n", true).unwrap();
         assert!(r["bytes"].as_u64().unwrap() > 0);
-        let log = opentune_logview::parse_file(
+        let log = opentune_telemetry::logview::parse_file(
             std::path::Path::new(&p),
-            &opentune_logview::ParseOptions::default(),
+            &opentune_telemetry::logview::ParseOptions::default(),
         )
         .unwrap();
-        assert_eq!(log.format, opentune_logview::LogFormat::OpentuneLong);
+        assert_eq!(
+            log.format,
+            opentune_telemetry::logview::LogFormat::OpentuneLong
+        );
         assert_eq!(log.t, vec![0.0, 0.5]);
         assert_eq!(log.channels.len(), 1, "the VIN is listed, not plotted");
         assert_eq!(log.channels[0].values, vec![800.0, 900.0]);

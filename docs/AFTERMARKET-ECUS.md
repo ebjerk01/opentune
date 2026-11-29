@@ -8,9 +8,9 @@ INIs the firmware projects publish work here.
 
 | Piece | Crate | State |
 |---|---|---|
-| INI parser, constant ↔ page-byte mapping, realtime decoding | `opentune-tsini` | **real-image-tested** (82 public INIs, 3 public `.msq` tunes, see below) |
-| `.msq` read/write | `opentune-tsini::msq` | **real-image-tested** (lossless round trip of public tunes) |
-| Serial protocol, verified write, burn | `opentune-tsproto` | **synthetic-tested** (simulated ECU only; no bench test yet) |
+| INI parser, constant ↔ page-byte mapping, realtime decoding | `opentune-aftermarket` | **real-image-tested** (82 public INIs, 3 public `.msq` tunes, see below) |
+| `.msq` read/write | `opentune-aftermarket::tsini::msq` | **real-image-tested** (lossless round trip of public tunes) |
+| Serial protocol, verified write, burn | `opentune-aftermarket` | **synthetic-tested** (simulated ECU only; no bench test yet) |
 | CLI `opentune ts …` | `opentune-cli` | **synthetic-tested** |
 | Desktop panel *Aftermarket ECU* | `desktop/src-tauri/src/feat_ts.rs` | **synthetic-tested** (simulated ECU), tier `bench`; API [below](#backend-api-for-a-desktop-panel) |
 
@@ -50,7 +50,7 @@ changed values; know how to restore (write the backup `.msq`).
 
 ## What is supported
 
-### INI definitions (`opentune-tsini`)
+### INI definitions (`opentune-aftermarket`)
 
 - `[MegaTune]` / `[TunerStudio]`: `signature`, `queryCommand`, `versionInfo`,
   `MTversion`, `iniSpecVersion`, `messageEnvelopeFormat`.
@@ -96,7 +96,7 @@ lookups, `smoothBasic`, `bitStringValue`, string functions, …) is reported
 as *unsupported* for that channel or constant, never guessed.
 
 **Real-file results** (files kept outside the repo; reproduce with
-`cargo run -p opentune-tsini --example ts_survey -- <dir> --ini <fallback.ini>`):
+`cargo run -p opentune-aftermarket --example ts_survey -- <dir> --ini <fallback.ini>`):
 82 of 82 INIs parse with no invalid line — 8 Speeduino (201911 … 202504-dev),
 6 rusEFI board INIs (2026-11 master), 68 MegaSquirt (2 MS1, 2 MS2,
 29 MS2/Extra, 35 MS3, from the msqur project's collection). Three public
@@ -116,7 +116,7 @@ options with the same label) is written as its number. Loading through an INI
 reports unknown names, entries it could not apply (with the reason) and
 values outside the INI's limits.
 
-### Protocols (`opentune-tsproto`)
+### Protocols (`opentune-aftermarket`)
 
 The command bytes always come from the INI templates: `\xNN` / octal escapes,
 `$tsCanId` (the `--can-id`, default 0), `%2i` page identifier, `%2o`/`%2c`

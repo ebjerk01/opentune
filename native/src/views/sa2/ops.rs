@@ -5,8 +5,8 @@
 //!
 //! OpenTune ships **no** SA2 script: every script is the user's own (typed,
 //! a file, or taken from the user's own flash container with the user's own
-//! FRF key file). The interpreter is `opentune-sa2`; container extraction is
-//! `opentune-container`; text / file decoding is `opentune_hub::sa2script`.
+//! FRF key file). The interpreter is `opentune-security`; container extraction is
+//! `opentune-containers`; text / file decoding is `opentune_hub::sa2script`.
 
 use crate::host::KeyRing;
 use crate::host::{bench_channel, BuildChannel};
@@ -14,7 +14,7 @@ use opentune_hub::sa2script::{
     check_len, read_capped, script_from_file_bytes, script_from_text, MAX_SCRIPT, MAX_SCRIPT_FILE,
 };
 use opentune_hub::seedkeys::{ArmedSa2, SA2_ID};
-use opentune_sa2::{parse_hex, vm, Op, Program, Step};
+use opentune_security::sa2::{parse_hex, vm, Op, Program, Step};
 use std::collections::BTreeSet;
 use std::path::Path;
 
@@ -159,7 +159,7 @@ pub(crate) fn load(src: &Source) -> Result<Loaded, String> {
 
 fn from_container(path: &Path, frf_key: Option<&Path>) -> Result<Loaded, String> {
     let bytes = read_capped(&path.to_string_lossy(), MAX_CONTAINER, "container")?;
-    let mut keys = opentune_container::Keys::default();
+    let mut keys = opentune_containers::container::Keys::default();
     if let Some(k) = frf_key.filter(|k| !k.as_os_str().is_empty()) {
         keys.frf_key = Some(read_capped(
             &k.to_string_lossy(),
@@ -168,10 +168,10 @@ fn from_container(path: &Path, frf_key: Option<&Path>) -> Result<Loaded, String>
         )?);
     }
     let needs_key = matches!(
-        opentune_container::detect(&bytes),
-        opentune_container::InputFormat::Frf
+        opentune_containers::container::detect(&bytes),
+        opentune_containers::container::InputFormat::Frf
     );
-    let unpacked = opentune_container::unpack(&bytes, &keys).map_err(|e| {
+    let unpacked = opentune_containers::container::unpack(&bytes, &keys).map_err(|e| {
         if needs_key && keys.frf_key.is_none() {
             format!(
                 "{}: not a plain ZIP / ODX / SGO, so it is read as an encrypted FRF — choose your FRF key file ({e})",
@@ -467,7 +467,7 @@ mod tests {
     // eor 0xFFFFFFFF; finish — key = NOT seed.
     const NOT_HEX: &str = "87 FF FF FF FF 4C";
     // loop 3 { rsl; bcc +5; eor 0x5A5A5A5A }; add 0x100; finish
-    // (the opentune-container synthetic ODX fixture's script).
+    // (the opentune-containers synthetic ODX fixture's script).
     const LOOPY: &str = "68 03 81 4A 05 87 5A 5A 5A 5A 49 93 00 00 01 00 4C";
 
     fn bench() -> BuildChannel {
@@ -574,9 +574,9 @@ mod tests {
         std::fs::write(&asm, "; synthetic\neor 0xFFFFFFFF\nfinish\n").unwrap();
         assert_eq!(load(&Source::File(asm)).unwrap().candidates[0].hex, NOT_HEX);
 
-        // The opentune-container synthetic ODX (a SECURITY block, method SA2).
+        // The opentune-containers synthetic ODX (a SECURITY block, method SA2).
         let odx = Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../crates/opentune-container/tests/fixtures/synthetic-sa2.odx");
+            .join("../crates/opentune-containers/tests/fixtures/synthetic-sa2.odx");
         if odx.is_file() {
             let v = load(&Source::Container {
                 path: odx,

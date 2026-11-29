@@ -72,7 +72,7 @@ pub fn import_definitions(path: String, base: Option<String>) -> Result<Value, S
         || head.contains("%%TABLE%%");
 
     if looks_a2l && !looks_xdf {
-        let import = opentune_a2l::parse_a2l(&src).map_err(|e| e.to_string())?;
+        let import = opentune_definitions::a2l::parse_a2l(&src).map_err(|e| e.to_string())?;
         let mut maps = import.maps;
         let base_val = match base.as_deref().map(str::trim).filter(|s| !s.is_empty()) {
             Some(s) => Some(parse_u32(s)?),
@@ -102,7 +102,7 @@ pub fn import_definitions(path: String, base: Option<String>) -> Result<Value, S
             "maps": maps.iter().map(mapdef_summary).collect::<Vec<_>>(),
         }))
     } else if looks_xdf {
-        let import = opentune_xdf::parse_xdf(&src).map_err(|e| e.to_string())?;
+        let import = opentune_definitions::xdf::parse_xdf(&src).map_err(|e| e.to_string())?;
         Ok(json!({
             "kind": "xdf",
             "title": import.title,

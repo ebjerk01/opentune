@@ -116,9 +116,9 @@ Rust loader, `opentune_core::catalog::load_catalog`, which is exactly what
 `FW_VERSIONS` table is empty (currently `gm`, `byd`) and makes absent from
 opendbc entirely (BMW, Mercedes-Benz) produce no file.
 
-## Offline image recognition (`opentune-scan`)
+## Offline image recognition (`opentune-diag`'s `scan` module)
 
-Everything above identifies an ECU over the bus. `opentune-scan` does the same
+Everything above identifies an ECU over the bus. `opentune-diag`'s `scan` module does the same
 from a **raw flash image** with no hardware: `opentune scan <dir|file>` (JSON,
 or `--human`), `opentune identify --driver mock --file <bin>` (prints an
 "Offline image recognition" block after the reported identity) and the desktop
@@ -203,7 +203,7 @@ otherwise the recognised family; new keys are `ecu_supplier`, `ecu_variant`,
 
 ### Testing
 
-`opentune_scan::synth` builds minimal synthetic images (synthetic numbers
+`opentune_diag::scan::synth` builds minimal synthetic images (synthetic numbers
 only) carrying each family's markers; `tests/recognize.rs` checks family,
 variant, tier, evidence offsets, contested handling and false positives
 (noise, blank, text, WinOLS). The real-dump check is `#[ignore]`d and reads
@@ -213,4 +213,4 @@ variant, tier, evidence offsets, contested handling and false positives
 
 Part of the marker knowledge is re-implemented from
 [openremap-core](https://github.com/v-arapidis/openremap-core) (MIT) — see
-`crates/opentune-scan/NOTICE` for exactly what was and was not used.
+`crates/opentune-diag/NOTICE` for exactly what was and was not used.

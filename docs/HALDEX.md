@@ -2,7 +2,7 @@
 
 BorgWarner (formerly Haldex Traction) AWD couplings on VAG 4Motion / quattro cars:
 what is publicly known, what OpenTune does with them, and how far each part is
-validated. Crate: [`opentune-haldex`](../crates/opentune-haldex); CLI:
+validated. Crate: [`opentune-drivetrain`](../crates/opentune-drivetrain); CLI:
 `opentune haldex`.
 
 **Status in one line:** passive CAN decode and the Gen4 identification/measuring
@@ -153,7 +153,7 @@ controller ignores mode changes).
 
 The desktop **Haldex AWD** panel (`desktop/src-tauri/src/feat_haldex.rs`, tier
 `bench`, synthetic-tested) calls these, all in
-`opentune_haldex`, and add nothing protocol-specific of its own:
+`opentune_drivetrain::haldex`, and add nothing protocol-specific of its own:
 
 | Panel action | Call | Notes |
 |---|---|---|
@@ -175,7 +175,7 @@ as data in [`ctrldefs/`](../ctrldefs/) (`borgwarner-haldex-gen4`,
 `borgwarner-haldex-gen5`, `openhaldex-c6`; format in
 [`CONTROLLER-DEFS.md`](CONTROLLER-DEFS.md)), so `opentune controller show` /
 `decode` work on them like on any other drivetrain unit.
-`crates/opentune-haldex/tests/ctrldef_parity.rs` decodes the same frames
+`crates/opentune-drivetrain/tests/haldex_ctrldef_parity.rs` decodes the same frames
 with this crate and with the generic decoder and requires identical values;
 this crate stays the engine for the Gen4 read and the OpenHaldex client.
 

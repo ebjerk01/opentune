@@ -1,4 +1,4 @@
-//! ECU database browser (database/units via opentune-db): units, pinouts,
+//! ECU database browser (database/units via opentune-data's db module): units, pinouts,
 //! access profiles.
 //!
 //! The database is loaded lazily the first time the view is shown, from the
@@ -15,7 +15,7 @@ use eframe::egui::{
     self, Align, CornerRadius, Label, Layout, Margin, Rect, RichText, Sense, Stroke, Ui, UiBuilder,
     Vec2,
 };
-use opentune_db::{
+use opentune_data::db::{
     Access, BootEntry, Bus, Confidence, Database, Entry, Kind, ObdAccess, Possible, Protocol,
     Reachable, SecurityNeed, Signal, StrapAction, Unit,
 };
@@ -245,7 +245,7 @@ fn short_url(url: &str, max: usize) -> String {
 }
 
 /// The vehicle line: `make model · engine · years`.
-fn vehicle_text(v: &opentune_db::Vehicle) -> String {
+fn vehicle_text(v: &opentune_data::db::Vehicle) -> String {
     let mut s = format!("{} {}", v.make, v.model);
     for x in [&v.engine, &v.years].into_iter().flatten() {
         s.push_str(" · ");
@@ -1012,7 +1012,7 @@ mod tests {
             "part_number_examples": ["03L 906 018"], "notes": "", "connectors": [],
             "bench": null, "pinout_confidence": null, "safety_note": null, "sources": []
         });
-        opentune_db::parse_entry(&raw.to_string(), PathBuf::from(format!("{id}.json")))
+        opentune_data::db::parse_entry(&raw.to_string(), PathBuf::from(format!("{id}.json")))
             .unwrap_or_else(|e| panic!("test unit: {e}"))
     }
 
@@ -1092,7 +1092,7 @@ mod tests {
         assert_eq!(signal_label(Signal::CanH), "CAN high");
         assert_eq!(protocol_label(Protocol::Tp20), "TP2.0");
         assert_eq!(
-            vehicle_text(&opentune_db::Vehicle {
+            vehicle_text(&opentune_data::db::Vehicle {
                 make: "VW".into(),
                 model: "Golf".into(),
                 engine: None,

@@ -1,6 +1,6 @@
 // Controllers panel (src/feat_ctrl.js) and its preview fixtures
 // (preview/fixtures-ctrl.js): the preview's DBC bit layout agrees with the
-// vectors opentune-ctrldef's signal.rs is tested with, the fixtures list /
+// vectors opentune-drivetrain's signal.rs is tested with, the fixtures list /
 // show / decode the repository's ctrldefs, and the panel's list → detail →
 // decode flow, its pack-picker wiring and its DSG / Haldex links work on the
 // DOM stub. Synthetic data only.
@@ -36,7 +36,7 @@ function preview() {
   return { F: sandbox.__PREVIEW_FIXTURES__, tauri: sandbox.__TAURI__, C: sandbox.__PREVIEW_CTRL__ };
 }
 
-test("preview DBC layout matches opentune-ctrldef's signal vectors", () => {
+test("preview DBC layout matches opentune-drivetrain's signal vectors", () => {
   const { C } = preview();
   // signal.rs little_endian_matches_dbc_intel / big_endian_matches_dbc_motorola
   const d = [0, 0, 12000 & 0xff, 12000 >> 8, 0, 0, 0, 0];

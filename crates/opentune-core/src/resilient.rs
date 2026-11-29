@@ -35,7 +35,7 @@
 //! can be killed and revived on cue, to drive the loop end to end.
 //!
 //! The loop knows nothing about what a round reads or writes: the
-//! `opentune-logdef` `LiveSession` CSV writer and the CLI's OBD-II recorder
+//! `opentune-definitions` (logdef) `LiveSession` CSV writer and the CLI's OBD-II recorder
 //! are both [`LogJob`]s over it.
 
 use crate::diag::RawDiag;

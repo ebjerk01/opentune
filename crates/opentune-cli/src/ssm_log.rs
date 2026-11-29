@@ -9,14 +9,14 @@
 //!
 //! Before logging, `BF` identifies the module and its capability bitmap
 //! selects the `logger.xml` parameters it supports (see
-//! `opentune_logdef::ssm`). Nothing here writes to the module.
+//! `opentune_definitions::logdef::ssm`). Nothing here writes to the module.
 use anyhow::{anyhow, bail, Result};
 use clap::{Args, ValueEnum};
 use opentune_core::protocol::ssm;
 use opentune_core::protocol::ssmsim::{SsmSim, SsmSimConfig};
 use opentune_core::{ConnectConfig, Interface, RawDiag, Registry};
-use opentune_logdef::ssm::SsmWire;
-use opentune_logdef::{FastLogConfig, LogDef, SsmTarget};
+use opentune_definitions::logdef::ssm::SsmWire;
+use opentune_definitions::logdef::{FastLogConfig, LogDef, SsmTarget};
 
 /// The pseudo-driver id of the simulated SSM module.
 pub const SIM_DRIVER: &str = "ssmsim";
@@ -140,8 +140,15 @@ pub fn prepare(
         bail!("--fast is UDS 0x2C; SSM always batches its reads (see --ssm-max-packet)");
     }
     let target = args.target()?;
-    let p = opentune_logdef::ssm::prepare(diag, &def, fast, target, args.ssm_max_packet, ids)
-        .map_err(|e| anyhow!("{e}"))?;
+    let p = opentune_definitions::logdef::ssm::prepare(
+        diag,
+        &def,
+        fast,
+        target,
+        args.ssm_max_packet,
+        ids,
+    )
+    .map_err(|e| anyhow!("{e}"))?;
     eprintln!(
         "ssm: {target:?} SSM ID {} ROM ID {} ({} capability byte(s))",
         p.init.ssm_id_hex(),

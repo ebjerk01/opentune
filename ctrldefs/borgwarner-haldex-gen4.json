@@ -15,7 +15,7 @@
     "A3/S3 8P facelift"
   ],
   "validation": "synthetic-tested",
-  "notes": "Mirror of what opentune-haldex implements for Gen4, as data: the read-only KWP2000/TP2.0 channel, the measuring-group cells it labels and the PQ drivetrain frames it decodes (a parity test in opentune-haldex keeps this file and the decoder in step). The ecudef holds the identify keys and the empty flash layout; no flash layout, MCU or checksum is publicly known. See docs/HALDEX.md.",
+  "notes": "Mirror of what opentune-drivetrain implements for Gen4, as data: the read-only KWP2000/TP2.0 channel, the measuring-group cells it labels and the PQ drivetrain frames it decodes (a parity test in opentune-drivetrain keeps this file and the decoder in step). The ecudef holds the identify keys and the empty flash layout; no flash layout, MCU or checksum is publicly known. See docs/HALDEX.md.",
   "identify": {"part_numbers": ["0AY907554C", "0BS907554"], "sw_numbers": [], "gearbox_codes": []},
   "ecudefs": ["borgwarner-haldex-gen4"],
   "units": ["haldex-gen4"],

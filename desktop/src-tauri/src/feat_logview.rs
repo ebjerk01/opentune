@@ -1,6 +1,6 @@
 //! # Log viewer + map overlay (backend)
 //!
-//! Offline commands behind the "Log viewer" panel, over [`opentune_logview`]:
+//! Offline commands behind the "Log viewer" panel, over [`opentune_telemetry::logview`]:
 //!
 //! - [`log_open`] — parse a CSV log (OpenTune Live log or generic wide CSV),
 //!   return its channels, per-channel statistics and every detection note.
@@ -24,7 +24,7 @@
 use crate::AppData;
 use opentune_core::ecudef::{AxisDef, EcuDef};
 use opentune_hub::logoverlay::{overlay_value, time_label, OverlayReq};
-use opentune_logview::{series, BinMode, Log, ParseOptions, TimeUnit};
+use opentune_telemetry::logview::{series, BinMode, Log, ParseOptions, TimeUnit};
 use serde_json::{json, Value};
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
@@ -82,7 +82,8 @@ fn load(
         time_unit: unit,
         time_column: column.clone(),
     };
-    let log = Arc::new(opentune_logview::parse_file(&p, &opts).map_err(|e| e.to_string())?);
+    let log =
+        Arc::new(opentune_telemetry::logview::parse_file(&p, &opts).map_err(|e| e.to_string())?);
     *guard = Some(Cached {
         path: p,
         stamp: st,
@@ -180,7 +181,7 @@ const REPLAY_ROWS: usize = 180_000;
 /// Frames for replaying the log at `path` through the Drive view: one shared
 /// time axis and each of `channels` (every channel when empty or absent) per
 /// row, at most `max_rows` rows (longer logs keep the latest valid value of
-/// each block, see [`opentune_logview::series::replay`]). Offline.
+/// each block, see [`opentune_telemetry::logview::series::replay`]). Offline.
 #[tauri::command]
 pub async fn log_replay(
     path: String,
@@ -345,7 +346,7 @@ mod tests {
     }
 
     fn log_of(csv: &str) -> Log {
-        opentune_logview::parse(csv, &ParseOptions::default()).unwrap()
+        opentune_telemetry::logview::parse(csv, &ParseOptions::default()).unwrap()
     }
 
     const LOG: &str = "Time [s],air mass [mg/stroke],engine speed [1/min],iq [mg/stroke]\n\
@@ -382,7 +383,7 @@ mod tests {
         .unwrap();
         let img = std::fs::read(repo("samples/opentune-demo-edc16.bin")).unwrap();
         let path = repo("samples/opentune-demo-log.csv");
-        let log = opentune_logview::parse_file(&path, &ParseOptions::default()).unwrap();
+        let log = opentune_telemetry::logview::parse_file(&path, &ParseOptions::default()).unwrap();
         let s = summary(path.to_str().unwrap(), &log);
         assert_eq!(s["rows"], 1201);
         assert_eq!(s["time"]["source"], "header");
@@ -413,7 +414,8 @@ mod tests {
 
     #[test]
     fn cache_follows_overrides() {
-        let dir = std::env::temp_dir().join(format!("opentune-logview-{}", std::process::id()));
+        let dir =
+            std::env::temp_dir().join(format!("opentune-telemetry-logview-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let p = dir.join("log.csv");
         std::fs::write(&p, "t,a\n0,1\n100,2\n").unwrap();

@@ -2,10 +2,10 @@
 //! `driveview-core.js`): unit-aware formatting, the default tiles of a
 //! channel list, warn / crit thresholds from the OBD channel table, stale /
 //! no-data / link-lost states, min / max hold, the live history and the
-//! replay data and clock over [`opentune_logview::series::replay`].
+//! replay data and clock over [`opentune_telemetry::logview::series::replay`].
 
 use opentune_core::obd;
-use opentune_logview::{Log, Replay, TimeUnit};
+use opentune_telemetry::logview::{Log, Replay, TimeUnit};
 use std::collections::VecDeque;
 
 // ---------------------------------------------------------------------------
@@ -652,7 +652,7 @@ impl Prepared {
 /// Replay data of `log` (every channel), as the desktop's `log_replay` +
 /// `replayPrepare`.
 pub fn prepare(log: &Log, max_rows: usize) -> Result<Prepared, String> {
-    let r = opentune_logview::replay(log, &[], max_rows).map_err(|e| e.to_string())?;
+    let r = opentune_telemetry::logview::replay(log, &[], max_rows).map_err(|e| e.to_string())?;
     let index = log.time_unit == TimeUnit::Index;
     Ok(prepare_replay(&r, index, log.median_dt() * r.stride as f64))
 }

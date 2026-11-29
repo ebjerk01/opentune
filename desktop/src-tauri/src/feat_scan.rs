@@ -1,6 +1,6 @@
 // OpenTune — full-vehicle Auto-scan + DTCs feature (backend).
 //
-// Thin Tauri command layer over the public `opentune-autoscan` engine: load a
+// Thin Tauri command layer over the public `opentune-diag` autoscan engine: load a
 // vehicle's module list (data) and, for EACH module, bind the adapter to that
 // module's own CAN request/response ids (`req_id`/`resp_id`) before running the
 // engine's per-module scan / clear. Runs through the app-wide adapter hub. All decoding/validation lives in the engine; this
@@ -9,12 +9,12 @@
 // Part of the public OpenTune desktop app; uses only the public OpenTune crates.
 
 use crate::adapter::{AdapterHub, Addr, ConnKey, Session};
-use opentune_autoscan::{ClearResult, ModuleAddr, ModuleResult, VehicleModules};
+use opentune_diag::autoscan::{ClearResult, ModuleAddr, ModuleResult, VehicleModules};
 use serde_json::{json, Value};
 
 /// Serialise one scanned module into the shape the Auto-scan panel renders:
 /// name / present / identity (VIN + DIDs) / DTC list + count / non-fatal error.
-fn module_to_json(m: &opentune_autoscan::ModuleResult) -> Value {
+fn module_to_json(m: &opentune_diag::autoscan::ModuleResult) -> Value {
     let identity = m.identity.as_ref().map(|id| {
         let dids: Vec<Value> = id
             .dids
@@ -59,10 +59,10 @@ fn module_to_json(m: &opentune_autoscan::ModuleResult) -> Value {
     })
 }
 
-fn load_modules(modules_path: &str) -> Result<opentune_autoscan::VehicleModules, String> {
+fn load_modules(modules_path: &str) -> Result<opentune_diag::autoscan::VehicleModules, String> {
     let text = std::fs::read_to_string(modules_path)
         .map_err(|e| format!("read module list '{modules_path}': {e}"))?;
-    opentune_autoscan::VehicleModules::from_json(&text)
+    opentune_diag::autoscan::VehicleModules::from_json(&text)
         .map_err(|e| format!("parse module list: {e}"))
 }
 
@@ -90,7 +90,7 @@ pub(crate) fn scan_modules(
         .map(|m| {
             let key = conn.with_addr(module_addr(m));
             s.with_diag(&key, timeout_ms, |d| {
-                Ok(opentune_autoscan::scan_module(d, m))
+                Ok(opentune_diag::autoscan::scan_module(d, m))
             })
             .unwrap_or_else(|e| ModuleResult {
                 name: m.name.clone(),
@@ -118,7 +118,7 @@ pub(crate) fn clear_modules(
         .map(|m| {
             let key = conn.with_addr(module_addr(m));
             s.with_diag(&key, timeout_ms, |d| {
-                Ok(opentune_autoscan::clear_module(d, m))
+                Ok(opentune_diag::autoscan::clear_module(d, m))
             })
             .unwrap_or_else(|e| ClearResult {
                 name: m.name.clone(),
@@ -157,7 +157,7 @@ pub async fn autoscan_run(
     let results = hub.run("auto-scan", move |s| {
         Ok(scan_modules(s, &conn, &mods, timeout_ms))
     })?;
-    let report = opentune_autoscan::VehicleScan { modules: results };
+    let report = opentune_diag::autoscan::VehicleScan { modules: results };
 
     let present_count = report.present().count();
     let dtc_total = report.dtc_count();
@@ -235,7 +235,7 @@ pub async fn autoscan_clear(
 mod tests {
     use super::*;
     use crate::adapter::testkit::SimBus;
-    use opentune_autoscan::Protocol;
+    use opentune_diag::autoscan::Protocol;
     use opentune_udssim::server::{DtcRecord, UdsServer};
 
     fn m(name: &str, tx: u32, rx: u32) -> ModuleAddr {

@@ -1,12 +1,12 @@
 //! `opentune log --transport ssm|ssm-can` against the simulated SSM module
-//! (`--driver ssmsim`) and the synthetic logger.xml in opentune-logdef's
+//! (`--driver ssmsim`) and the synthetic logger.xml in opentune-definitions's logdef
 //! test fixtures. No hardware, no OEM data.
 use std::path::PathBuf;
 use std::process::{Command, Output};
 
 fn fixture() -> String {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../opentune-logdef/tests/fixtures/ssm_demo_logger.xml")
+        .join("../opentune-definitions/tests/fixtures/ssm_demo_logger.xml")
         .to_string_lossy()
         .into_owned()
 }

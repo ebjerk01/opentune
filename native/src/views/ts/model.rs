@@ -2,19 +2,19 @@
 //! webview app's `feat_ts.rs`): the INI with its `#set` conditions, the
 //! working tune the panel edits, and the tune last read from the ECU (the
 //! base of a write plan). Pure: no serial port, no adapter. Presentation and
-//! value parsing come from `opentune_tsini::present`, the write plan from
-//! `opentune_tsproto::plan_write`.
+//! value parsing come from `opentune_aftermarket::tsini::present`, the write plan from
+//! `opentune_aftermarket::tsproto::plan_write`.
 //!
 //! Edits are validated: a value outside the INI's limits, an out-of-range bit
 //! option or a value the storage type cannot hold is refused, never clamped.
 
-use opentune_tsini::present::{diff_rows, fmt_value, parse_value};
-use opentune_tsini::value::range_issues;
-use opentune_tsini::{
+use opentune_aftermarket::tsini::present::{diff_rows, fmt_value, parse_value};
+use opentune_aftermarket::tsini::value::range_issues;
+use opentune_aftermarket::tsini::{
     load_ini, AxisRef, Constant, Ini, IniOptions, Kind, Msq, MsqLoadOptions, MsqMeta, MsqReport,
     Tune, Value as TsValue, WarnKind,
 };
-use opentune_tsproto::plan_write;
+use opentune_aftermarket::tsproto::plan_write;
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
@@ -106,7 +106,9 @@ fn class_of(c: &Constant) -> Class {
     match &c.kind {
         Kind::Scalar => Class::Scalar,
         Kind::Bits { .. } => Class::Bits(
-            (0..c.bit_slots().min(opentune_tsini::present::MAX_OPTIONS))
+            (0..c
+                .bit_slots()
+                .min(opentune_aftermarket::tsini::present::MAX_OPTIONS))
                 .map(|i| c.bit_label(i))
                 .collect(),
         ),
@@ -118,7 +120,7 @@ fn class_of(c: &Constant) -> Class {
     }
 }
 
-fn row(c: &Constant, v: opentune_tsini::Result<TsValue>) -> ValueRow {
+fn row(c: &Constant, v: opentune_aftermarket::tsini::Result<TsValue>) -> ValueRow {
     let (value, display) = match v {
         Ok(v) => (Some(v.clone()), Ok(fmt_value(c, &v))),
         Err(e) => (None, Err(e.to_string())),

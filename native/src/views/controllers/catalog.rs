@@ -7,7 +7,7 @@
 //! `opentune_hub::controllers` (shared with the webview app's `ctrl_list` /
 //! `ctrl_get`); this module only resolves the folders.
 
-use opentune_ctrldef::{ControllerDef, Issue, LinkContext, Severity};
+use opentune_drivetrain::ctrldef::{ControllerDef, Issue, LinkContext, Severity};
 use opentune_hub::controllers::{all_issues, catalog, ctx_for, link_context, open_found, Found};
 use std::path::{Path, PathBuf};
 

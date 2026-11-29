@@ -6,10 +6,10 @@
 //! the data says — never a cause), the live-snapshot rating and the HTML /
 //! Markdown report.
 
-use opentune_autoscan::ModuleResult as ModuleScanResult;
 use opentune_core::obd::inspect::{obd_ecu_label, Inspection, MonitorState};
 use opentune_core::obd::{self, Readout};
 use opentune_core::Capabilities;
+use opentune_diag::autoscan::ModuleResult as ModuleScanResult;
 use std::collections::{BTreeMap, BTreeSet};
 
 // ---------------------------------------------------------------------------

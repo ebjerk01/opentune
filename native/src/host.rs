@@ -63,7 +63,7 @@ pub use opentune_core::protocol::seedkey::SeedKey;
 /// Looks up a seed/key algorithm by id (`None` for ids it does not know).
 pub use opentune_hub::seedkeys::SeedKeyResolver;
 /// The UnlockECU-format seed/key definitions loader configuration.
-pub use opentune_seedkey_loader::LoaderConfig;
+pub use opentune_security::seedkey_loader::LoaderConfig;
 
 /// How the app names itself (an embedding build can rebrand).
 #[derive(Clone, Debug)]
@@ -792,7 +792,7 @@ fn backup_into_vault(near: &Path, label: &str, data: &[u8]) -> Result<BackupRece
         ..Default::default()
     };
     let region = opentune_core::MemoryRegion::new(0, data.len() as u32);
-    let path = opentune_flash::vault::save_backup(&dir, &ecu, region, data)
+    let path = opentune_flashing::flash::vault::save_backup(&dir, &ecu, region, data)
         .map_err(|e| format!("backup failed: {e}"))?;
     Ok(BackupReceipt {
         path,
@@ -1132,7 +1132,7 @@ pub struct CaptureSpec {
     /// File to create (an existing file is replaced only by the caller's
     /// own choice in a save dialog).
     pub path: String,
-    /// `candump`, `csv`, ... (as `opentune_candump::Format`).
+    /// `candump`, `csv`, ... (as `opentune_telemetry::candump::Format`).
     pub format: String,
     /// CAN ids to keep (empty: all), each at most 29 bits.
     pub filter_ids: Vec<u32>,
@@ -1532,7 +1532,7 @@ impl<'a> Host<'a> {
         module: DiagTarget,
         driver: &str,
         seedkey: Option<&str>,
-    ) -> Result<opentune_adaptation::actuator::TestPlan, String> {
+    ) -> Result<opentune_diag::adaptation::actuator::TestPlan, String> {
         crate::views::actuator::gate(
             ask,
             self.channel(),

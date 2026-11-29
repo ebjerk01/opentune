@@ -177,7 +177,7 @@ A **scalar** is just `rows: 1, cols: 1` with no axes; a **1-D curve** is
 
 The importers lower community definitions into `MapDef`s with one rule:
 **every object ends faithful, warned, or refused — never silently wrong.**
-Each table / function / constant gets a report (`opentune_xdf::report`):
+Each table / function / constant gets a report (`opentune_definitions::xdf::report`):
 
 - **clean** — imported exactly;
 - **warned** — imported, but with an explicit loss written into the report
@@ -258,7 +258,7 @@ corpus tests (`OPENTUNE_XDF_CORPUS`, `OPENTUNE_FASTECU_CORPUS`).
 
 ## Finding candidate maps in one image
 
-`opentune findmaps <image>` (single file) runs `opentune-mapfind`: it scans for
+`opentune findmaps <image>` (single file) runs `opentune-definitions`'s `mapfind` module: it scans for
 Bosch-style count headers (`[n1][n2][axis1][axis2][data]`, `[n][axis][data]`;
 16-bit BE/LE and 8-bit), plus header-less adjacent axis pairs, and ranks each
 hit by header consistency, axis plausibility and data-surface smoothness. Each

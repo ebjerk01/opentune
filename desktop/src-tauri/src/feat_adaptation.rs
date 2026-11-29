@@ -1,6 +1,6 @@
 // OpenTune — Adaptation feature (value channels + actuator/routine tests).
 //
-// A thin Tauri command layer over the public `opentune-adaptation` engine: load a
+// A thin Tauri command layer over the public `opentune-diag` adaptation engine: load a
 // data-defined AdaptationDef, list its channels, read a value channel over a live
 // adapter, run a RoutineControl basic-settings routine, and run an actuator /
 // output test. The engine does the UDS work and the honest response checking; this
@@ -29,9 +29,9 @@
 
 use crate::adapter::{self, AdapterHub, Addr, ConnKey, Session};
 use crate::seedkeys::SeedKeys;
-use opentune_adaptation::kwp::{self, AdaptMode, KwpLogin, KwpWriteOptions};
-use opentune_adaptation::{AdaptationDef, RawDiag, RoutineOp, WriteOptions};
 use opentune_core::protocol::seedkey::SeedKey;
+use opentune_diag::adaptation::kwp::{self, AdaptMode, KwpLogin, KwpWriteOptions};
+use opentune_diag::adaptation::{AdaptationDef, RawDiag, RoutineOp, WriteOptions};
 use serde_json::{json, Value};
 
 /// Uppercase space-separated hex for response records.
@@ -92,14 +92,14 @@ pub(crate) fn routine_once(
     op: RoutineOp,
     extra: &[u8],
     timeout_ms: u64,
-) -> Result<opentune_adaptation::RoutineResult, String> {
+) -> Result<opentune_diag::adaptation::RoutineResult, String> {
     s.with_diag(key, timeout_ms, |d| {
         let mutates = op_mutates(op);
         if mutates {
             adapter::enter_extended_session(d)?;
         }
-        let r =
-            opentune_adaptation::run_routine(d, def, channel, op, extra).map_err(|e| e.to_string());
+        let r = opentune_diag::adaptation::run_routine(d, def, channel, op, extra)
+            .map_err(|e| e.to_string());
         if mutates && r.is_err() {
             // Leave the session only on failure: a started routine (e.g. a
             // regeneration) must keep running; the ECU's session timeout ends
@@ -120,7 +120,7 @@ pub fn adaptation_list(def_path: String) -> Result<Value, String> {
         .channels
         .iter()
         .map(|ch| {
-            use opentune_adaptation::ChannelKind as K;
+            use opentune_diag::adaptation::ChannelKind as K;
             let mut o = json!({ "name": ch.name, "note": ch.note });
             match &ch.kind {
                 K::Value {
@@ -308,7 +308,7 @@ fn resolve_seed_key(
         return Ok(None);
     };
     if sim {
-        if let Some(k) = opentune_adaptation::sim::test_seed_key(id) {
+        if let Some(k) = opentune_diag::adaptation::sim::test_seed_key(id) {
             return Ok(Some(k));
         }
     }
@@ -408,7 +408,7 @@ pub(crate) fn sim_run<R>(
     timeout_ms: u64,
     f: impl FnOnce(&mut dyn RawDiag) -> Result<R, String>,
 ) -> Result<R, String> {
-    use opentune_adaptation::sim::{open_sim_channel, sim_bus, SimKwpModule};
+    use opentune_diag::adaptation::sim::{open_sim_channel, sim_bus, SimKwpModule};
     use std::sync::{Arc, Mutex};
     let unit = Arc::new(Mutex::new(SimKwpModule::default()));
     let ecu = sim_bus(unit.clone(), Default::default());
@@ -477,7 +477,7 @@ fn kwp_read_on(
     channel: &str,
     auth: &KwpAuth,
 ) -> Result<Value, String> {
-    use opentune_adaptation::ChannelKind as K;
+    use opentune_diag::adaptation::ChannelKind as K;
     let sk = auth.handler()?;
     let login = auth.login(sk.as_deref());
     let kind = def
@@ -700,7 +700,7 @@ pub async fn adaptation_read(
     let requires_security = def.requires_security;
     let r = hub.run("adaptation read", move |s| {
         s.with_diag(&key, timeout_ms, |d| {
-            opentune_adaptation::read_value(d, &def, &channel).map_err(|e| e.to_string())
+            opentune_diag::adaptation::read_value(d, &def, &channel).map_err(|e| e.to_string())
         })
     })?;
     Ok(json!({
@@ -815,7 +815,7 @@ pub async fn adaptation_actuator(
     let r = hub.run("actuator test", move |s| {
         s.with_diag(&key, timeout_ms, |d| {
             adapter::enter_extended_session(d)?;
-            let r = opentune_adaptation::run_actuator_test(
+            let r = opentune_diag::adaptation::run_actuator_test(
                 d,
                 &def,
                 &channel,
@@ -828,7 +828,7 @@ pub async fn adaptation_actuator(
             r
         })
     })?;
-    use opentune_adaptation::ActuatorOutcome as O;
+    use opentune_diag::adaptation::ActuatorOutcome as O;
     let (outcome, message, safe) = match &r.outcome {
         O::Planned => ("planned", String::new(), true),
         O::Completed => ("completed", String::new(), true),
@@ -886,7 +886,7 @@ mod tests {
 
     fn kwp_def() -> AdaptationDef {
         let p = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../../crates/opentune-adaptation/tests/fixtures/kwp-sim.json");
+            .join("../../crates/opentune-diag/tests/fixtures/kwp-sim.json");
         AdaptationDef::from_json(&std::fs::read_to_string(p).unwrap()).unwrap()
     }
 

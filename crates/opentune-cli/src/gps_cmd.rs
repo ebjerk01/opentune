@@ -3,7 +3,7 @@
 //! and the NMEA line counters. The same source plugs into `opentune log
 //! --gps`. See docs/LIVE-LOGGING.md (GPS channels).
 use anyhow::{anyhow, bail, Result};
-use opentune_gps::{GpsFeed, GpsReader, GpsSnapshot, ReplayFeed};
+use opentune_telemetry::gps::{GpsFeed, GpsReader, GpsSnapshot, ReplayFeed};
 use std::io::Write;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
@@ -18,7 +18,7 @@ pub struct GpsArgs {
     #[arg(long)]
     list_ports: bool,
     /// Baud rate for a UART receiver (USB CDC-ACM ignores it).
-    #[arg(long, default_value_t = opentune_gps::DEFAULT_BAUD)]
+    #[arg(long, default_value_t = opentune_telemetry::gps::DEFAULT_BAUD)]
     baud: u32,
     /// Rows to print (default: every epoch of a file, 10 from a port).
     #[arg(long)]
@@ -66,7 +66,7 @@ fn row(out: &mut dyn Write, i: usize, s: &GpsSnapshot) -> std::io::Result<()> {
 
 pub fn run(a: GpsArgs) -> Result<()> {
     if a.list_ports {
-        let ports = opentune_gps::list_ports();
+        let ports = opentune_telemetry::gps::list_ports();
         if ports.is_empty() {
             println!("no serial ports found");
         }

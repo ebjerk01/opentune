@@ -1,6 +1,6 @@
 //! The definition pack picker: choose the definition file an engine runs on
 //! (coding, adaptation, service, logger, modules, controller) from a loaded
-//! [definition pack](opentune_packs) instead of browsing for it. It shows
+//! [definition pack](opentune_data::packs) instead of browsing for it. It shows
 //! which pack (id, version) a definition came from and whether the pack
 //! loaded cleanly. As the webview app's `pack-picker.js` + `packs.rs`.
 //!
@@ -11,10 +11,10 @@ use crate::host::{DataRoot, Host, JobHandle};
 use crate::icons;
 use crate::theme::{self, font, MONO_MEDIUM};
 use eframe::egui::{self, RichText, Ui};
-use opentune_packs::{discover, load_pack, Kind, Pack};
+use opentune_data::packs::{discover, load_pack, Kind, Pack};
 use std::path::{Path, PathBuf};
 
-pub use opentune_packs::Kind as PackKind;
+pub use opentune_data::packs::Kind as PackKind;
 
 /// One definition offered by a pack.
 #[derive(Clone, Debug, PartialEq, Eq)]

@@ -1,0 +1,41 @@
+# opentune-containers — flash-container decode/repack (`container`) and the
+# Mercedes CBF diagnostic-description parser (`cbf`), consolidated.
+[package]
+name = "opentune-containers"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+rust-version.workspace = true
+publish = false
+description = "Automotive container formats: VAG/Ford/BMW flash containers (FRF, ODX/ODX-F, SGO, VBF, BMW SWE) in the `container` module and the Mercedes CBF diagnostic-description parser in the `cbf` module."
+
+[[bin]]
+name = "opentune-cbf"
+path = "src/bin/opentune-cbf.rs"
+
+[dependencies]
+# -- container --
+# Pure-Rust AES block primitive. CBC chaining is implemented in this crate so we
+# avoid the extra `cbc` dependency. 0.8.4 (2023-06-20) is the stable RustCrypto line.
+aes = "0.8.4"
+# Small, pull-free XML DOM reader (already used elsewhere in OpenTune for XDF).
+roxmltree = "0.20.0"
+# DEFLATE for ZIP members inside FRF containers (FRF decrypts to a ZIP archive),
+# and single-member gzip in BMW SWE file-container members.
+flate2 = "1"
+# CRC-16/ARC and CRC-32/ISO-HDLC helpers for BMW SWE checksum verification.
+# Shared, single implementation (no local copy); opentune-checksum depends only
+# on opentune-core, so there is no dependency cycle back to this crate.
+opentune-checksum = { path = "../opentune-checksum" }
+# bzip2 for BMW SWE file-container members (incl. concatenated multi-stream via
+# read::MultiBzDecoder). Default features select the pure-Rust `libbz2-rs-sys`
+# backend, so NO C (`bzip2-sys`/`cc`) is compiled and the native frontend still
+# cross-compiles to x86_64-pc-windows-gnullvm and aarch64-apple-darwin.
+# Pinned =0.6.1 (released 2025-10-16), MIT OR Apache-2.0.
+bzip2 = "=0.6.1"
+# -- cbf --
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }

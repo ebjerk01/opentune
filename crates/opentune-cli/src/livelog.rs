@@ -1,10 +1,10 @@
 //! Run-length and reconnect flags shared by `log` and `obd read`, mapped onto
 //! [`opentune_core::resilient`] (the loop both commands run on), and the
-//! `--trigger` / `--split` output layer ([`opentune_logdef::trigger`]).
+//! `--trigger` / `--split` output layer ([`opentune_definitions::logdef::trigger`]).
 use anyhow::{anyhow, bail, Context, Result};
 use clap::Args;
 use opentune_core::resilient::{ReconnectPolicy, RunLimits, RunReport};
-use opentune_logdef::{TriggerCsvWriter, TriggerOutput, TriggerReport, TriggerSet};
+use opentune_definitions::logdef::{TriggerCsvWriter, TriggerOutput, TriggerReport, TriggerSet};
 use std::cell::RefCell;
 use std::io::Write;
 use std::path::{Path, PathBuf};

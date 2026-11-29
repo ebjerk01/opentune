@@ -1,0 +1,38 @@
+[package]
+name = "opentune-diag"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+# 1.82 (workspace): the diaglog module uses `Option::is_none_or` (1.82); the
+# other modules were 1.75 but are a subset. 1.82 keeps clippy's is_none_or
+# migration active (map_or(true, _) -> is_none_or) while the 1.87/1.88 API
+# lints (is_multiple_of, as_chunks) stay suppressed, matching the moved code.
+rust-version.workspace = true
+publish = false
+description = "OpenTune diagnostics domain in six modules: local diagnostics log (diaglog), coding-label sets (coding), adaptation + actuator tests (adaptation), offline ECU-file scanner (scan), full-vehicle module scan (autoscan) and service-function scripts (servicefn)."
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+anyhow = { workspace = true }
+clap = { workspace = true }
+memchr = "2"
+# coding reads EcuFlash-style XML descriptors with roxmltree.
+roxmltree = "0.20.0"
+opentune-core = { path = "../opentune-core" }
+# scan: structural fingerprints + VIN decoding.
+opentune-checksum = { path = "../opentune-checksum" }
+opentune-vin = { path = "../opentune-vin" }
+# autoscan: DTC decoding for the stored-fault sweep.
+opentune-dtc = { path = "../opentune-dtc" }
+
+[dev-dependencies]
+# coding / adaptation / autoscan / servicefn are tested against the simulated ECU.
+opentune-udssim = { path = "../opentune-udssim" }
+
+# The prototype standalone scanner runner (formerly opentune-scan's src/main.rs).
+[[bin]]
+name = "opentune-scan"
+path = "src/scan/main.rs"

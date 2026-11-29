@@ -2,9 +2,9 @@
 //! service functions, OBD, CAN capture) driven over the `vcar` driver exactly
 //! the way the apps drive a real adapter — one driver open per module address,
 //! the core ISO-TP stack in between.
-use opentune_autoscan::{ModuleAddr, Protocol, VehicleModules};
 use opentune_core::obd::{self, ObdSession};
 use opentune_core::{ConnectConfig, CoreDiag, Interface, MonitorOpts, RawDiag};
+use opentune_diag::autoscan::{ModuleAddr, Protocol, VehicleModules};
 use opentune_driver_vcar::{
     engine_state, monitor, shared_vehicle, test_security_key, Profile, SharedVehicle, VcarDriver,
     Vehicle,
@@ -54,12 +54,15 @@ fn demo_modules() -> VehicleModules {
     VehicleModules::from_json(&pack_file("modules/vcar-demo.json")).unwrap()
 }
 
-fn scan_all(car: &SharedVehicle, mods: &VehicleModules) -> Vec<opentune_autoscan::ModuleResult> {
+fn scan_all(
+    car: &SharedVehicle,
+    mods: &VehicleModules,
+) -> Vec<opentune_diag::autoscan::ModuleResult> {
     mods.modules
         .iter()
         .map(|m| {
             with_diag(car, (m.req_id, m.resp_id), |d| {
-                opentune_autoscan::scan_module(d, m)
+                opentune_diag::autoscan::scan_module(d, m)
             })
         })
         .collect()
@@ -155,7 +158,7 @@ fn clearing_one_module_clears_only_that_module() {
         protocol: Protocol::Uds,
     };
     let mut d = opener(ABS);
-    let r = opentune_autoscan::clear_module(&mut CoreDiag::new(d.diag().unwrap(), 100), &abs);
+    let r = opentune_diag::autoscan::clear_module(&mut CoreDiag::new(d.diag().unwrap(), 100), &abs);
     assert!(r.cleared, "{:?}", r.error);
     drop(d);
 
@@ -188,7 +191,7 @@ fn clearing_one_module_clears_only_that_module() {
 
 #[test]
 fn gearbox_coding_read_write_read_back() {
-    use opentune_coding::{get, read_coding, set, write_coding, CodingDef, WriteOptions};
+    use opentune_diag::coding::{get, read_coding, set, write_coding, CodingDef, WriteOptions};
     let car = private_car();
     let def = CodingDef::from_json(&pack_file("coding/gearbox.json")).unwrap();
     def.validate().unwrap();
@@ -223,7 +226,7 @@ fn gearbox_coding_read_write_read_back() {
 
 #[test]
 fn adaptation_routine_needs_the_right_target() {
-    use opentune_adaptation::{
+    use opentune_diag::adaptation::{
         read_value, run_actuator_test, run_routine, write_value, AdaptationDef, RoutineOp,
         WriteOptions,
     };
@@ -286,7 +289,7 @@ fn adaptation_routine_needs_the_right_target() {
 
 #[test]
 fn airbag_writes_need_the_test_security_key() {
-    use opentune_servicefn::{run_script, RunOptions, ServiceScript};
+    use opentune_diag::servicefn::{run_script, RunOptions, ServiceScript};
     let car = private_car();
     let mask = Profile::demo().security.xor_mask;
 
@@ -330,7 +333,7 @@ fn airbag_writes_need_the_test_security_key() {
 
 #[test]
 fn unsecured_service_scripts_run() {
-    use opentune_servicefn::{run_script, RunOptions, ServiceScript};
+    use opentune_diag::servicefn::{run_script, RunOptions, ServiceScript};
     let car = private_car();
     let opts = RunOptions {
         dry_run: false,
@@ -413,7 +416,9 @@ fn engine_option_and_capabilities() {
 
 #[test]
 fn candump_capture_produces_engine_consistent_frames() {
-    use opentune_candump::{run_capture, CaptureParams, CaptureStats, Format, FrameWriter};
+    use opentune_telemetry::candump::{
+        run_capture, CaptureParams, CaptureStats, Format, FrameWriter,
+    };
     use std::sync::atomic::AtomicBool;
     use std::time::Duration;
 
@@ -472,7 +477,7 @@ fn candump_capture_produces_engine_consistent_frames() {
 
 #[test]
 fn demo_pack_matches_the_virtual_car() {
-    let pack = opentune_packs::load_pack(&pack_dir()).unwrap();
+    let pack = opentune_data::packs::load_pack(&pack_dir()).unwrap();
     assert!(pack.report.is_clean(), "{:?}", pack.report.notes);
     assert_eq!(pack.coding.len(), 6);
     assert_eq!(pack.adaptation.len(), 6);
@@ -531,8 +536,8 @@ fn demo_pack_matches_the_virtual_car() {
         .unwrap();
         let addr = (hex(&j["req_id"]), hex(&j["resp_id"]));
         let c = with_diag(&car, addr, |d| {
-            opentune_coding::read_coding(d, def).unwrap()
+            opentune_diag::coding::read_coding(d, def).unwrap()
         });
-        opentune_coding::decode(def, &c).unwrap();
+        opentune_diag::coding::decode(def, &c).unwrap();
     }
 }

@@ -15,7 +15,7 @@
 //! The directory is small (tens of files), so it is re-read per call: edits to
 //! the JSON show up without restarting the app.
 
-use opentune_db::{Database, UnitSummary};
+use opentune_data::db::{Database, UnitSummary};
 use serde_json::Value;
 use std::path::{Path, PathBuf};
 

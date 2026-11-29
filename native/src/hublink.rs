@@ -159,7 +159,7 @@ impl HubAdapter {
         );
         // The transport is part of the confirmed target: a cable that cannot
         // carry it is refused here, before anything opens.
-        use opentune_adaptation::kwp::{KLINE_DRIVERS, TP20_DRIVERS};
+        use opentune_diag::adaptation::kwp::{KLINE_DRIVERS, TP20_DRIVERS};
         match target.transport {
             Transport::IsoTp => Ok(key),
             Transport::Tp20 { addr } => {
@@ -416,9 +416,9 @@ impl AdapterAccess for HubAdapter {
         if let Some(bad) = spec.filter_ids.iter().find(|&&id| id > 0x1FFF_FFFF) {
             return Err(format!("filter id {bad:X} is larger than 29 bits"));
         }
-        let format: opentune_candump::Format = spec.format.parse()?;
+        let format: opentune_telemetry::candump::Format = spec.format.parse()?;
         let baud = (cfg.baud != 0).then(|| cfg.baud.to_string());
-        let opts = opentune_candump::monitor_opts(
+        let opts = opentune_telemetry::candump::monitor_opts(
             Some(cfg.port.as_str()).filter(|p| !p.trim().is_empty()),
             baud.as_deref(),
             Some(cfg.bus.as_str()).filter(|b| !b.trim().is_empty()),

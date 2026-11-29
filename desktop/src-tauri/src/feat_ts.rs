@@ -27,19 +27,21 @@
 //!
 //! Value formatting, per-constant diffs, UI value parsing and the JSON shapes
 //! of an INI summary / constant / axis / load report live in
-//! [`opentune_tsini::present`], shared with other front ends.
+//! [`opentune_aftermarket::tsini::present`], shared with other front ends.
 
 use crate::adapter::AdapterHub;
 // The pure presentation helpers; the formerly public ones this module still
 // uses keep their old paths.
-use opentune_tsini::present::{axis_json, const_meta, ini_summary, report_json, value_json};
-pub use opentune_tsini::present::{diff_rows, parse_value};
-use opentune_tsini::value::range_issues;
-use opentune_tsini::{
+use opentune_aftermarket::tsini::present::{
+    axis_json, const_meta, ini_summary, report_json, value_json,
+};
+pub use opentune_aftermarket::tsini::present::{diff_rows, parse_value};
+use opentune_aftermarket::tsini::value::range_issues;
+use opentune_aftermarket::tsini::{
     decode_channels, load_ini, normalize_signature, ChannelKind, Ini, IniOptions, Kind, Msq,
     MsqLoadOptions, MsqMeta, Tune, Value as TsValue,
 };
-use opentune_tsproto::{
+use opentune_aftermarket::tsproto::{
     plan_write, write_tune, Client, ClientOptions, Framing, Port, SerialPort, SimEcu, SimOptions,
     WriteAuth, WriteOptions,
 };

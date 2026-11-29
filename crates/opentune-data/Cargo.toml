@@ -1,0 +1,20 @@
+[package]
+name = "opentune-data"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+rust-version.workspace = true
+publish = false
+description = "OpenTune's data layer in two modules: the control-unit reference database (db) and versioned definition packs (packs)."
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+thiserror = { workspace = true }
+opentune-checksum = { path = "../opentune-checksum" }
+opentune-core = { path = "../opentune-core" }
+opentune-diag = { path = "../opentune-diag" }
+opentune-definitions = { path = "../opentune-definitions" }
+opentune-drivetrain = { path = "../opentune-drivetrain" }

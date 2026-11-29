@@ -1,7 +1,7 @@
 # Flashing Notes — Bosch EDC16 / EDC17 (VAG), end to end
 
 > The container-driven **UDS module flash** (`opentune flash --uds-module`,
-> `opentune_flash::module`) is described in [FLASHING.md](FLASHING.md).
+> `opentune_flashing::flash::module`) is described in [FLASHING.md](FLASHING.md).
 
 This is the real, step-by-step sequence an OpenTune driver runs to reflash a
 Bosch EDC16 (KWP2000) or EDC17 (UDS) engine ECU on a VAG vehicle, mapped to the
@@ -28,11 +28,11 @@ concepts summarised here.
 
 ---
 
-## 0. Preconditions (enforced by `opentune-flash`)
+## 0. Preconditions (enforced by `opentune-flashing`)
 
-A driver never flashes directly from the app. `opentune-flash::flash_calibration`
+A driver never flashes directly from the app. `opentune_flashing::flash::flash_calibration`
 wraps every write with: **voltage gate → verified backup read → write →
-read-back verify** (`crates/opentune-flash/src/lib.rs`). So before any of the
+read-back verify** (`crates/opentune-flashing/src/flash/mod.rs`). So before any of the
 UDS/KWP services below run:
 
 1. **Battery/supply voltage** is checked (`Interface::battery_millivolts`,
@@ -88,7 +88,7 @@ detects this and skips sending a key.
 > each driver's `write_memory`/read path. Full details and the driver hook are in
 > [SEEDKEY.md](SEEDKEY.md). VW_Flash, by contrast, executes the **SA2** bytecode
 > script (found in the car's ODX container) against the seed; OpenTune's
-> `opentune-sa2` runs such a script too, but only one the user supplies — from
+> `opentune-security` runs such a script too, but only one the user supplies — from
 > their own container (`opentune seedkey sa2 --container`, or `--seedkey
 > sa2:@file`). OpenTune distributes no script.
 
@@ -181,7 +181,7 @@ operations.
 
 UDS: `UdsClient::ecu_reset(kind)` with `kind = 0x01` (`hardReset`). KWP:
 `0x11`. The ECU reboots into the normal application running the new
-calibration. After reset the driver (via `opentune-flash`) re-reads the region
+calibration. After reset the driver (via `opentune-flashing`) re-reads the region
 and compares it to what was written (**read-back verify**).
 
 ---

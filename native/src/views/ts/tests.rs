@@ -5,7 +5,7 @@
 use super::*;
 use crate::host::DiagTarget;
 use crate::views::coding::simkit::{Bus, Fixture};
-use opentune_tsproto::{Port, SimEcu, SimEvent, SimOptions};
+use opentune_aftermarket::tsproto::{Port, SimEcu, SimEvent, SimOptions};
 use std::sync::Mutex;
 
 const DEMO: &str = concat!(

@@ -1,0 +1,27 @@
+[package]
+name = "opentune-definitions"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+rust-version.workspace = true
+publish = false
+description = "OpenTune definition importers + log/map tooling in five modules: ASAM A2L (a2l), TunerPro XDF (xdf), WinOLS .ols (ols), RomRaider-style logger.xml live-data defs (logdef) and the single-image map finder (mapfind)."
+
+[dependencies]
+serde = { workspace = true }
+serde_json = { workspace = true }
+# roxmltree 0.20.0 (2023-12-29): small pull-free DOM reader (xdf, logdef).
+roxmltree = "0.20.0"
+opentune-core = { path = "../opentune-core" }
+# logdef's GPS channels (src/logdef/gps.rs) and the Log viewer parser used by
+# its resilient-log tests. Parser/replay only, no serial reader.
+opentune-telemetry = { path = "../opentune-telemetry", default-features = false }
+
+[dev-dependencies]
+# logdef / coding-style tests drive the simulated ECU; mapfind tests need JSON.
+opentune-udssim = { path = "../opentune-udssim" }
+# float_roundtrip makes the deserializer parse f64 back to the exact bits serde
+# serialized, so logdef's strict round-trip test holds for scaling factors.
+serde_json = { workspace = true, features = ["float_roundtrip"] }

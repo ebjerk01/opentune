@@ -12,8 +12,8 @@ description = "Portable tune recipes: anchored patches captured from a stock/tun
 opentune-core = { path = "../opentune-core" }
 opentune-checksum = { path = "../opentune-checksum" }
 opentune-attest = { path = "../opentune-attest" }
-opentune-flash = { path = "../opentune-flash" }
-opentune-scan = { path = "../opentune-scan" }
+opentune-flashing = { path = "../opentune-flashing" }
+opentune-diag = { path = "../opentune-diag" }
 serde.workspace = true
 serde_json.workspace = true
 

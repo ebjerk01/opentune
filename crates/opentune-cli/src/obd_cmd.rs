@@ -478,7 +478,7 @@ impl<W: std::io::Write> LogJob for ObdJob<W> {
             {
                 let line = obd::live_log_line(
                     ts,
-                    opentune_logdef::LINK_PARAM_ID,
+                    opentune_definitions::logdef::LINK_PARAM_ID,
                     "Link status",
                     "",
                     "",
@@ -868,9 +868,15 @@ mod tests {
             .map(|r| r[4])
             .collect();
         assert_eq!(rpm, ["1800", "1800", "", "", "1800", "1800"]);
-        let log =
-            opentune_logview::parse(&csv, &opentune_logview::ParseOptions::default()).unwrap();
-        assert_eq!(log.format, opentune_logview::LogFormat::OpentuneLong);
+        let log = opentune_telemetry::logview::parse(
+            &csv,
+            &opentune_telemetry::logview::ParseOptions::default(),
+        )
+        .unwrap();
+        assert_eq!(
+            log.format,
+            opentune_telemetry::logview::LogFormat::OpentuneLong
+        );
         let names: Vec<&str> = log.channels.iter().map(|c| c.name.as_str()).collect();
         assert!(names.contains(&"Engine speed") && names.contains(&"Vehicle speed"));
         assert!(log

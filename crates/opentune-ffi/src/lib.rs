@@ -663,12 +663,18 @@ pub fn flash(path: String, addr: String, data: Vec<u8>, min_mv: u32) -> Result<F
     let addr = parse_u32(&addr)?;
     let region = MemoryRegion::new(addr, data.len() as u32);
     let mut drv = open_file(&path)?;
-    let safety = opentune_flash::SafetyConfig {
+    let safety = opentune_flashing::flash::SafetyConfig {
         min_millivolts: min_mv,
         ..Default::default()
     };
-    let rep = opentune_flash::flash_calibration(drv.as_mut(), region, &data, &safety, &mut |_| {})
-        .map_err(OpenTuneError::op)?;
+    let rep = opentune_flashing::flash::flash_calibration(
+        drv.as_mut(),
+        region,
+        &data,
+        &safety,
+        &mut |_| {},
+    )
+    .map_err(OpenTuneError::op)?;
     Ok(FlashReport {
         bytes_written: rep.bytes_written as u64,
         battery_mv: rep.battery_millivolts,

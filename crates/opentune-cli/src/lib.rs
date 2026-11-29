@@ -66,7 +66,7 @@ mod util;
 pub use cli::ConnectArgs;
 pub use context::CliContext;
 /// The seed/key definitions loader ([`CliConfig::seedkey_loader`]).
-pub use opentune_seedkey_loader as seedkey_loader;
+pub use opentune_security::seedkey_loader;
 
 /// Looks up an extra seed-key handler by id (the `--seedkey` value).
 pub type SeedKeyResolver = fn(&str) -> Option<Box<dyn opentune_core::protocol::seedkey::SeedKey>>;
@@ -112,7 +112,7 @@ pub struct CliConfig {
     /// provider(s) (see `docs/SEEDKEY-LOADER.md`). `None` (the default) keeps
     /// the loader off; the `--seedkey-defs` / `--seedkey-provider` flags, when
     /// given, take precedence.
-    pub seedkey_loader: Option<opentune_seedkey_loader::LoaderConfig>,
+    pub seedkey_loader: Option<opentune_security::seedkey_loader::LoaderConfig>,
 }
 
 impl Default for CliConfig {
@@ -242,8 +242,8 @@ where
 fn seedkey_loader(
     m: &clap::ArgMatches,
     cfg: &CliConfig,
-) -> anyhow::Result<Option<opentune_seedkey_loader::Loader>> {
-    use opentune_seedkey_loader::{Loader, LoaderConfig, ProviderSpec};
+) -> anyhow::Result<Option<opentune_security::seedkey_loader::Loader>> {
+    use opentune_security::seedkey_loader::{Loader, LoaderConfig, ProviderSpec};
     let defs = m.get_one::<std::path::PathBuf>("seedkey_defs").cloned();
     let provs: Vec<String> = m
         .get_many::<String>("seedkey_provider")
