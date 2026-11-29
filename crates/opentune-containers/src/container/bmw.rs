@@ -35,7 +35,7 @@
 //!
 //! * `UNCOMPRESSED` → stored bytes; source and target ranges must be equal in length.
 //! * `COMPRESSED` with no method, or `nrv`/`ucl`/`nrv2b` → UCL NRV2B
-//!   ([`crate::nrv2b`]); `gz`/`gzip` → gzip.
+//!   ([`crate::container::nrv2b`]); `gz`/`gzip` → gzip.
 //! * The decoded length is compared with the target range. Public tools
 //!   disagree on that relation for compressed segments, so a mismatch is
 //!   reported and the segment is **not** marked flash-ready.
@@ -48,9 +48,9 @@
 //! Sources and their licences: `docs/BMW-CONTAINERS.md` and `docs/PRIOR-ART.md`.
 //! Validation state: **synthetic-tested** only (no real BMW file was used).
 
-use crate::error::{Error, Result};
-use crate::frf::{ContainerKind, Unpacked};
-use crate::{Compression, Segment, SegmentSource};
+use crate::container::error::{Error, Result};
+use crate::container::frf::{ContainerKind, Unpacked};
+use crate::container::{Compression, Segment, SegmentSource};
 use opentune_checksum::{crc16_arc, crc32};
 
 /// Per-segment output cap for NRV2B / gzip (bounds a decompression bomb).
@@ -585,8 +585,8 @@ fn decode_segment(fs: &FlashSegment, bin: &[u8]) -> Segment {
     };
     let decoded = match codec {
         SegmentCodec::Stored => Ok(raw.to_vec()),
-        SegmentCodec::Nrv2b => crate::nrv2b::decompress_nrv2b_8(raw, MAX_SEGMENT_OUTPUT),
-        SegmentCodec::Gzip => crate::compress::decompress_gzip(raw, MAX_SEGMENT_OUTPUT),
+        SegmentCodec::Nrv2b => crate::container::nrv2b::decompress_nrv2b_8(raw, MAX_SEGMENT_OUTPUT),
+        SegmentCodec::Gzip => crate::container::compress::decompress_gzip(raw, MAX_SEGMENT_OUTPUT),
     };
     match decoded {
         Err(e) => {
@@ -998,8 +998,8 @@ fn unpack_file_container(descriptor: SweDescriptor, bin: &[u8]) -> Result<BmwSwe
         let budget = MAX_TOTAL_UNPACKED.saturating_sub(total_unpacked);
         let decoded = match codec {
             MemberCodec::Stored => Ok(stored.to_vec()),
-            MemberCodec::Gzip => crate::compress::decompress_gzip(stored, budget),
-            MemberCodec::Bzip2 => crate::compress::decompress_bzip2(stored, budget),
+            MemberCodec::Gzip => crate::container::compress::decompress_gzip(stored, budget),
+            MemberCodec::Bzip2 => crate::container::compress::decompress_bzip2(stored, budget),
         };
         match decoded {
             Ok(data) => {

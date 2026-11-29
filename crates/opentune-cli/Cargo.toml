@@ -37,8 +37,7 @@ opentune-definitions = { path = "../opentune-definitions" }
 opentune-data = { path = "../opentune-data" }
 opentune-vin = { path = "../opentune-vin" }
 opentune-diag = { path = "../opentune-diag" }
-opentune-container = { path = "../opentune-container" }
-opentune-cbf = { path = "../opentune-cbf" }
+opentune-containers = { path = "../opentune-containers" }
 opentune-udssim = { path = "../opentune-udssim" }
 opentune-attest = { path = "../opentune-attest" }
 opentune-telemetry = { path = "../opentune-telemetry" }

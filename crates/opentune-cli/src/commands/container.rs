@@ -2,8 +2,8 @@
 //! containers (VAG ones with caller-supplied keys).
 use crate::cli::SgoCipherArg;
 use anyhow::{anyhow, bail, Context, Result};
-use opentune_container::bmw::{self, ProcessClass, SweName};
-use opentune_container::{BlockCipher, InputFormat, Keys, SgoCipher, Unpacked};
+use opentune_containers::container::bmw::{self, ProcessClass, SweName};
+use opentune_containers::container::{BlockCipher, InputFormat, Keys, SgoCipher, Unpacked};
 use std::path::{Path, PathBuf};
 
 /// Parsed flags for `container unpack`, grouped to keep the dispatcher tidy.
@@ -51,7 +51,7 @@ struct SwePair {
 /// `Ok(None)` = not a BMW SWE. A CAFD `.caf` file is refused here.
 fn locate_swe(input: &Path, bytes: &[u8], pair: Option<&Path>) -> Result<Option<SwePair>> {
     let name = SweName::parse(&file_name(input));
-    let is_xml = opentune_container::detect(bytes) == InputFormat::BmwSweXml;
+    let is_xml = opentune_containers::container::detect(bytes) == InputFormat::BmwSweXml;
     if let Some(n) = &name {
         if n.class == ProcessClass::Cafd || n.kind == "caf" {
             bail!(
@@ -159,7 +159,7 @@ pub fn container_unpack(args: ContainerUnpackArgs) -> Result<()> {
         }
         None => {
             let keys = build_container_keys(&args)?;
-            opentune_container::unpack(&bytes, &keys)
+            opentune_containers::container::unpack(&bytes, &keys)
                 .map_err(|e| anyhow!("decode {}: {e}", args.input.display()))?
         }
     };
@@ -253,7 +253,7 @@ pub fn container_unpack(args: ContainerUnpackArgs) -> Result<()> {
     }
 
     if let Some(path) = &args.flat {
-        let img = opentune_container::flatten(&unpacked.segments, fill)
+        let img = opentune_containers::container::flatten(&unpacked.segments, fill)
             .map_err(|e| anyhow!("flat image: {e}"))?;
         std::fs::write(path, &img.data).with_context(|| format!("write {}", path.display()))?;
         println!(
@@ -292,7 +292,10 @@ pub fn container_identify(input: &Path, pair: Option<&Path>) -> Result<()> {
         }
     };
     let Some(p) = swe else {
-        println!("Format    : {:?}", opentune_container::detect(&bytes));
+        println!(
+            "Format    : {:?}",
+            opentune_containers::container::detect(&bytes)
+        );
         println!("Size      : {} bytes", bytes.len());
         println!("(content sniffing; run `container unpack` to decode)");
         return Ok(());

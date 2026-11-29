@@ -6,7 +6,7 @@
 //! self-contained reader handles just those two, via the central directory, and
 //! keeps the crate free of a heavier ZIP dependency.
 
-use crate::error::{Error, Result};
+use crate::container::error::{Error, Result};
 use flate2::read::DeflateDecoder;
 use std::io::Read;
 

@@ -12,7 +12,7 @@
 //! appear. Size checks are strict: the DSG table must be 256 bytes and an AES
 //! key and IV must each be 16; a wrong size is refused.
 
-use crate::{crypto::BlockCipher, Error, Keys, Result, SgoCipher};
+use crate::container::{crypto::BlockCipher, Error, Keys, Result, SgoCipher};
 use std::path::PathBuf;
 
 /// Required length of an AES-128 key and of its CBC IV, in bytes.

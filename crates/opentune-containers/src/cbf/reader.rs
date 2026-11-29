@@ -12,8 +12,8 @@
 //! indirection and decodes the bytes as ISO-8859-10 (Latin-6), matching the
 //! original tool's text handling.
 
-use crate::error::Result;
-use crate::raf::Raf;
+use crate::cbf::error::Result;
+use crate::cbf::raf::Raf;
 
 /// Ceiling on any `Vec::with_capacity` hint derived from a count read out of the
 /// file. Counts in a CBF are 32-bit and attacker-controlled, so a hostile value

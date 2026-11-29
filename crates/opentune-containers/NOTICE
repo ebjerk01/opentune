@@ -1,3 +1,8 @@
+opentune-containers consolidates the former opentune-container and opentune-cbf
+crates. The container module's third-party attribution is in
+src/container/THIRD_PARTY.md; the cbf module's notice follows.
+
+--- opentune-cbf NOTICE ---
 opentune-cbf
 ============
 

@@ -16,7 +16,7 @@ serde = { workspace = true }
 serde_json = { workspace = true }
 opentune-core = { path = "../opentune-core" }
 # Decoded flash containers (VBF / ODX / FRF / SGO) feed the UDS module flasher.
-opentune-container = { path = "../opentune-container" }
+opentune-containers = { path = "../opentune-containers" }
 # EcuFlash import reuses the XDF linear-equation fitter
 # (opentune_definitions::xdf::math) so `toexpr` scalings import the same as XDF.
 opentune-definitions = { path = "../opentune-definitions" }

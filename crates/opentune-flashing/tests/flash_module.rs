@@ -1,7 +1,7 @@
 //! UDS module flashing end to end against the simulated flashable ECU
 //! (`opentune-udssim`), driven from a synthetic VBF container.
-use opentune_container::vbf::crc16_ccitt_false;
-use opentune_container::Keys;
+use opentune_containers::container::vbf::crc16_ccitt_false;
+use opentune_containers::container::Keys;
 use opentune_core::protocol::seedkey::SeedKey;
 use opentune_core::{Error, MemoryRegion};
 use opentune_flashing::flash::module::{

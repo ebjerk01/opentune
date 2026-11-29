@@ -18,7 +18,7 @@ fn ok_stdout(args: &[&str]) -> String {
 
 fn fixture_odx() -> String {
     PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-        .join("../opentune-container/tests/fixtures/synthetic-sa2.odx")
+        .join("../opentune-containers/tests/fixtures/synthetic-sa2.odx")
         .to_string_lossy()
         .into_owned()
 }

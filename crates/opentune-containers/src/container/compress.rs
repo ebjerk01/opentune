@@ -8,7 +8,7 @@
 //! they are NOT interchangeable, so each has its own function and the
 //! [`Compression`] selector records which one a container asked for.
 
-use crate::error::{Error, Result};
+use crate::container::error::{Error, Result};
 
 /// Upper bound on a decompressed block / declared output size. Flash segments are
 /// a few megabytes at most; this caps the *pre-allocation hint* derived from an
@@ -34,7 +34,7 @@ pub enum Compression {
     /// Legacy Simos signifier-byte compression (early Simos8-era blocks).
     LegacySimos,
     /// UCL NRV2B, 8-bit variant (BMW PSdZData SWE `COMPRESSED` segments).
-    /// See [`crate::nrv2b`].
+    /// See [`crate::container::nrv2b`].
     Nrv2b,
     /// gzip (BMW SWE segments whose `COMPRESSION-METHOD` is `gz`).
     Gzip,
@@ -70,7 +70,7 @@ impl Compression {
             Compression::LzssDq => decompress_lzss_dq(data, out_size),
             Compression::Lzz => decompress_lzz(data, out_size),
             Compression::LegacySimos => decompress_legacy_simos(data)?,
-            Compression::Nrv2b => crate::nrv2b::decompress_nrv2b_8(data, cap(out_size))?,
+            Compression::Nrv2b => crate::container::nrv2b::decompress_nrv2b_8(data, cap(out_size))?,
             Compression::Gzip => decompress_gzip(data, cap(out_size))?,
             Compression::Bzip2 => decompress_bzip2(data, cap(out_size))?,
         };

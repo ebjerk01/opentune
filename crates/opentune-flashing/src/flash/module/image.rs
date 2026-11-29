@@ -12,7 +12,9 @@
 //! bytes with a matching dataFormatIdentifier, and that encoder is not
 //! implemented. [`ModuleBlock::refusal`] says why.
 use crate::flash::policy::TargetIdentity;
-use opentune_container::{vbf::Vbf, Compression, Keys, Segment, SegmentSource, Unpacked};
+use opentune_containers::container::{
+    vbf::Vbf, Compression, Keys, Segment, SegmentSource, Unpacked,
+};
 use opentune_core::{Error, MemoryRegion, Result};
 
 /// How the container stored a block's bytes for the wire.
@@ -144,13 +146,13 @@ impl ModuleImage {
     /// Decode container bytes (VBF, ODX/ODX-F, FRF, SGO) with caller-supplied
     /// `keys`. A VBF keeps its header's erase table and
     /// `data_format_identifier`; the other formats go through
-    /// [`opentune_container::unpack`].
+    /// [`opentune_containers::container::unpack`].
     pub fn from_container_bytes(bytes: &[u8], keys: &Keys) -> Result<Self> {
-        if opentune_container::vbf::looks_like_vbf(bytes) {
+        if opentune_containers::container::vbf::looks_like_vbf(bytes) {
             let v = Vbf::parse(bytes).map_err(|e| Error::Config(format!("VBF: {e}")))?;
             return Ok(Self::from_vbf(&v));
         }
-        let u = opentune_container::unpack(bytes, keys)
+        let u = opentune_containers::container::unpack(bytes, keys)
             .map_err(|e| Error::Config(format!("container: {e}")))?;
         Ok(Self::from_unpacked(&u))
     }
@@ -207,7 +209,7 @@ impl ModuleImage {
     /// Blocks from any decoded container. ODX box codes become the part
     /// numbers the ECU must report.
     pub fn from_unpacked(u: &Unpacked) -> Self {
-        use opentune_container::ContainerKind;
+        use opentune_containers::container::ContainerKind;
         let source = match u.kind {
             ContainerKind::Odx => "odx",
             ContainerKind::OdxF => "odx-f",

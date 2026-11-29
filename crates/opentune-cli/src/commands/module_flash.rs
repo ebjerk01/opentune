@@ -6,7 +6,7 @@ use crate::cli::ConnectArgs;
 use crate::context::CliContext;
 use crate::util::parse_num;
 use anyhow::{anyhow, bail, Context, Result};
-use opentune_container::Keys;
+use opentune_containers::container::Keys;
 use opentune_core::{EcuId, MemoryRegion};
 use opentune_flashing::flash::module::{
     flash_module_on, plan_module_flash, ModuleFlashOptions, ModuleImage, ModulePhase,

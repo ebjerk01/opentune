@@ -6,9 +6,9 @@
 //! CFF header (which locates the ECU table, the string-pool size and the CTF
 //! block) and the CTF header (which holds one or more language string pools).
 
-use crate::error::{CbfError, Result};
-use crate::raf::Raf;
-use crate::reader::{clamp_off, read_bitflag_string, read_primitive, MAX_PREALLOC};
+use crate::cbf::error::{CbfError, Result};
+use crate::cbf::raf::Raf;
+use crate::cbf::reader::{clamp_off, read_bitflag_string, read_primitive, MAX_PREALLOC};
 
 /// Size of the fixed stub header at the very start of the file.
 pub const STUB_HEADER_SIZE: usize = 0x410;
@@ -173,7 +173,7 @@ impl CtfLanguage {
             let string_offset = clamp_off(reader.read_i32()?);
             reader.seek(table_offset.saturating_add(string_offset));
             let bytes = reader.read_cstr_bytes()?;
-            self.strings.push(crate::reader::decode_string(&bytes));
+            self.strings.push(crate::cbf::reader::decode_string(&bytes));
         }
         Ok(())
     }

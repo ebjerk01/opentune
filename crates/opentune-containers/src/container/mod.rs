@@ -28,7 +28,7 @@
 //! ## Quick start
 //!
 //! ```no_run
-//! use opentune_container::{unpack, Keys, crypto::BlockCipher};
+//! use opentune_containers::container::{unpack, Keys, crypto::BlockCipher};
 //!
 //! let frf_bytes = std::fs::read("flash.frf").unwrap();
 //! let keys = Keys {
@@ -236,7 +236,7 @@ pub fn unpack(bytes: &[u8], keys: &Keys) -> Result<Unpacked> {
         InputFormat::Vbf => Ok(vbf::Vbf::parse(bytes)?.into_unpacked()),
         InputFormat::BmwSweXml => Err(Error::Unsupported(
             "this is a BMW SWE .xml descriptor; its flash data is in the matching .bin — \
-             decode the pair (opentune_container::bmw::unpack_pair, or `opentune container \
+             decode the pair (opentune_containers::container::bmw::unpack_pair, or `opentune container \
              unpack`, which finds the sibling file)"
                 .into(),
         )),

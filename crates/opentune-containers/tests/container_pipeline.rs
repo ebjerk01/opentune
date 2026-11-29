@@ -5,10 +5,10 @@
 //! SGO path, round-trips exactly. Validation against real FRF/ODX/SGO samples is
 //! pending (none were available on the ECU share at build time).
 
-use opentune_container::compress::compress_lzss10;
-use opentune_container::crypto::{aes128_cbc_encrypt, BlockCipher};
-use opentune_container::zip::write_stored;
-use opentune_container::{detect, frf, unpack, ContainerKind, InputFormat, Keys};
+use opentune_containers::container::compress::compress_lzss10;
+use opentune_containers::container::crypto::{aes128_cbc_encrypt, BlockCipher};
+use opentune_containers::container::zip::write_stored;
+use opentune_containers::container::{detect, frf, unpack, ContainerKind, InputFormat, Keys};
 
 #[test]
 fn sa2_script_extracted_from_synthetic_odx_in_zip() {

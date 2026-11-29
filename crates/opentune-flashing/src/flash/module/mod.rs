@@ -469,7 +469,7 @@ pub(crate) fn image_hash(image: &ModuleImage, sel: &[usize]) -> String {
 
 /// The CRC-16/CCITT-FALSE the checksum routine record carries.
 pub fn block_crc16(data: &[u8]) -> u16 {
-    opentune_container::vbf::crc16_ccitt_false(data)
+    opentune_containers::container::vbf::crc16_ccitt_false(data)
 }
 
 /// The checksum routine's option record for `block`.

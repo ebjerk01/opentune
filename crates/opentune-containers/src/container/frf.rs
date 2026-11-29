@@ -1,17 +1,17 @@
 //! FRF container handling.
 //!
 //! An FRF (`*.frf`) is a ZIP archive obfuscated with the rolling-XOR stream
-//! cipher in [`crate::crypto::frf_xor`]. Decrypting it yields a ZIP whose
+//! cipher in [`crate::container::crypto::frf_xor`]. Decrypting it yields a ZIP whose
 //! members are an ODX/ODX-F document (plus any external `.bin` flash members)
 //! or one or more raw `.sgo` objects. Ported from `VW_Flash`
 //! `lib/extract_flash.py` (BSD-2) and `vag-tcu-tools` `core/frf.py` (MIT).
 //!
 //! The FRF key material (`frf.key`) is **caller-supplied**; this crate bundles none.
 
-use crate::crypto::{frf_xor, BlockCipher};
-use crate::error::{Error, Result};
-use crate::sgo::{self, SgoCipher};
-use crate::{odx, zip, Segment};
+use crate::container::crypto::{frf_xor, BlockCipher};
+use crate::container::error::{Error, Result};
+use crate::container::sgo::{self, SgoCipher};
+use crate::container::{odx, zip, Segment};
 use std::collections::HashMap;
 
 /// What a decoded FRF/ZIP turned out to contain.
@@ -147,7 +147,7 @@ fn contains(haystack: &[u8], needle: &[u8]) -> bool {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::zip::write_stored;
+    use crate::container::zip::write_stored;
 
     #[test]
     fn frf_wrap_unwrap_odx() {

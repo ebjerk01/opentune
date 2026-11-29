@@ -8,13 +8,13 @@
 //! freeze-frame environments), which the upstream tool uses for live diagnostic
 //! sessions and which are not needed to populate a DTC database.
 
-use crate::error::Result;
-use crate::header::{check_stub_header, CffHeader, CtfHeader, CtfLanguage, STUB_HEADER_SIZE};
-use crate::model::{
+use crate::cbf::error::Result;
+use crate::cbf::header::{check_stub_header, CffHeader, CtfHeader, CtfLanguage, STUB_HEADER_SIZE};
+use crate::cbf::model::{
     CbfFile, DiagService, Dtc, Ecu, EcuVariant, Protocol, ServiceType, VariantPattern,
 };
-use crate::raf::Raf;
-use crate::reader::{
+use crate::cbf::raf::Raf;
+use crate::cbf::reader::{
     clamp_off, read_bitflag_dump, read_bitflag_string, read_primitive, CaesarPrimitive, PoolTuple,
     MAX_PREALLOC,
 };

@@ -41,7 +41,7 @@ opentune-telemetry = { path = "../crates/opentune-telemetry" }
 opentune-haldex = { path = "../crates/opentune-haldex" }
 opentune-aftermarket = { path = "../crates/opentune-aftermarket" }
 opentune-sa2 = { path = "../crates/opentune-sa2" }
-opentune-container = { path = "../crates/opentune-container" }
+opentune-containers = { path = "../crates/opentune-containers" }
 opentune-vin = { path = "../crates/opentune-vin" }
 opentune-dtc = { path = "../crates/opentune-dtc" }
 opentune-recipe = { path = "../crates/opentune-recipe" }

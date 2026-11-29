@@ -198,12 +198,12 @@ fn load_script(a: &Sa2Args) -> Result<(Vec<u8>, String)> {
         bail!("give --script, --script-file or --container");
     };
     let bytes = std::fs::read(path).with_context(|| format!("read {}", path.display()))?;
-    let mut keys = opentune_container::Keys::default();
+    let mut keys = opentune_containers::container::Keys::default();
     if let Some(k) = &a.frf_key {
         keys.frf_key =
             Some(std::fs::read(k).with_context(|| format!("read frf key {}", k.display()))?);
     }
-    let unpacked = opentune_container::unpack(&bytes, &keys)
+    let unpacked = opentune_containers::container::unpack(&bytes, &keys)
         .map_err(|e| anyhow!("decode {}: {e}", path.display()))?;
     let scripts = unpacked.sa2_scripts;
     if scripts.is_empty() {

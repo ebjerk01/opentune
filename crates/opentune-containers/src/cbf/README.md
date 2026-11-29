@@ -23,24 +23,24 @@ database, and skipping them keeps the parser small and dependency-light.
 ## Usage
 
 ```rust
-let cbf = opentune_cbf::parse_file("ECU.cbf")?;
+let cbf = opentune_containers::cbf::parse_file("ECU.cbf")?;
 
 for ecu in &cbf.ecus {
     println!("{}: {} DTCs", ecu.qualifier, ecu.dtcs.len());
 }
 
 // Flat code→description records, ready to feed a DTC database:
-for entry in opentune_cbf::dtc_entries(&cbf) {
+for entry in opentune_containers::cbf::dtc_entries(&cbf) {
     println!("{}  {}", entry.code, entry.description);
 }
 
 // Or export the whole parsed model as JSON:
-let json = opentune_cbf::to_json(&cbf)?;
+let json = opentune_containers::cbf::to_json(&cbf)?;
 
 // Or a normalised per-ECU diagnostics view (identity + protocols, DTCs,
 // services classified by kind, variants, and explicit warnings for what the
 // parser does not reconstruct):
-for diag in opentune_cbf::diagnostics(&cbf) {
+for diag in opentune_containers::cbf::diagnostics(&cbf) {
     println!("{} services, {} warnings", diag.services.len(), diag.warnings.len());
 }
 ```
@@ -69,7 +69,7 @@ namespace rather than mixing them into the generic SAE table.
 Part of the root workspace:
 
 ```
-cargo test -p opentune-cbf
+cargo test -p opentune-containers
 ```
 
 ## Attribution / license

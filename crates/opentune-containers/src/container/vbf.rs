@@ -25,9 +25,9 @@
 //! VBF to a module (UDS `0x34`/`0x36`/`0x37` + security access) is a brick-risk
 //! operation handled, when implemented, behind the flash-safety policy.
 
-use crate::error::{Error, Result};
-use crate::frf::{ContainerKind, Unpacked};
-use crate::{Compression, Segment, SegmentSource};
+use crate::container::error::{Error, Result};
+use crate::container::frf::{ContainerKind, Unpacked};
+use crate::container::{Compression, Segment, SegmentSource};
 use std::collections::BTreeMap;
 
 // ---------------------------------------------------------------------------
@@ -617,7 +617,10 @@ mod tests {
         );
 
         assert!(looks_like_vbf(&raw));
-        assert_eq!(crate::detect(&raw), crate::InputFormat::Vbf);
+        assert_eq!(
+            crate::container::detect(&raw),
+            crate::container::InputFormat::Vbf
+        );
 
         let v = Vbf::parse(&raw).unwrap();
         assert_eq!(v.header.vbf_version.as_deref(), Some("2.3"));

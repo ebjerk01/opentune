@@ -6,11 +6,11 @@
 //! docs/BMW-CONTAINERS.md.
 
 use opentune_checksum::{crc16_arc, crc32};
-use opentune_container::bmw::{
+use opentune_containers::container::bmw::{
     self, is_ustar, CompressionStatus, ProcessClass, SegmentCheck, SweLayout, SweName,
 };
-use opentune_container::nrv2b::compress_nrv2b_8;
-use opentune_container::{
+use opentune_containers::container::nrv2b::compress_nrv2b_8;
+use opentune_containers::container::{
     detect, flatten, unpack, Compression, ContainerKind, InputFormat, Keys, SegmentSource,
 };
 use std::io::Write;
@@ -285,9 +285,9 @@ fn ustar_archive(members: &[(&str, &[u8])]) -> Vec<u8> {
         out.extend_from_slice(&h);
         out.extend_from_slice(data);
         let pad = (512 - data.len() % 512) % 512;
-        out.extend(std::iter::repeat(0).take(pad));
+        out.extend(std::iter::repeat_n(0, pad));
     }
-    out.extend(std::iter::repeat(0).take(1024)); // two zero blocks
+    out.extend(std::iter::repeat_n(0, 1024)); // two zero blocks
     out
 }
 

@@ -1,6 +1,6 @@
 //! Aggregated **diagnostic description** view over a parsed [`CbfFile`].
 //!
-//! [`parse_bytes`](crate::parse_bytes) returns the faithful on-disk model
+//! [`parse_bytes`](crate::cbf::parse_bytes) returns the faithful on-disk model
 //! ([`CbfFile`] → [`Ecu`] → pools). That model mirrors the container layout; it
 //! is not the shape most OpenTune callers want. This module normalises one ECU
 //! into a flat, self-describing [`CbfDiagnostics`] record:
@@ -40,7 +40,7 @@
 
 use serde::{Deserialize, Serialize};
 
-use crate::model::{CbfFile, DiagService, Dtc, Ecu, EcuVariant, Protocol, ServiceType};
+use crate::cbf::model::{CbfFile, DiagService, Dtc, Ecu, EcuVariant, Protocol, ServiceType};
 
 /// A normalised diagnostic description for a single ECU.
 ///
@@ -366,7 +366,7 @@ pub fn diagnostics(cbf: &CbfFile) -> Vec<CbfDiagnostics> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::model::{DiagService, Dtc, Ecu, EcuVariant, VariantPattern};
+    use crate::cbf::model::{DiagService, Dtc, Ecu, EcuVariant, VariantPattern};
 
     #[test]
     fn classify_prefers_type_field() {

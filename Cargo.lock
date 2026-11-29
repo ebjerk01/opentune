@@ -1115,15 +1115,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "opentune-cbf"
-version = "0.1.0"
-dependencies = [
- "serde",
- "serde_json",
- "thiserror 1.0.69",
-]
-
-[[package]]
 name = "opentune-checksum"
 version = "1.0.0-beta.1"
 dependencies = [
@@ -1141,9 +1132,8 @@ dependencies = [
  "opentune-aftermarket",
  "opentune-attest",
  "opentune-c167bsl",
- "opentune-cbf",
  "opentune-checksum",
- "opentune-container",
+ "opentune-containers",
  "opentune-core",
  "opentune-ctrldef",
  "opentune-data",
@@ -1180,14 +1170,17 @@ dependencies = [
 ]
 
 [[package]]
-name = "opentune-container"
-version = "0.1.0"
+name = "opentune-containers"
+version = "1.0.0-beta.1"
 dependencies = [
  "aes",
  "bzip2",
  "flate2",
  "opentune-checksum",
  "roxmltree",
+ "serde",
+ "serde_json",
+ "thiserror 1.0.69",
 ]
 
 [[package]]
@@ -1430,7 +1423,7 @@ dependencies = [
 name = "opentune-flashing"
 version = "1.0.0-beta.1"
 dependencies = [
- "opentune-container",
+ "opentune-containers",
  "opentune-core",
  "opentune-definitions",
  "opentune-driver-mock",

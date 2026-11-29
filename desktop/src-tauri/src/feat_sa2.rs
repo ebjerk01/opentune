@@ -6,7 +6,7 @@
 //! pasted as hex or assembler text, loaded from a file, or taken from the
 //! user's own flash container (FRF / ZIP / ODX / SGO, with the user's own FRF
 //! key file when the container is an encrypted FRF). The interpreter is
-//! `opentune-sa2`; container extraction is `opentune-container`.
+//! `opentune-sa2`; container extraction is `opentune-containers`.
 //!
 //! * [`sa2_load`] — read a script source and list the SA2 candidates in it.
 //! * [`sa2_inspect`] — disassembly rows + lints, and an optional seed → key
@@ -138,15 +138,15 @@ fn file_name(p: &str) -> String {
 
 fn from_container(path: &str, frf_key: Option<&str>) -> Result<Value, String> {
     let bytes = read_capped(path, MAX_CONTAINER, "container")?;
-    let mut keys = opentune_container::Keys::default();
+    let mut keys = opentune_containers::container::Keys::default();
     if let Some(k) = frf_key.map(str::trim).filter(|k| !k.is_empty()) {
         keys.frf_key = Some(read_capped(k, MAX_KEY_FILE, "FRF key file")?);
     }
     let needs_key = matches!(
-        opentune_container::detect(&bytes),
-        opentune_container::InputFormat::Frf
+        opentune_containers::container::detect(&bytes),
+        opentune_containers::container::InputFormat::Frf
     );
-    let unpacked = opentune_container::unpack(&bytes, &keys).map_err(|e| {
+    let unpacked = opentune_containers::container::unpack(&bytes, &keys).map_err(|e| {
         if needs_key && keys.frf_key.is_none() {
             format!(
                 "{}: not a plain ZIP / ODX / SGO, so it is read as an encrypted FRF — choose your FRF key file ({e})",
@@ -441,7 +441,7 @@ mod tests {
     // eor 0xFFFFFFFF; finish — key = NOT seed.
     const NOT_HEX: &str = "87 FF FF FF FF 4C";
     // loop 3 { rsl; bcc +5; eor 0x5A5A5A5A }; add 0x100; finish
-    // (the opentune-container synthetic ODX fixture's script).
+    // (the opentune-containers synthetic ODX fixture's script).
     const LOOPY: &str = "68 03 81 4A 05 87 5A 5A 5A 5A 49 93 00 00 01 00 4C";
 
     fn bench() -> BuildChannel {
@@ -535,10 +535,10 @@ mod tests {
         let v = load(None, Some(asm.display().to_string()), false, None).unwrap();
         assert_eq!(v["candidates"][0]["hex"], "87 FF FF FF FF 4C");
 
-        // The opentune-container synthetic ODX (a SECURITY block, method SA2).
+        // The opentune-containers synthetic ODX (a SECURITY block, method SA2).
         let odx = concat!(
             env!("CARGO_MANIFEST_DIR"),
-            "/../../crates/opentune-container/tests/fixtures/synthetic-sa2.odx"
+            "/../../crates/opentune-containers/tests/fixtures/synthetic-sa2.odx"
         );
         let v = load(None, Some(odx.into()), true, None).unwrap();
         assert_eq!(v["source"], "container");

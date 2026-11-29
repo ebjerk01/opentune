@@ -79,15 +79,15 @@ pub fn decode_part(part: String) -> Result<()> {
 
 /// `cbf`
 pub fn cbf(file: PathBuf, json: bool, dtcs: bool) -> Result<()> {
-    let cbf =
-        opentune_cbf::parse_file(&file).map_err(|e| anyhow!("parse {}: {e}", file.display()))?;
+    let cbf = opentune_containers::cbf::parse_file(&file)
+        .map_err(|e| anyhow!("parse {}: {e}", file.display()))?;
     if json {
         println!(
             "{}",
-            opentune_cbf::to_json(&cbf).map_err(|e| anyhow!("{e}"))?
+            opentune_containers::cbf::to_json(&cbf).map_err(|e| anyhow!("{e}"))?
         );
     } else if dtcs {
-        for entry in opentune_cbf::dtc_entries(&cbf) {
+        for entry in opentune_containers::cbf::dtc_entries(&cbf) {
             println!("{}\t{}", entry.code, entry.description);
         }
     } else {

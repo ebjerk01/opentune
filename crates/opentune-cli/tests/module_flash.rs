@@ -1,7 +1,7 @@
 //! `opentune flash --uds-module` through the CLI host API, against a driver
 //! that wraps the simulated flashable ECU (`opentune-udssim`).
 use opentune_cli::{try_run_from, CliConfig};
-use opentune_container::vbf::crc16_ccitt_false;
+use opentune_containers::container::vbf::crc16_ccitt_false;
 use opentune_core::protocol::seedkey::SeedKey;
 use opentune_core::protocol::DiagTransport;
 use opentune_core::{

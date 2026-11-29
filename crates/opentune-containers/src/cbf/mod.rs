@@ -19,17 +19,17 @@
 //! ## Quick start
 //!
 //! ```no_run
-//! let cbf = opentune_cbf::parse_file("ECU.cbf").unwrap();
+//! let cbf = opentune_containers::cbf::parse_file("ECU.cbf").unwrap();
 //! for ecu in &cbf.ecus {
 //!     println!("{} — {} DTCs", ecu.qualifier, ecu.dtcs.len());
 //! }
 //! // Flat DTC code→description list, ready to feed a DTC database:
-//! for entry in opentune_cbf::dtc_entries(&cbf) {
+//! for entry in opentune_containers::cbf::dtc_entries(&cbf) {
 //!     println!("{}: {}", entry.code, entry.description);
 //! }
 //! // Or build the normalised, classified diagnostic view (one per ECU),
 //! // with honest notes about anything missing or not decoded:
-//! for diag in opentune_cbf::diagnostics(&cbf) {
+//! for diag in opentune_containers::cbf::diagnostics(&cbf) {
 //!     println!("{}: {} DTCs, {} services", diag.ecu.qualifier,
 //!              diag.dtcs.len(), diag.services.len());
 //!     for warning in &diag.warnings {
@@ -37,7 +37,7 @@
 //!     }
 //! }
 //! // Or export the whole model as JSON:
-//! let json = opentune_cbf::to_json(&cbf).unwrap();
+//! let json = opentune_containers::cbf::to_json(&cbf).unwrap();
 //! ```
 //!
 //! ## Provenance

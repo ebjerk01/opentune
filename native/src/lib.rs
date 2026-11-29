@@ -31,7 +31,7 @@ pub mod widgets;
 // edits Cargo.toml). Anchored here until a view uses them; a batch may drop
 // its line once its view does.
 use opentune_aftermarket as _;
-use opentune_container as _;
+use opentune_containers as _;
 use opentune_definitions as _;
 use opentune_diag as _;
 use opentune_dtc as _;

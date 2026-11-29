@@ -21,7 +21,7 @@ fn main() -> ExitCode {
     let path = &args[1];
     let mode = args.get(2).map(String::as_str).unwrap_or("--summary");
 
-    let cbf = match opentune_cbf::parse_file(path) {
+    let cbf = match opentune_containers::cbf::parse_file(path) {
         Ok(c) => c,
         Err(e) => {
             eprintln!("error parsing {path}: {e}");
@@ -30,7 +30,7 @@ fn main() -> ExitCode {
     };
 
     match mode {
-        "--json" => match opentune_cbf::to_json(&cbf) {
+        "--json" => match opentune_containers::cbf::to_json(&cbf) {
             Ok(j) => println!("{j}"),
             Err(e) => {
                 eprintln!("error: {e}");
@@ -38,12 +38,12 @@ fn main() -> ExitCode {
             }
         },
         "--dtcs" => {
-            for entry in opentune_cbf::dtc_entries(&cbf) {
+            for entry in opentune_containers::cbf::dtc_entries(&cbf) {
                 println!("{}\t{}", entry.code, entry.description);
             }
         }
         "--diag-json" => {
-            let diags = opentune_cbf::diagnostics(&cbf);
+            let diags = opentune_containers::cbf::diagnostics(&cbf);
             match serde_json::to_string_pretty(&diags) {
                 Ok(j) => println!("{j}"),
                 Err(e) => {
@@ -53,7 +53,7 @@ fn main() -> ExitCode {
             }
         }
         "--diag" => {
-            for diag in opentune_cbf::diagnostics(&cbf) {
+            for diag in opentune_containers::cbf::diagnostics(&cbf) {
                 println!(
                     "ECU {} ({}) protocols={:?}",
                     diag.ecu.qualifier,

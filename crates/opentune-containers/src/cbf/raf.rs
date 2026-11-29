@@ -4,7 +4,7 @@
 //! (GPL-3.0). CBF files are always little-endian, so unlike the upstream reader
 //! this one hard-codes LE and only keeps the operations the CBF parser needs.
 
-use crate::error::{CbfError, Result};
+use crate::cbf::error::{CbfError, Result};
 
 /// A cursor over an in-memory byte buffer with explicit `seek`/`pos`.
 ///

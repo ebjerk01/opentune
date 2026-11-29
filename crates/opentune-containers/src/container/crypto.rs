@@ -13,7 +13,7 @@
 //! substitution from `VW_Flash` (BSD-2); AES-CBC usage and the repeating-XOR
 //! from `dspl1236/vag-tcu-tools` (MIT).
 
-use crate::error::{Error, Result};
+use crate::container::error::{Error, Result};
 use aes::cipher::generic_array::GenericArray;
 use aes::cipher::{BlockDecrypt, BlockEncrypt, KeyInit};
 use aes::Aes128;
@@ -139,7 +139,7 @@ pub fn aes128_cbc_encrypt(key: &[u8; 16], iv: &[u8; 16], data: &[u8]) -> Vec<u8>
     let cipher = Aes128::new(GenericArray::from_slice(key));
     let pad = (16 - data.len() % 16) % 16;
     let mut buf = data.to_vec();
-    buf.extend(std::iter::repeat(0u8).take(pad));
+    buf.extend(std::iter::repeat_n(0u8, pad));
     let mut prev = *iv;
     let mut out = Vec::with_capacity(buf.len());
     for chunk in buf.chunks_exact(16) {

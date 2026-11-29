@@ -6,14 +6,14 @@
 //!     travels alongside the XML inside the FRF's ZIP.
 //!
 //! Each block's `ENCRYPT-COMPRESS-METHOD` is two characters `CE`: `C` selects
-//! compression and `E` selects encryption (see [`crate::Compression`] and the
+//! compression and `E` selects encryption (see [`crate::container::Compression`] and the
 //! method tables in the references). Ported from `VW_Flash` `extractodx.py`
 //! (BSD-2) and `vag-tcu-tools` `core/odx.py` (MIT).
 
-use crate::compress::Compression;
-use crate::crypto::BlockCipher;
-use crate::error::{Error, Result};
-use crate::{Segment, SegmentSource};
+use crate::container::compress::Compression;
+use crate::container::crypto::BlockCipher;
+use crate::container::error::{Error, Result};
+use crate::container::{Segment, SegmentSource};
 use std::collections::HashMap;
 
 /// Result of parsing an ODX/ODX-F document.

@@ -1,5 +1,5 @@
 //! UCL **NRV2B** decompression (8-bit bit-buffer variant) — the codec BMW uses
-//! for `COMPRESSED` segments of PSdZData SWE flash containers (see [`crate::bmw`]).
+//! for `COMPRESSED` segments of PSdZData SWE flash containers (see [`crate::container::bmw`]).
 //!
 //! NRV2B is one of Markus F.X.J. Oberhumer's NRV algorithms, published in the
 //! UCL data compression library (GPL-2.0-or-later,
@@ -32,7 +32,7 @@
 //! look-behind past the start of the output, output beyond the caller's cap and
 //! input left over after the end marker.
 
-use crate::error::{Error, Result};
+use crate::container::error::{Error, Result};
 
 /// Largest distance code the format can express (`v - 3` is a 24-bit value).
 const MAX_GAMMA_OFFSET: u32 = 0x00FF_FFFF + 3;
@@ -281,7 +281,7 @@ mod tests {
         // A repeat at distance 4000 (> 0xD00) exercises the length bonus.
         let far = data[..300].to_vec();
         data.extend(&far);
-        data.extend(std::iter::repeat(0xFF).take(5000));
+        data.extend(std::iter::repeat_n(0xFF, 5000));
         data.extend(b"BMW-SWE synthetic fixture ".repeat(200));
         for sample in [&b""[..], &b"a"[..], &b"abcabcabcabc"[..], &data[..]] {
             let c = compress_nrv2b_8(sample);
