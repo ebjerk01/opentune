@@ -436,6 +436,20 @@
     ]
   },
   {
+    "id": "diagnostics",
+    "title": "Diagnostics",
+    "summary": "View the local diagnostics log (crashes, failed commands and startup steps, masked at write time) with a level filter, and open its folder, copy or clear it. When this build has an upload target, opt in, add a note, preview the exact redacted report and send it. Nothing leaves the machine without your click, and the public build has no upload target at all.",
+    "needs": [
+      "An upload target configured by the build (for sending; the log viewer needs nothing)"
+    ],
+    "risk": "read-only",
+    "steps": [
+      "Filter the log by level and review the records",
+      "Open the folder, copy the records or clear the log",
+      "To send: allow sending, add a note, preview the redacted report and Send"
+    ]
+  },
+  {
     "id": "about",
     "title": "About & updates",
     "summary": "The installed version, the highlights of this version and a Check for updates button that opens the OpenTune releases page in your browser. The app never downloads or installs anything itself.",

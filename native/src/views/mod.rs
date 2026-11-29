@@ -30,6 +30,7 @@ pub mod coding;
 pub mod compare;
 pub mod dashboard;
 pub mod debug;
+pub mod diagnostics;
 pub mod drive;
 pub mod guide;
 pub mod haldex;
@@ -77,6 +78,7 @@ pub const NAV_ORDER: &[&str] = &[
     "sa2",
     // Help
     "guide",
+    "diagnostics",
     // Bench only
     "debug",
 ];
