@@ -1532,7 +1532,7 @@ impl<'a> Host<'a> {
         module: DiagTarget,
         driver: &str,
         seedkey: Option<&str>,
-    ) -> Result<opentune_adaptation::actuator::TestPlan, String> {
+    ) -> Result<opentune_diag::adaptation::actuator::TestPlan, String> {
         crate::views::actuator::gate(
             ask,
             self.channel(),

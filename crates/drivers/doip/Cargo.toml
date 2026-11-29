@@ -21,8 +21,5 @@ opentune-core = { path = "../../opentune-core" }
 [dev-dependencies]
 # The loopback tests run the real engines against the simulated DoIP entity.
 opentune-udssim = { path = "../../opentune-udssim" }
-opentune-autoscan = { path = "../../opentune-autoscan" }
-opentune-coding = { path = "../../opentune-coding" }
-opentune-adaptation = { path = "../../opentune-adaptation" }
-opentune-servicefn = { path = "../../opentune-servicefn" }
+opentune-diag = { path = "../../opentune-diag" }
 opentune-logdef = { path = "../../opentune-logdef" }

@@ -258,14 +258,14 @@ pub fn identify(
     // The mock driver serves a file: recognise the image itself too.
     if let (true, Some(file)) = (conn.driver == "mock", &conn.file) {
         if let Ok(bytes) = std::fs::read(file) {
-            let ctx = opentune_scan::ScanContext {
+            let ctx = opentune_diag::scan::ScanContext {
                 catalog: Vec::new(),
                 ecudefs: defs.clone(),
             };
             let root = file.parent().unwrap_or_else(|| std::path::Path::new("."));
-            let rec = opentune_scan::scan_file(&ctx, root, file, &bytes);
+            let rec = opentune_diag::scan::scan_file(&ctx, root, file, &bytes);
             println!("\nOffline image recognition:");
-            for l in opentune_scan::describe(&rec) {
+            for l in opentune_diag::scan::describe(&rec) {
                 println!("  {l}");
             }
         }

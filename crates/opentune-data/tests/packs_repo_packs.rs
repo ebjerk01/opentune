@@ -6,8 +6,8 @@
 use std::collections::HashSet;
 use std::path::{Path, PathBuf};
 
-use opentune_autoscan::Protocol;
 use opentune_data::packs::{load_pack, Pack, PackLibrary};
+use opentune_diag::autoscan::Protocol;
 use opentune_logdef::{Addressing, ConversionFit, ProtocolKind};
 use opentune_xdf::math::{linear_from_equation, LinearFit};
 

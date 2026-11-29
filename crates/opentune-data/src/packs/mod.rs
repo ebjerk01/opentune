@@ -5,8 +5,8 @@
 //! sets, adaptation-channel maps, service-function scripts, logger definitions,
 //! module lists, drivetrain controller definitions and datalogging triggers. It is how OpenTune's coverage grows by *data* rather than
 //! code — the app (or a community contributor) ships a pack, and every service
-//! engine (`opentune-coding`, `-adaptation`, `-servicefn`, `-logdef`,
-//! `-autoscan`, `-ctrldef`) picks up what it needs.
+//! engine (`opentune-diag`'s coding / adaptation / servicefn / autoscan
+//! modules, `opentune-logdef`, `opentune-ctrldef`) picks up what it needs.
 //!
 //! ## Layout
 //!
@@ -17,11 +17,11 @@
 //!   my-pack/
 //!     pack.json           # PackManifest (id, name, version, vehicles, license…)
 //!     ecudefs/*.json      # opentune_core::ecudef::EcuDef
-//!     coding/*.json       # opentune_coding::CodingDef
-//!     adaptation/*.json   # opentune_adaptation::AdaptationDef
-//!     services/*.json     # opentune_servicefn::ServiceScript
+//!     coding/*.json       # opentune_diag::coding::CodingDef
+//!     adaptation/*.json   # opentune_diag::adaptation::AdaptationDef
+//!     services/*.json     # opentune_diag::servicefn::ServiceScript
 //!     loggers/*.json      # opentune_logdef::LogDef
-//!     modules/*.json      # opentune_autoscan::VehicleModules
+//!     modules/*.json      # opentune_diag::autoscan::VehicleModules
 //!     controllers/*.json  # opentune_ctrldef::ControllerDef (TCU / AWD)
 //!     triggers/*.json     # opentune_logdef::TriggerSet (datalogging triggers)
 //! ```
@@ -44,14 +44,14 @@
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
-use opentune_adaptation::AdaptationDef;
-use opentune_autoscan::VehicleModules;
-use opentune_coding::CodingDef;
 use opentune_core::ecudef::{is_scaffolding_file, EcuDef};
 use opentune_core::validate::has_errors;
 use opentune_ctrldef::ControllerDef;
+use opentune_diag::adaptation::AdaptationDef;
+use opentune_diag::autoscan::VehicleModules;
+use opentune_diag::coding::CodingDef;
+use opentune_diag::servicefn::ServiceScript;
 use opentune_logdef::{LogDef, TriggerSet};
-use opentune_servicefn::ServiceScript;
 
 mod validate;
 pub use validate::{validate_all, validate_pack, PackValidation};

@@ -2587,15 +2587,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "opentune-adaptation"
-version = "0.1.0"
-dependencies = [
- "opentune-core",
- "serde",
- "serde_json",
-]
-
-[[package]]
 name = "opentune-aftermarket"
 version = "1.0.0-beta.1"
 dependencies = [
@@ -2607,30 +2598,10 @@ dependencies = [
 ]
 
 [[package]]
-name = "opentune-autoscan"
-version = "0.1.0"
-dependencies = [
- "opentune-core",
- "opentune-dtc",
- "serde",
- "serde_json",
-]
-
-[[package]]
 name = "opentune-checksum"
 version = "1.0.0-beta.1"
 dependencies = [
  "opentune-core",
-]
-
-[[package]]
-name = "opentune-coding"
-version = "0.1.0"
-dependencies = [
- "opentune-core",
- "roxmltree",
- "serde",
- "serde_json",
 ]
 
 [[package]]
@@ -2668,14 +2639,11 @@ dependencies = [
 name = "opentune-data"
 version = "1.0.0-beta.1"
 dependencies = [
- "opentune-adaptation",
- "opentune-autoscan",
  "opentune-checksum",
- "opentune-coding",
  "opentune-core",
  "opentune-ctrldef",
+ "opentune-diag",
  "opentune-logdef",
- "opentune-servicefn",
  "serde",
  "serde_json",
  "thiserror 1.0.69",
@@ -2687,16 +2655,13 @@ version = "1.0.0-beta.1"
 dependencies = [
  "libc",
  "opentune-a2l",
- "opentune-adaptation",
  "opentune-aftermarket",
- "opentune-autoscan",
  "opentune-checksum",
- "opentune-coding",
  "opentune-container",
  "opentune-core",
  "opentune-ctrldef",
  "opentune-data",
- "opentune-diaglog",
+ "opentune-diag",
  "opentune-driver-slcan",
  "opentune-dtc",
  "opentune-flashing",
@@ -2704,9 +2669,7 @@ dependencies = [
  "opentune-hub",
  "opentune-logdef",
  "opentune-sa2",
- "opentune-scan",
  "opentune-seedkey-loader",
- "opentune-servicefn",
  "opentune-telemetry",
  "opentune-udssim",
  "opentune-vin",
@@ -2722,10 +2685,17 @@ dependencies = [
 ]
 
 [[package]]
-name = "opentune-diaglog"
+name = "opentune-diag"
 version = "1.0.0-beta.1"
 dependencies = [
+ "anyhow",
+ "clap",
+ "memchr",
+ "opentune-checksum",
  "opentune-core",
+ "opentune-dtc",
+ "opentune-vin",
+ "roxmltree",
  "serde",
  "serde_json",
 ]
@@ -2882,11 +2852,11 @@ dependencies = [
 name = "opentune-hub"
 version = "1.0.0-beta.1"
 dependencies = [
- "opentune-adaptation",
  "opentune-checksum",
  "opentune-core",
  "opentune-ctrldef",
  "opentune-data",
+ "opentune-diag",
  "opentune-driver-doip",
  "opentune-driver-efp02c",
  "opentune-driver-elm327",
@@ -2942,34 +2912,11 @@ dependencies = [
 ]
 
 [[package]]
-name = "opentune-scan"
-version = "0.1.0"
-dependencies = [
- "anyhow",
- "clap",
- "memchr",
- "opentune-checksum",
- "opentune-core",
- "opentune-vin",
- "serde",
- "serde_json",
-]
-
-[[package]]
 name = "opentune-seedkey-loader"
 version = "1.0.0-beta.1"
 dependencies = [
  "opentune-core",
  "opentune-sa2",
- "serde_json",
-]
-
-[[package]]
-name = "opentune-servicefn"
-version = "0.1.0"
-dependencies = [
- "opentune-core",
- "serde",
  "serde_json",
 ]
 

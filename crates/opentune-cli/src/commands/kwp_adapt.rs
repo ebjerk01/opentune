@@ -12,16 +12,16 @@
 use crate::cli::{AdaptAction, ConnectArgs, KwpConn, KwpGate};
 use crate::context::CliContext;
 use anyhow::{anyhow, bail, Result};
-use opentune_adaptation::kwp::{
-    self, AdaptMode, BasicSettingsOutcome, KwpLogin, KwpWriteOptions, KwpWriteOutcome,
-    KLINE_DRIVERS, TP20_DRIVERS,
-};
-use opentune_adaptation::sim::{open_sim_channel, sim_bus, SimKwpModule};
-use opentune_adaptation::{AdaptationDef, ChannelKind, RawDiag};
 use opentune_core::protocol::seedkey::SeedKey;
 use opentune_core::protocol::tp20channel::DEFAULT_TESTER_RX_ID;
 use opentune_core::protocol::tp20sim::Tp20EcuConfig;
 use opentune_core::{ConnectConfig, CoreDiag, DiagLayer, Protocol};
+use opentune_diag::adaptation::kwp::{
+    self, AdaptMode, BasicSettingsOutcome, KwpLogin, KwpWriteOptions, KwpWriteOutcome,
+    KLINE_DRIVERS, TP20_DRIVERS,
+};
+use opentune_diag::adaptation::sim::{open_sim_channel, sim_bus, SimKwpModule};
+use opentune_diag::adaptation::{AdaptationDef, ChannelKind, RawDiag};
 use std::sync::{Arc, Mutex};
 
 fn parse_num(flag: &str, s: &str, max: u64) -> Result<u64> {
@@ -446,7 +446,7 @@ mod tests {
 
     fn def() -> AdaptationDef {
         let p = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
-            .join("../opentune-adaptation/tests/fixtures/kwp-sim.json");
+            .join("../opentune-diag/tests/fixtures/kwp-sim.json");
         AdaptationDef::from_json(&std::fs::read_to_string(p).unwrap()).unwrap()
     }
 

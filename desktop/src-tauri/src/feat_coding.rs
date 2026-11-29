@@ -3,7 +3,7 @@
 //! Read a control module's configuration over the connected adapter, decode it
 //! against a data-defined [`CodingDef`], preview a single `NAME=VALUE` edit as a
 //! dry-run diff, and write it back safely. It runs through the app-wide adapter
-//! hub ([`crate::adapter`]) and the standalone [`opentune_coding`] engine.
+//! hub ([`crate::adapter`]) and the standalone [`opentune_diag::coding`] engine.
 //!
 //! Addressing: the target module's CAN ids come from the UI (`tx_id`/`rx_id`)
 //! or the def's optional top-level `req_id`/`resp_id`. Reads fall back to the
@@ -16,7 +16,7 @@
 //! restore after a failed verify or write error.
 
 use crate::adapter::{self, AdapterHub, ConnKey, Session};
-use opentune_coding::{
+use opentune_diag::coding::{
     decode, read_coding, set, write_coding, Coding, CodingDef, ParamKind, WriteOptions,
     WriteOutcome, WriteReport,
 };

@@ -10,12 +10,12 @@
 use crate::cli::{ActuatorAction, ActuatorConn, ConnectArgs};
 use crate::context::CliContext;
 use anyhow::{anyhow, bail, Result};
-use opentune_adaptation::actuator::{
+use opentune_core::CoreDiag;
+use opentune_diag::adaptation::actuator::{
     self, plan_test, run_test, ActuatorInfo, Exchange, PlanOptions, RealClock, TestClock,
     TestLogin, TestOutcome, TestPlan, TestReport, TestRequest, TestValue,
 };
-use opentune_adaptation::{AdaptationDef, IoControl};
-use opentune_core::CoreDiag;
+use opentune_diag::adaptation::{AdaptationDef, IoControl};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::Arc;
 

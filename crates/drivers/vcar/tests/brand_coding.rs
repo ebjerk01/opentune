@@ -2,9 +2,9 @@
 //! way the apps drive a real adapter (driver open per module address, the core
 //! ISO-TP stack in between). The car is a test-only profile with invented
 //! coding bytes; nothing here describes a real vehicle's coding.
-use opentune_coding::{decode, get, read_coding, set, write_coding, WriteOptions};
 use opentune_core::{ConnectConfig, CoreDiag, Interface};
 use opentune_data::packs::load_pack;
+use opentune_diag::coding::{decode, get, read_coding, set, write_coding, WriteOptions};
 use opentune_driver_vcar::{Profile, SharedVehicle, VcarDriver, Vehicle};
 use std::path::PathBuf;
 use std::sync::{Arc, Mutex};
@@ -79,8 +79,8 @@ fn mib2_pack_reads_edits_and_writes_over_vcar() {
 
 #[test]
 fn asbuilt_blocks_read_over_vcar_render_as_checksummed_lines() {
-    use opentune_coding::asbuilt::{self, AsBuiltLine};
-    use opentune_coding::{Addressing, CodingDef};
+    use opentune_diag::coding::asbuilt::{self, AsBuiltLine};
+    use opentune_diag::coding::{Addressing, CodingDef};
     let def = CodingDef {
         id: "synthetic-asbuilt".into(),
         name: "Synthetic".into(),

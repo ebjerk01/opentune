@@ -111,25 +111,25 @@ pub fn cbf(file: PathBuf, json: bool, dtcs: bool) -> Result<()> {
 
 /// `scan`
 pub fn scan(dir: PathBuf, human: bool, catalog: PathBuf, ecudefs: PathBuf) -> Result<()> {
-    let ctx = opentune_scan::ScanContext::load(&catalog, &ecudefs)?;
+    let ctx = opentune_diag::scan::ScanContext::load(&catalog, &ecudefs)?;
     if dir.is_file() {
         let bytes = std::fs::read(&dir).map_err(|e| anyhow!("read {}: {e}", dir.display()))?;
         let root = dir.parent().unwrap_or_else(|| std::path::Path::new("."));
-        let rec = opentune_scan::scan_file(&ctx, root, &dir, &bytes);
+        let rec = opentune_diag::scan::scan_file(&ctx, root, &dir, &bytes);
         if human {
             println!("{}", dir.display());
-            for l in opentune_scan::describe(&rec) {
+            for l in opentune_diag::scan::describe(&rec) {
                 println!("{l}");
             }
         } else {
             println!("{}", serde_json::to_string_pretty(&rec)?);
         }
     } else {
-        let report = opentune_scan::scan_dir(&ctx, &dir)?;
+        let report = opentune_diag::scan::scan_dir(&ctx, &dir)?;
         if human {
             for rec in &report.records {
                 println!("{}", rec.rel_path);
-                for l in opentune_scan::describe(rec) {
+                for l in opentune_diag::scan::describe(rec) {
                     println!("  {l}");
                 }
             }

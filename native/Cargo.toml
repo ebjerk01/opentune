@@ -24,24 +24,18 @@ path = "src/main.rs"
 # The OpenTune core, called in-process (no IPC bridge).
 opentune-core = { path = "../crates/opentune-core" }
 opentune-checksum = { path = "../crates/opentune-checksum" }
-opentune-scan = { path = "../crates/opentune-scan" }
+opentune-diag = { path = "../crates/opentune-diag" }
 # The flash backup vault (Host::backup / guarded writes) and EcuFlash import.
 opentune-flashing = { path = "../crates/opentune-flashing" }
 # Controllers view: drivetrain controller definitions (ctrldefs/).
 opentune-ctrldef = { path = "../crates/opentune-ctrldef" }
 # The shared adapter session (driver registry, one owner of the hardware).
 opentune-hub = { path = "../crates/opentune-hub" }
-# The local diagnostics log (masked records, rotation, panic hook).
-opentune-diaglog = { path = "../crates/opentune-diaglog" }
 # The Guide view's Markdown (MIT OR Apache-2.0; pinned: the egui-0.37 release).
 egui_commonmark = { version = "=0.26.0", default-features = false, features = ["pulldown_cmark"] }
 # Engines the ported panels use (added once by the scaffold batch so the
 # feature batches never touch this file).
 opentune-data = { path = "../crates/opentune-data" }
-opentune-coding = { path = "../crates/opentune-coding" }
-opentune-adaptation = { path = "../crates/opentune-adaptation" }
-opentune-autoscan = { path = "../crates/opentune-autoscan" }
-opentune-servicefn = { path = "../crates/opentune-servicefn" }
 opentune-logdef = { path = "../crates/opentune-logdef" }
 opentune-telemetry = { path = "../crates/opentune-telemetry" }
 opentune-haldex = { path = "../crates/opentune-haldex" }

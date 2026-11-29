@@ -3,8 +3,8 @@
 //! mode, …) from a `ServiceScript` JSON over the live adapter.
 //!
 //! A procedure is **data**: an ordered, safe UDS flow described by
-//! [`opentune_servicefn::ServiceScript`]. One safe executor
-//! ([`opentune_servicefn::run_script`]) runs any of them and **stops on the
+//! [`opentune_diag::servicefn::ServiceScript`]. One safe executor
+//! ([`opentune_diag::servicefn::run_script`]) runs any of them and **stops on the
 //! first failure**, returning a step-by-step report.
 //!
 //! Two commands back the panel:
@@ -27,7 +27,7 @@
 
 use crate::adapter::{self, AdapterHub, ConnKey, Session};
 use crate::seedkeys::{self, SeedKeys};
-use opentune_servicefn::{
+use opentune_diag::servicefn::{
     run_script, RunOptions, RunOutcome, RunReport, ServiceError, ServiceScript, StepReport,
     StepStatus,
 };
@@ -120,7 +120,7 @@ fn missing_key_note(script: &ServiceScript) -> String {
 /// provider when it resolves, else with none (the executor then refuses a
 /// secured script with `MissingKeyProvider` before sending anything).
 fn run_with_keys(
-    diag: &mut dyn opentune_servicefn::RawDiag,
+    diag: &mut dyn opentune_diag::servicefn::RawDiag,
     script: &ServiceScript,
     keys: &SeedKeys,
     opts: &RunOptions,
@@ -466,7 +466,7 @@ mod tests {
 
     #[test]
     fn an_unsecured_script_needs_no_key() {
-        let script = opentune_servicefn::examples::oil_service_reset();
+        let script = opentune_diag::servicefn::examples::oil_service_reset();
         let plan = plan_script(&script, &SeedKeys::default()).unwrap();
         assert_eq!(plan["needs_key_provider"], false);
         assert!(plan.get("note").is_none());

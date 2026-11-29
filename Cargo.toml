@@ -26,14 +26,9 @@ members = [
     "crates/opentune-a2l",
     "crates/opentune-vin",
     "crates/opentune-ffi",
-    "crates/opentune-scan",
     "crates/opentune-container",
     "crates/opentune-cbf",
-    "crates/opentune-coding",
-    "crates/opentune-adaptation",
     "crates/opentune-logdef",
-    "crates/opentune-servicefn",
-    "crates/opentune-autoscan",
     "crates/opentune-image",
     "crates/opentune-sa2",
     "crates/opentune-data",
@@ -50,7 +45,7 @@ members = [
     "crates/opentune-c167bsl",
     "crates/opentune-seedkey-loader",
     "crates/opentune-hub",
-    "crates/opentune-diaglog",
+    "crates/opentune-diag",
 ]
 
 [workspace.package]
@@ -76,7 +71,7 @@ socketcan = "3"
 opt-level = 3
 [profile.dev.package.opentune-recipe]
 opt-level = 3
-[profile.dev.package.opentune-scan]
+[profile.dev.package.opentune-diag]
 opt-level = 3
 
 # Keep debug builds quick; optimise release for a small shippable binary.

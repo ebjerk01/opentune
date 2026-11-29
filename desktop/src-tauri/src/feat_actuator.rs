@@ -2,7 +2,7 @@
 //!
 //! Timed output tests over UDS InputOutputControlByIdentifier (0x2F), driven
 //! by the actuator channels an adaptation definition **declares** — a thin
-//! layer over `opentune_adaptation::actuator` (plan, run, report) on the
+//! layer over `opentune_diag::adaptation::actuator` (plan, run, report) on the
 //! app-wide adapter hub.
 //!
 //! A test is one long-running hub operation ([`AdapterHub::start_op`]): it
@@ -39,7 +39,7 @@
 use crate::adapter::{self, AdapterHub};
 use crate::seedkeys::SeedKeys;
 use crate::state::{BuildChannel, DebugLog};
-use opentune_adaptation::actuator::{self, FREEFORM_MAX_DURATION_MS};
+use opentune_diag::adaptation::actuator::{self, FREEFORM_MAX_DURATION_MS};
 pub use opentune_hub::ops::actuator::ActuatorState;
 use opentune_hub::ops::actuator::{
     begin, load_def, plan_ask, prepare, status_of, stop, Ask, ExchangeLog,

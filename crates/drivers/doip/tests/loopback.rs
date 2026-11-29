@@ -281,7 +281,7 @@ fn block_read_plan_and_security() {
 
 #[test]
 fn coding_engine_reads_and_writes_over_doip() {
-    use opentune_coding::{get, read_coding, set, write_coding, CodingDef, WriteOptions};
+    use opentune_diag::coding::{get, read_coding, set, write_coding, CodingDef, WriteOptions};
     let e = entity();
     let c = cfg(&[("port", e.spec())]);
     let def = CodingDef::from_json(&pack("coding/engine.json")).unwrap();
@@ -302,7 +302,7 @@ fn coding_engine_reads_and_writes_over_doip() {
 
 #[test]
 fn adaptation_engine_values_routine_and_actuator() {
-    use opentune_adaptation::{
+    use opentune_diag::adaptation::{
         read_value, run_actuator_test, run_routine, AdaptationDef, RoutineOp, WriteOptions,
     };
     let e = entity();
@@ -324,7 +324,7 @@ fn adaptation_engine_values_routine_and_actuator() {
 
 #[test]
 fn autoscan_engine_one_module_per_target() {
-    use opentune_autoscan::{scan_module, ModuleAddr, Protocol};
+    use opentune_diag::autoscan::{scan_module, ModuleAddr, Protocol};
     let e = entity();
     // A DoIP module map: req_id carries the logical address, `target=tx_id`.
     let module = |name: &str, addr: u16| ModuleAddr {
@@ -352,7 +352,7 @@ fn autoscan_engine_one_module_per_target() {
 
 #[test]
 fn service_function_runs_over_doip() {
-    use opentune_servicefn::{run_script, RunOptions, ServiceScript};
+    use opentune_diag::servicefn::{run_script, RunOptions, ServiceScript};
     let e = entity();
     let c = cfg(&[("port", e.spec())]);
     let script = ServiceScript::from_json(&pack("services/engine-fan-test.json")).unwrap();

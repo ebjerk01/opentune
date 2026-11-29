@@ -1,6 +1,6 @@
 # Adaptation, basic settings and actuator tests
 
-`opentune-adaptation` reads and changes a module's adaptation channels, runs
+`opentune-diag`'s `adaptation` module reads and changes a module's adaptation channels, runs
 basic settings and actuator tests. What a module offers is **data**: an
 `AdaptationDef` JSON file (usually in a definition pack, `adaptation/*.json`,
 see [DEFINITION-PACKS.md](DEFINITION-PACKS.md)). Two protocol families are
@@ -61,7 +61,7 @@ ranges and that the four routine ids are distinct.
 
 ## Timed actuator tests (UDS 0x2F)
 
-`opentune_adaptation::actuator` runs an output test for a set time. Only an
+`opentune_diag::adaptation::actuator` runs an output test for a set time. Only an
 `actuator` channel the definition **declares** can be driven, and only with
 what it declares:
 
@@ -148,7 +148,7 @@ at the end of the duration even if the window goes away.
 
 ## KWP2000 (VAG, TP2.0 / K-line)
 
-The KWP path (`opentune_adaptation::kwp`) runs over the same request/response
+The KWP path (`opentune_diag::adaptation::kwp`) runs over the same request/response
 seam as the UDS engine, so the transport is whatever the driver opened: a VW
 TP2.0 channel on a raw-CAN adapter (`socketcan`, `slcan`, `gsusb`; the ELM327
 drivers refuse TP2.0) or KWP2000 on a K-line adapter (`kkl`, `kline-bridge`,
@@ -246,7 +246,7 @@ module may have started.
 ## CLI
 
 ```sh
-D=crates/opentune-adaptation/tests/fixtures/kwp-sim.json   # synthetic module map
+D=crates/opentune-diag/tests/fixtures/kwp-sim.json   # synthetic module map
 opentune adaptation --def $D list
 opentune adaptation --def $D kwp-read "Group 1" --sim
 opentune adaptation --def $D kwp-read "Adaptation 1" --sim
@@ -275,7 +275,7 @@ adapter is closed after each KWP operation, so the TP2.0 channel is torn down.
 
 ## Tests
 
-`crates/opentune-adaptation/tests/actuator.rs` runs timed tests against the
+`crates/opentune-diag/tests/adaptation_actuator.rs` runs timed tests against the
 `opentune-udssim` server (IO control allowed in the extended session only):
 the hold with tester present, stop, a refused control request, a link failure
 during the hold, a lost link (control not returned, reported loudly),
@@ -283,8 +283,8 @@ SecurityAccess with the simulator's test key and with a wrong key. The desktop
 (`feat_actuator.rs`) and CLI (`tests/actuator.rs`) tests drive the virtual
 car.
 
-`crates/opentune-adaptation/tests/kwp.rs` drives the KWP path against the
-synthetic module (`opentune_adaptation::sim`) over the core TP2.0 stack
+`crates/opentune-diag/tests/adaptation_kwp.rs` drives the KWP path against the
+synthetic module (`opentune_diag::adaptation::sim`) over the core TP2.0 stack
 (`Tp20Channel` on the `Tp20Ecu` simulator, whose module session resets on
 every channel setup) and over a K-line-style transport: reads, session loss
 after a re-open (read retried; write aborted with nothing more sent), negative

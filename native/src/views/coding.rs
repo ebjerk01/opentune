@@ -1,5 +1,5 @@
 //! Coding: read a module's coding, preview a parameter edit as a dry run, and
-//! write it, over [`opentune_coding`] (port of the webview app's Coding panel,
+//! write it, over [`opentune_diag::coding`] (port of the webview app's Coding panel,
 //! `feat_coding.rs` `write_one`).
 //!
 //! The definition (a coding pack entry or a JSON file) names the module
@@ -36,11 +36,11 @@ use crate::icons;
 use crate::theme::{self, Tone};
 use crate::widgets::packs::{PackKind, PackPicker};
 use eframe::egui::{self, RichText};
-use opentune_coding::{
+use opentune_core::RawDiag;
+use opentune_diag::coding::{
     decode, read_coding, set, write_coding, Coding, CodingDef, ParamKind, WriteOptions,
     WriteOutcome, WriteReport,
 };
-use opentune_core::RawDiag;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
 

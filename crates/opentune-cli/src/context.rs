@@ -100,7 +100,7 @@ impl CliContext {
             })
             .or_else(|| self.loader_seed_key(id).and_then(Result::ok))
             .or_else(|| opentune_udssim::driver::test_seed_key(id))
-            .or_else(|| opentune_adaptation::sim::test_seed_key(id))
+            .or_else(|| opentune_diag::adaptation::sim::test_seed_key(id))
     }
 
     /// [`seed_key`](Self::seed_key), erroring on an unknown id (or on an

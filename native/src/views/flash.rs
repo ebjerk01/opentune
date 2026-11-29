@@ -149,12 +149,12 @@ impl FlashView {
         match Image::open(path) {
             Ok(img) => {
                 let t = Instant::now();
-                let ctx = opentune_scan::ScanContext {
+                let ctx = opentune_diag::scan::ScanContext {
                     catalog: Vec::new(),
                     ecudefs: defs.to_vec(),
                 };
                 let root = img.path.parent().unwrap_or(Path::new(".")).to_path_buf();
-                let rec = opentune_scan::scan_file(&ctx, &root, &img.path, &img.bytes);
+                let rec = opentune_diag::scan::scan_file(&ctx, &root, &img.path, &img.bytes);
                 let fam = match &rec.ecu_variant {
                     Some(v) if !rec.ecu_family.contains(v.as_str()) => {
                         format!("{} {v}", rec.ecu_family)

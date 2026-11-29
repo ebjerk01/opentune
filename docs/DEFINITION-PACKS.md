@@ -203,8 +203,8 @@ evidence, pull request), worked through on `packs/community-drivetrain/`.
      `packs/generic-obd2/triggers/wot-pull.json` and follow
      [LIVE-LOGGING.md](LIVE-LOGGING.md#triggers); try it offline with
      `opentune obd read --driver obdsim --rounds 20 --out t.csv --trigger <file>`.
-   - **Coding / adaptation / ECU defs** follow `opentune-coding`,
-     `opentune-adaptation` ([`ADAPTATION.md`](ADAPTATION.md), UDS and VAG
+   - **Coding / adaptation / ECU defs** follow `opentune-diag`'s `coding` and
+     `adaptation` modules ([`ADAPTATION.md`](ADAPTATION.md), UDS and VAG
      KWP2000 channel kinds) and [`ECU-DEFS.md`](ECU-DEFS.md). Open,
      license-compatible coding data is rare and vendor label files are
      off-limits; `vag-mib2-coding` is the one brand coding pack so far

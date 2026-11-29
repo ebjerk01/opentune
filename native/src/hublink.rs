@@ -159,7 +159,7 @@ impl HubAdapter {
         );
         // The transport is part of the confirmed target: a cable that cannot
         // carry it is refused here, before anything opens.
-        use opentune_adaptation::kwp::{KLINE_DRIVERS, TP20_DRIVERS};
+        use opentune_diag::adaptation::kwp::{KLINE_DRIVERS, TP20_DRIVERS};
         match target.transport {
             Transport::IsoTp => Ok(key),
             Transport::Tp20 { addr } => {

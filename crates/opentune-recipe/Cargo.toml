@@ -13,7 +13,7 @@ opentune-core = { path = "../opentune-core" }
 opentune-checksum = { path = "../opentune-checksum" }
 opentune-attest = { path = "../opentune-attest" }
 opentune-flashing = { path = "../opentune-flashing" }
-opentune-scan = { path = "../opentune-scan" }
+opentune-diag = { path = "../opentune-diag" }
 serde.workspace = true
 serde_json.workspace = true
 

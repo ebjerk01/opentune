@@ -18,7 +18,7 @@ Validation words follow [`DEVELOPMENT.md` §7](DEVELOPMENT.md#7-validation-state
 | DQ200 | `0AM`, `0CW` | supplier unconfirmed | — (database unit `vag-dq200`) | none | none | identify only |
 | DL382 | `0CK`, `0CL`, `0CJ` | supplier unconfirmed | — (database unit `vag-dl382`) | none | none | identify only |
 
-`opentune-scan` recognises all of these from the part numbers in an image
+`opentune-diag`'s `scan` module recognises all of these from the part numbers in an image
 (`<code>300<ddd>[A-Z]{0,2}` software, `<code>927<ddd>…` control unit). The 02E
 ident record `<nn>02E300xxxX  \x01GSG DSG … DCT` (and DQ381's `BOSCH TCU` /
 `…_DQ380` markers) raise a detection to the high tier; a bare DQ200/DL382 part

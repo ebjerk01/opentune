@@ -8,7 +8,7 @@
 //! [`opentune_hub::ops::actuator::prepare`] checks Bench tier, the per-run
 //! ack, the free-form refusal, a known target and SecurityAccess before the
 //! adapter is touched. The run itself is the engine's
-//! [`opentune_adaptation::actuator::run_test`] inside `adapter.actuate` (the
+//! [`opentune_diag::adaptation::actuator::run_test`] inside `adapter.actuate` (the
 //! hub's `begin` needs the raw `AdapterHub`, which a native view never gets;
 //! `actuate` gives the same single-operation hold plus a hand-back the
 //! adapter guarantees).
@@ -40,12 +40,12 @@ use crate::icons;
 use crate::theme::{self, Tone};
 use crate::widgets::packs::{PackKind, PackPicker};
 use eframe::egui::{self, RichText};
-use opentune_adaptation::actuator::{
+use opentune_core::RawDiag;
+use opentune_diag::adaptation::actuator::{
     actuators, run_test, ActuatorInfo, Exchange, RealClock, TestClock, TestLogin, TestOutcome,
     TestPlan, TestReport,
 };
-use opentune_adaptation::IoControl;
-use opentune_core::RawDiag;
+use opentune_diag::adaptation::IoControl;
 use opentune_hub::ops::actuator::{load_def, plan_ask, prepare, Ask};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};

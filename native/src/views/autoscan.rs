@@ -1,5 +1,5 @@
 //! Auto-scan: presence, identification and stored fault codes of every
-//! module in a vehicle's module list, over [`opentune_autoscan`] (port of the
+//! module in a vehicle's module list, over [`opentune_diag::autoscan`] (port of the
 //! webview app's Auto-scan panel, `feat_scan.rs`), plus clearing fault codes
 //! of one module or of all modules that reported codes.
 //!
@@ -31,7 +31,7 @@ use crate::icons;
 use crate::theme::{self, Tone};
 use crate::widgets::packs::{PackKind, PackPicker};
 use eframe::egui::{self, RichText};
-use opentune_autoscan::{
+use opentune_diag::autoscan::{
     clear_module, scan_module, ClearResult, Dtc, ModuleAddr, ModuleResult, Protocol, VehicleModules,
 };
 use std::path::{Path, PathBuf};

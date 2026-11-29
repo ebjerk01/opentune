@@ -81,7 +81,7 @@ fn view_by_id(
 /// nothing is uploaded (see `NativeConfig::diagnostics`). A failure only
 /// disables the log.
 fn start_diagnostics_log(branding: &crate::host::Branding, channel: &crate::host::BuildChannel) {
-    use opentune_diaglog as dl;
+    use opentune_diag::diaglog as dl;
     let Some(dir) = eframe::storage_dir(&branding.app_id) else {
         dl::global().disable();
         return;

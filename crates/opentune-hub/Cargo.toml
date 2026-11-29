@@ -40,7 +40,7 @@ opentune-udssim = { path = "../opentune-udssim" }
 # Telemetry: CAN capture for long-running operations (`ops`) and the log map
 # overlay reader (src/logoverlay.rs). No GPS serial reader needed here.
 opentune-telemetry = { path = "../opentune-telemetry", default-features = false }
-opentune-adaptation = { path = "../opentune-adaptation" }
+opentune-diag = { path = "../opentune-diag" }
 
 # Controller catalog (src/controllers.rs): definitions, the packs that carry
 # them, link checks against the database units and checksum ids, and the CAN

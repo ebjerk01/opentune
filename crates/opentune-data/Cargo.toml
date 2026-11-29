@@ -15,11 +15,8 @@ serde_json = { workspace = true }
 thiserror = { workspace = true }
 opentune-checksum = { path = "../opentune-checksum" }
 opentune-core = { path = "../opentune-core" }
-opentune-coding = { path = "../opentune-coding" }
-opentune-adaptation = { path = "../opentune-adaptation" }
-opentune-servicefn = { path = "../opentune-servicefn" }
+opentune-diag = { path = "../opentune-diag" }
 opentune-logdef = { path = "../opentune-logdef" }
-opentune-autoscan = { path = "../opentune-autoscan" }
 opentune-ctrldef = { path = "../opentune-ctrldef" }
 
 [dev-dependencies]

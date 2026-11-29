@@ -1353,7 +1353,7 @@ pub(crate) mod tests {
 
     #[test]
     fn the_opened_dump_is_analysed_in_a_job_with_catalog_candidates() {
-        let img = opentune_scan::synth::build(opentune_scan::synth::SynthFamily::Me7);
+        let img = opentune_diag::scan::synth::build(opentune_diag::scan::synth::SynthFamily::Me7);
         let mut rig = Rig::new(Some(img), Vec::new());
         let mut v = synthetic_view();
         rig.frame(&mut v);

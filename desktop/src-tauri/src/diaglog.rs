@@ -4,7 +4,7 @@
 //! rotated, masked at write time, local only. The log itself (records,
 //! bounding and masking, the rotating writer, the process-wide instance, the
 //! panic hook, rate-limited frontend reports and read-back) lives in the
-//! workspace crate [`opentune_diaglog`], shared with other front ends; this
+//! workspace crate [`opentune_diag::diaglog`], shared with other front ends; this
 //! module re-exports it so the `opentune_desktop::diaglog::*` paths stay
 //! stable, and adds the Tauri side: [`init`] (called from the setup plugin)
 //! and the `diag_log*` commands.
@@ -18,7 +18,7 @@
 //! command's `Err` does pass is the frontend's `window.__TAURI__.core.invoke`
 //! promise, which `diaglog.js` wraps once for every panel and plugin.
 
-pub use opentune_diaglog::*;
+pub use opentune_diag::diaglog::*;
 
 use crate::state::{BuildChannel, DebugLog};
 use serde_json::{json, Value};
@@ -27,7 +27,7 @@ use std::sync::Mutex;
 use std::time::Instant;
 
 /// The session header: the first record of every start, with this app's
-/// version as `core` (see [`opentune_diaglog::session_header_with_core`]).
+/// version as `core` (see [`opentune_diag::diaglog::session_header_with_core`]).
 pub fn session_header(info: &SessionInfo) -> Record {
     session_header_with_core(info, env!("CARGO_PKG_VERSION"))
 }

@@ -12,11 +12,11 @@ use crate::host::{
     AdapterAccess, ConfirmRequest, ConfirmResult, Confirms, DiagTarget, Host, HostShared, Jobs,
 };
 use crate::hublink::{HubAdapter, LinkCfg};
-use opentune_adaptation::sim::SimKwpModule;
 use opentune_core::protocol::DiagTransport;
 use opentune_core::{
     Capabilities, ConnectConfig, EcuId, Error, Interface, InterfaceInfo, MemoryRegion, Progress,
 };
+use opentune_diag::adaptation::sim::SimKwpModule;
 use opentune_hub::adapter::{AdapterHub, ConnKey};
 use opentune_udssim::server::UdsServer;
 use std::collections::BTreeMap;

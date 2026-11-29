@@ -61,7 +61,7 @@ pub struct Range {
 pub struct SourceIdentity {
     /// Image size in bytes.
     pub size: u64,
-    /// Structural ECU family (`opentune-scan`), e.g. `EDC16` or `Unknown`.
+    /// Structural ECU family (`opentune-diag`'s scan module), e.g. `EDC16` or `Unknown`.
     pub family: String,
     /// ECU definition id the recipe author named, if any.
     #[serde(default)]
@@ -253,8 +253,8 @@ struct ImageIdentity {
 }
 
 fn identify(image: &[u8]) -> ImageIdentity {
-    let fam = opentune_scan::family::detect(image);
-    let ex = opentune_scan::extract::extract(image);
+    let fam = opentune_diag::scan::family::detect(image);
+    let ex = opentune_diag::scan::extract::extract(image);
     let mut parts = ex.vag_part_numbers;
     parts.extend(ex.bosch_numbers);
     parts.extend(ex.mercedes_numbers);
