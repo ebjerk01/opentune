@@ -32,8 +32,8 @@
 //! Nothing here has programmed a real module yet. A real module needs a proper
 //! CAN adapter (SocketCAN / gs_usb / J2534) — not an ELM327, whose
 //! single-frame / buffer limits make block transfers unreliable.
-use crate::hash::sha256_hex;
-use crate::policy::{FlashSafetyPolicy, PolicyViolation, TargetIdentity};
+use crate::flash::hash::sha256_hex;
+use crate::flash::policy::{FlashSafetyPolicy, PolicyViolation, TargetIdentity};
 use opentune_core::protocol::seedkey::SeedKey;
 use opentune_core::protocol::uds::{encode_address_and_length, seed_is_unlocked};
 use opentune_core::protocol::{DiagTransport, UdsClient};

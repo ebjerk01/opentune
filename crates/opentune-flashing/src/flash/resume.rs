@@ -32,18 +32,18 @@
 //!    first run and reused on resume; it is never re-read from a region that is
 //!    already partially written, so the true original is never lost.
 //!
-//! Safety is otherwise the same as [`crate::flash_calibration`]: the configured
+//! Safety is otherwise the same as [`crate::flash::flash_calibration`]: the configured
 //! voltage gate, a mandatory pre-flash backup of the *original*, chunked write,
 //! each chunk verified. The policy-checked entry point
 //! [`flash_calibration_resumable_checked`] adds the production fail-closed gates
 //! (identity, writable region, checksum, fail-closed voltage) from
-//! [`crate::policy`].
-use crate::hash::{crc32, sha256_hex};
-use crate::policy::{
+//! [`crate::flash::policy`].
+use crate::flash::hash::{crc32, sha256_hex};
+use crate::flash::policy::{
     FlashSafetyPolicy, FlashTarget, PolicyViolation, ProgrammingProcedure, TargetIdentity,
 };
-use crate::transcript::{FlashEvent, Transcript};
-use crate::{backup, FlashReport, SafetyConfig};
+use crate::flash::transcript::{FlashEvent, Transcript};
+use crate::flash::{backup, FlashReport, SafetyConfig};
 use opentune_core::{EcuId, Error, Interface, MemoryRegion, Phase, Progress, Result};
 use serde::{Deserialize, Serialize};
 use std::ffi::OsString;
@@ -259,7 +259,7 @@ fn verify_resume_identity(
 }
 
 /// Legacy, flexible resumable flash with a [`Transcript`]. See
-/// [`crate::flash_calibration_resumable`]. Uses the historical [`SafetyConfig`]
+/// [`crate::flash::flash_calibration_resumable`]. Uses the historical [`SafetyConfig`]
 /// behaviour (no target-level checks). For a real write use
 /// [`flash_calibration_resumable_checked`].
 pub fn flash_calibration_resumable_logged(

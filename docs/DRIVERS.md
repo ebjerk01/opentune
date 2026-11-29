@@ -89,7 +89,7 @@ Contract:
   ad-hoc strings, so apps can react.
 
 Do **not** implement safety logic here. The voltage gate, backup and read-back
-verify live in `opentune-flash`; a driver that re-implemented them could skip
+verify live in `opentune-flashing`; a driver that re-implemented them could skip
 them.
 
 ## 3. The easy path: implement `CanLink`, reuse the stack

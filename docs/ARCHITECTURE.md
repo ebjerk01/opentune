@@ -19,7 +19,7 @@ above the core talks to hardware, and no driver can bypass the safety rules.
           │     diag (RawDiag/CoreDiag) · catalog · validate│
           │     ECU definitions (ecudef)                    │
           │                                                 │
-          │   opentune-checksum   opentune-flash            │
+          │   opentune-checksum   opentune-flashing         │
           │     ChecksumAlgo        safety orchestrator     │
           │   + format / engine crates (see table below)    │
           └───────────────────────┬───────────────────────┘
@@ -195,7 +195,7 @@ The abstraction every app talks to and every driver implements.
   memory map, checksum id, seed/key id), loaded from JSON in
   [`ecudefs/`](../ecudefs/). See [`ECU-DEFS.md`](ECU-DEFS.md).
 
-### Core helpers — `opentune-checksum`, `opentune-flash`
+### Core helpers — `opentune-checksum`, `opentune-flashing`
 Kept as separate crates so apps and drivers can pull in only what they need.
 
 - **`opentune-checksum`** — the `ChecksumAlgo` trait (`verify`/`correct`) with a
@@ -203,12 +203,15 @@ Kept as separate crates so apps and drivers can pull in only what they need.
   `edc16`, `edc17`, `pcr21`, `me7` and `tcu` (DQ250 / DQ381 / ZF 8HP / Haldex /
   CCITT trailer) modules. The id used here is what an ECU definition names in
   its `checksum` field (`opentune checksum algos` lists them).
-- **`opentune-flash`** — the flash orchestrator. `flash_calibration` enforces the
-  safety sequence **voltage gate → verified backup → write → read-back verify**.
-  These rules live here, not in drivers, so no driver can skip them.
-  `opentune_flash::module` programs a control module over UDS from a decoded
-  container (erase → 0x34/0x36/0x37 → checksum routine per block, resumable)
-  under the same policy — see [FLASHING.md](FLASHING.md).
+- **`opentune-flashing`** — the write path, in two modules. The `flash` module
+  is the flash orchestrator: `flash_calibration` enforces the safety sequence
+  **voltage gate → verified backup → write → read-back verify**. These rules
+  live here, not in drivers, so no driver can skip them.
+  `opentune_flashing::flash::module` programs a control module over UDS from a
+  decoded container (erase → 0x34/0x36/0x37 → checksum routine per block,
+  resumable) under the same policy — see [FLASHING.md](FLASHING.md). The
+  `ecuflash` module imports EcuFlash/RomRaider/FastECU XML ROM definitions
+  (listed with the other importers below).
 
 ### Format and engine crates
 Each is standalone (pure parsing / logic, tested offline) and pulled in by the
@@ -216,7 +219,7 @@ apps that need it.
 
 | Crate | Role |
 |---|---|
-| `opentune-a2l`, `opentune-xdf`, `opentune-ecuflash`, `opentune-ols` | Import ASAM A2L, TunerPro XDF, EcuFlash/RomRaider XML (plus FastECU's reading of them and MapPack CSV, `opentune_ecuflash::fastecu`) and WinOLS `.ols` map definitions (A2L/XDF export too). `opentune_xdf::report` is the shared per-object clean/warned/refused report |
+| `opentune-a2l`, `opentune-xdf`, `opentune-flashing` (the `ecuflash` module), `opentune-ols` | Import ASAM A2L, TunerPro XDF, EcuFlash/RomRaider XML (plus FastECU's reading of them and MapPack CSV, `opentune_flashing::ecuflash::fastecu`) and WinOLS `.ols` map definitions (A2L/XDF export too). `opentune_xdf::report` is the shared per-object clean/warned/refused report |
 | `opentune-image` | Sparse addressed image model with Intel HEX / Motorola SREC I/O |
 | `opentune-container` | Flash containers: VAG (FRF / ODX / ODX-F / SGO), Ford VBF, BMW PSdZData SWE (read-only, NRV2B) |
 | `opentune-cbf` | Mercedes CBF diagnostic-description parser |
@@ -277,7 +280,7 @@ Writing a new one is covered in [`DRIVERS.md`](DRIVERS.md).
 1. The app picks a driver from the `Registry` and `open`s it with a
    `ConnectConfig` derived from the chosen `EcuDef`.
 2. `read_ecu_id` confirms identity; the app loads the matching `EcuDef`.
-3. For a calibration change, the app calls `opentune_flash::flash_calibration`
+3. For a calibration change, the app calls `opentune_flashing::flash::flash_calibration`
    with the target `MemoryRegion` and new bytes.
 4. The orchestrator reads battery voltage (gate), takes a verified backup via
    `read_memory`, writes via `write_memory`, then reads back and compares.

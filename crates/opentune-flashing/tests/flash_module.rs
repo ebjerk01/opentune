@@ -4,11 +4,11 @@ use opentune_container::vbf::crc16_ccitt_false;
 use opentune_container::Keys;
 use opentune_core::protocol::seedkey::SeedKey;
 use opentune_core::{Error, MemoryRegion};
-use opentune_flash::module::{
+use opentune_flashing::flash::module::{
     describe_request, flash_module, plan_module_flash, BlockEncoding, BlockStatus, ModuleBlock,
     ModuleFlashOptions, ModuleFlashReport, ModuleImage, ModuleState, VerifyMethod, Voltage,
 };
-use opentune_flash::FlashSafetyPolicy;
+use opentune_flashing::flash::FlashSafetyPolicy;
 use opentune_udssim::{FlashConfig, FlashRegion, SimTransport, UdsServer};
 use std::path::PathBuf;
 
@@ -152,7 +152,7 @@ fn happy_path_from_a_synthetic_vbf() {
         .blocks
         .iter()
         .all(|b| b.verify == VerifyMethod::ReadBack && !b.reused));
-    assert!(phases.contains(&opentune_flash::module::ModulePhase::Erase));
+    assert!(phases.contains(&opentune_flashing::flash::module::ModulePhase::Erase));
     // Sequence landmarks: programming session, unlock, 2 erases, reset last.
     assert_eq!(sent(&t, &[0x10, 0x02]), 1);
     assert_eq!(sent(&t, &[0x27, 0x12]), 1);

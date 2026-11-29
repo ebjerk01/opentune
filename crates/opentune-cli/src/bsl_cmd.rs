@@ -10,7 +10,7 @@ use opentune_c167bsl::{
     find_preset, run_plan, Exchange, LinkOptions, Port, Preset, Region, SerialPort, SimC167,
     SimConfig, PRESETS,
 };
-use opentune_flash::hash::sha256_hex;
+use opentune_flashing::flash::hash::sha256_hex;
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::time::Duration;

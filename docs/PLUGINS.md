@@ -370,7 +370,7 @@ Safety expectations for a CLI front end:
 - Extra commands that write, start a routine or attempt security access follow
   the same rules as desktop plugin commands: explicit target, explicit
   acknowledgement flag, backup before destructive writes, and the core flash
-  orchestrator (`opentune_flash`) for writes rather than raw driver calls.
+  orchestrator (`opentune_flashing::flash`) for writes rather than raw driver calls.
 - A checksum resolver must refuse rather than guess, like the public engines:
   return `None` for an id it does not fully support.
 - Core subcommands cannot be replaced or shadowed; add a new name instead.

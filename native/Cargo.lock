@@ -2193,7 +2193,7 @@ version = "1.0.0-beta.1"
 dependencies = [
  "opentune-checksum",
  "opentune-core",
- "opentune-flash",
+ "opentune-flashing",
 ]
 
 [[package]]
@@ -2408,11 +2408,13 @@ name = "opentune-dtc"
 version = "0.1.0"
 
 [[package]]
-name = "opentune-flash"
+name = "opentune-flashing"
 version = "1.0.0-beta.1"
 dependencies = [
  "opentune-container",
  "opentune-core",
+ "opentune-xdf",
+ "roxmltree",
  "serde",
  "serde_json",
 ]
@@ -2501,7 +2503,7 @@ dependencies = [
  "opentune-data",
  "opentune-diaglog",
  "opentune-dtc",
- "opentune-flash",
+ "opentune-flashing",
  "opentune-haldex",
  "opentune-hub",
  "opentune-logdef",
@@ -2528,7 +2530,7 @@ dependencies = [
  "opentune-attest",
  "opentune-checksum",
  "opentune-core",
- "opentune-flash",
+ "opentune-flashing",
  "opentune-scan",
  "serde",
  "serde_json",

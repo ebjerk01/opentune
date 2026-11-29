@@ -1,6 +1,6 @@
 //! The central flash safety policy.
 //!
-//! [`SafetyConfig`](crate::SafetyConfig) is a deliberately flexible set of
+//! [`SafetyConfig`](crate::flash::SafetyConfig) is a deliberately flexible set of
 //! switches: every one of its guarantees (voltage, backup, verify) can be turned
 //! off, and — critically — its voltage gate only *fails closed* for interfaces
 //! that advertise [`Capabilities::battery_voltage`](opentune_core::Capabilities).
@@ -42,9 +42,9 @@
 //!   is given; it cannot invent a memory map the definition does not describe.
 //! - Correct programming of a particular ECU's erase/program sequence is modelled
 //!   by [`ProgrammingProcedure`] for *recovery* decisions (see
-//!   [`crate::resume`]); it is not a substitute for a per-ECU validated routine.
+//!   [`crate::flash::resume`]); it is not a substitute for a per-ECU validated routine.
 
-use crate::hash::sha256_hex;
+use crate::flash::hash::sha256_hex;
 use opentune_core::{EcuId, Error, MemoryRegion};
 use serde::{Deserialize, Serialize};
 
@@ -57,7 +57,7 @@ pub enum WriteMode {
     /// A deliberately flexible mock/test workflow. Clearly named so it can never
     /// be reached by accident from a production path.
     MockTesting,
-    /// Back-compat shim for the legacy [`SafetyConfig`](crate::SafetyConfig)
+    /// Back-compat shim for the legacy [`SafetyConfig`](crate::flash::SafetyConfig)
     /// callers. Reproduces the historical behaviour exactly.
     Compat,
 }
@@ -70,7 +70,7 @@ pub enum VoltagePolicy {
     Required,
     /// Voltage is checked when the interface advertises the capability; a driver
     /// with no voltage capability is allowed through. This is the historical
-    /// [`SafetyConfig`](crate::SafetyConfig) behaviour — appropriate for mock and
+    /// [`SafetyConfig`](crate::flash::SafetyConfig) behaviour — appropriate for mock and
     /// operator-vouched bench setups, not for an unattended production write.
     RequiredWhenAvailable,
     /// No voltage gate at all. Mock/testing only.
@@ -166,7 +166,7 @@ impl TargetIdentity {
 
 /// The erase/program procedure of the target, used to decide what a resume may
 /// safely skip. Generic chunk resumption is *not* proof of recovery on an ECU
-/// that erases: see [`crate::resume`].
+/// that erases: see [`crate::flash::resume`].
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ProgrammingProcedure {
     /// Short name for logs, e.g. `"uds-34-36-37"`.
@@ -264,7 +264,7 @@ impl ChecksumAttestation {
 /// A single, central policy for a write. Build it with [`FlashSafetyPolicy::production`]
 /// for real writes, [`FlashSafetyPolicy::mock_testing`] for deliberately flexible
 /// test flows, or [`FlashSafetyPolicy::from_legacy`] to reproduce the historical
-/// [`SafetyConfig`](crate::SafetyConfig) behaviour.
+/// [`SafetyConfig`](crate::flash::SafetyConfig) behaviour.
 #[derive(Debug, Clone)]
 pub struct FlashSafetyPolicy {
     /// Classification of this write path.
@@ -283,7 +283,7 @@ pub struct FlashSafetyPolicy {
     pub require_identity_match: bool,
     /// Require a satisfied checksum attestation bound to the payload.
     pub require_checksum_coverage: bool,
-    /// Chunk size (bytes) for the resumable path. 0 → [`crate::DEFAULT_CHUNK_SIZE`].
+    /// Chunk size (bytes) for the resumable path. 0 → [`crate::flash::DEFAULT_CHUNK_SIZE`].
     pub chunk_size: usize,
 }
 
@@ -300,7 +300,7 @@ impl FlashSafetyPolicy {
             require_writable_region: true,
             require_identity_match: true,
             require_checksum_coverage: true,
-            chunk_size: crate::DEFAULT_CHUNK_SIZE,
+            chunk_size: crate::flash::DEFAULT_CHUNK_SIZE,
         }
     }
 
@@ -318,15 +318,15 @@ impl FlashSafetyPolicy {
             require_writable_region: false,
             require_identity_match: false,
             require_checksum_coverage: false,
-            chunk_size: crate::DEFAULT_CHUNK_SIZE,
+            chunk_size: crate::flash::DEFAULT_CHUNK_SIZE,
         }
     }
 
-    /// Reproduce the legacy [`SafetyConfig`](crate::SafetyConfig) behaviour
+    /// Reproduce the legacy [`SafetyConfig`](crate::flash::SafetyConfig) behaviour
     /// exactly: a voltage gate that only fails closed for voltage-capable
     /// interfaces, and no target-level checks.
     #[must_use]
-    pub fn from_legacy(cfg: &crate::SafetyConfig) -> Self {
+    pub fn from_legacy(cfg: &crate::flash::SafetyConfig) -> Self {
         Self {
             mode: WriteMode::Compat,
             min_millivolts: cfg.min_millivolts,
@@ -640,7 +640,7 @@ mod tests {
 
     #[test]
     fn legacy_voltage_matches_historical_behaviour() {
-        let cfg = crate::SafetyConfig::default();
+        let cfg = crate::flash::SafetyConfig::default();
         let p = FlashSafetyPolicy::from_legacy(&cfg);
         // Voltage-capable but unreadable → refusal, as before.
         assert_eq!(

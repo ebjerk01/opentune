@@ -4,8 +4,8 @@ OpenTune has two write paths:
 
 | Path | What it does | Entry point |
 |---|---|---|
-| **Region flash** (default `opentune flash`) | Writes one memory region through the driver's own block write (`Interface::write_memory`), with backup → write → read-back verify, optionally chunked and resumable. | `opentune_flash::flash_calibration*` |
-| **UDS module flash** (`opentune flash --uds-module`) | Programs a control module over ISO 14229 from a **flash container** (VBF, ODX/ODX-F, FRF, SGO) or a plain bin + layout: erase → RequestDownload → TransferData → RequestTransferExit → checksum routine per block, then dependency check and ECU reset. | `opentune_flash::module::flash_module` |
+| **Region flash** (default `opentune flash`) | Writes one memory region through the driver's own block write (`Interface::write_memory`), with backup → write → read-back verify, optionally chunked and resumable. | `opentune_flashing::flash::flash_calibration*` |
+| **UDS module flash** (`opentune flash --uds-module`) | Programs a control module over ISO 14229 from a **flash container** (VBF, ODX/ODX-F, FRF, SGO) or a plain bin + layout: erase → RequestDownload → TransferData → RequestTransferExit → checksum routine per block, then dependency check and ECU reset. | `opentune_flashing::flash::module::flash_module` |
 
 This page describes the second one. The per-service background (what each
 UDS service means, how VAG engine ECUs use them) is in
@@ -137,5 +137,5 @@ programming needs the configured security level, download needs erased memory,
 the memory persists across resets and power losses, and faults can be injected
 — power loss mid-transfer, a lost TransferData response, erase refused,
 corrupted write, failing checksum / dependency routines, NRC 0x78 on erase.
-The tests in `crates/opentune-flash/tests/module.rs` drive the whole sequence
+The tests in `crates/opentune-flashing/tests/flash_module.rs` drive the whole sequence
 against it.

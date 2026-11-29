@@ -105,15 +105,15 @@ pub fn flash(
     let region = MemoryRegion::new(parse_num(&addr)?, bytes.len() as u32);
     // Capture ECU identity up front so the archived backup is labelled.
     let id = drv.read_ecu_id().unwrap_or_default();
-    let safety = opentune_flash::SafetyConfig {
+    let safety = opentune_flashing::flash::SafetyConfig {
         min_millivolts: min_mv,
         chunk_size,
         ..Default::default()
     };
     let report = if let Some(state) = resume.as_ref() {
         // Resumable, chunked, checkpointed flash with a session transcript.
-        let mut tr = opentune_flash::Transcript::new();
-        let rep = opentune_flash::flash_calibration_resumable_logged(
+        let mut tr = opentune_flashing::flash::Transcript::new();
+        let rep = opentune_flashing::flash::flash_calibration_resumable_logged(
             drv.as_mut(),
             region,
             &bytes,
@@ -124,7 +124,7 @@ pub fn flash(
         )
         .map_err(|e| anyhow!("flash: {e}"))?;
         let backup_path = if !rep.backup.is_empty() {
-            opentune_flash::vault::save_backup(&vault, &id, region, &rep.backup).ok()
+            opentune_flashing::flash::vault::save_backup(&vault, &id, region, &rep.backup).ok()
         } else {
             None
         };
@@ -145,7 +145,7 @@ pub fn flash(
         }
         rep
     } else {
-        let rep = opentune_flash::flash_calibration(
+        let rep = opentune_flashing::flash::flash_calibration(
             drv.as_mut(),
             region,
             &bytes,
@@ -155,7 +155,7 @@ pub fn flash(
         .map_err(|e| anyhow!("flash: {e}"))?;
         // Persist the pre-flash backup — the safety net if the write is bad.
         if !rep.backup.is_empty() {
-            match opentune_flash::vault::save_backup(&vault, &id, region, &rep.backup) {
+            match opentune_flashing::flash::vault::save_backup(&vault, &id, region, &rep.backup) {
                 Ok(p) => println!("Pre-flash backup archived: {}", p.display()),
                 Err(e) => eprintln!(
                     "WARNING: could not archive backup to {}: {e}",
@@ -192,7 +192,7 @@ pub fn dump(
     let mut drv = ctx.open_connect(&conn)?;
     let id = drv.read_ecu_id().unwrap_or_default();
     let data = drv.read_memory(region, &mut noprogress)?;
-    let path = opentune_flash::vault::save_backup(&vault, &id, region, &data)
+    let path = opentune_flashing::flash::vault::save_backup(&vault, &id, region, &data)
         .map_err(|e| anyhow!("vault: {e}"))?;
     println!(
         "Dumped {} bytes @0x{:08X} -> {}",

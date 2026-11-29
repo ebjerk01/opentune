@@ -9,7 +9,7 @@ use opentune_core::{
     Protocol, Result,
 };
 use opentune_driver_mock::MockDriver;
-use opentune_flash::{
+use opentune_flashing::flash::{
     flash_calibration_checked, flash_calibration_resumable_checked, ChecksumAttestation,
     FlashSafetyPolicy, FlashTarget, ProgrammingProcedure, SafetyConfig, TargetIdentity, Transcript,
 };
@@ -637,7 +637,7 @@ fn checkpoint_persistence_failure_aborts_before_any_write() {
     let mut drv = open_mock(&image, "mock-edc16");
     let mut tr = Transcript::new();
     // Drive the permissive path through the public legacy function.
-    let err = opentune_flash::flash_calibration_resumable_logged(
+    let err = opentune_flashing::flash::flash_calibration_resumable_logged(
         &mut drv,
         region,
         &data,

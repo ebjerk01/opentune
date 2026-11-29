@@ -792,7 +792,7 @@ fn backup_into_vault(near: &Path, label: &str, data: &[u8]) -> Result<BackupRece
         ..Default::default()
     };
     let region = opentune_core::MemoryRegion::new(0, data.len() as u32);
-    let path = opentune_flash::vault::save_backup(&dir, &ecu, region, data)
+    let path = opentune_flashing::flash::vault::save_backup(&dir, &ecu, region, data)
         .map_err(|e| format!("backup failed: {e}"))?;
     Ok(BackupReceipt {
         path,

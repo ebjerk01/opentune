@@ -7,7 +7,7 @@ license.workspace = true
 [dependencies]
 opentune-core = { path = "../opentune-core" }
 opentune-checksum = { path = "../opentune-checksum" }
-opentune-flash = { path = "../opentune-flash" }
+opentune-flashing = { path = "../opentune-flashing" }
 
 [dev-dependencies]
 # The test-only `test-crc32-tail` algorithm.

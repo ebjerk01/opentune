@@ -8,7 +8,7 @@
 //! base) is imported and the clean / warned / refused counts and top issue
 //! kinds are printed.
 
-use opentune_ecuflash::fastecu::{index_base_dir, load_base, parse_fastecu, Options};
+use opentune_flashing::ecuflash::fastecu::{index_base_dir, load_base, parse_fastecu, Options};
 use opentune_xdf::Summary;
 use std::path::{Path, PathBuf};
 

@@ -1,5 +1,5 @@
 //! Per-object import outcome reporting, shared by the definition importers
-//! (TunerPro XDF here, EcuFlash/RomRaider/FastECU in `opentune-ecuflash`).
+//! (TunerPro XDF here, EcuFlash/RomRaider/FastECU in `opentune-flashing`'s ecuflash module).
 //!
 //! Every object an importer meets ends in exactly one [`Status`]:
 //!

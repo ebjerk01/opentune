@@ -2,7 +2,7 @@
 //! bound to, the image it is for, where the original backup lives, and a
 //! running event transcript. Written atomically before every step that changes
 //! the ECU, so an interrupted flash restarts from the block that failed.
-use crate::hash::sha256_hex;
+use crate::flash::hash::sha256_hex;
 use opentune_core::{Error, Result};
 use serde::{Deserialize, Serialize};
 use std::ffi::OsString;

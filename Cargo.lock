@@ -1120,7 +1120,7 @@ version = "1.0.0-beta.1"
 dependencies = [
  "opentune-checksum",
  "opentune-core",
- "opentune-flash",
+ "opentune-flashing",
 ]
 
 [[package]]
@@ -1197,8 +1197,7 @@ dependencies = [
  "opentune-driver-vcar",
  "opentune-dsg",
  "opentune-dtc",
- "opentune-ecuflash",
- "opentune-flash",
+ "opentune-flashing",
  "opentune-haldex",
  "opentune-logdef",
  "opentune-mapfind",
@@ -1452,35 +1451,28 @@ name = "opentune-dtc"
 version = "0.1.0"
 
 [[package]]
-name = "opentune-ecuflash"
-version = "1.0.0-beta.1"
-dependencies = [
- "opentune-core",
- "opentune-xdf",
- "roxmltree",
-]
-
-[[package]]
 name = "opentune-ffi"
 version = "0.1.0"
 dependencies = [
  "opentune-checksum",
  "opentune-core",
  "opentune-driver-mock",
- "opentune-flash",
+ "opentune-flashing",
  "tempfile",
  "thiserror 1.0.69",
  "uniffi",
 ]
 
 [[package]]
-name = "opentune-flash"
+name = "opentune-flashing"
 version = "1.0.0-beta.1"
 dependencies = [
  "opentune-container",
  "opentune-core",
  "opentune-driver-mock",
  "opentune-udssim",
+ "opentune-xdf",
+ "roxmltree",
  "serde",
  "serde_json",
 ]
@@ -1572,7 +1564,7 @@ dependencies = [
  "opentune-attest",
  "opentune-checksum",
  "opentune-core",
- "opentune-flash",
+ "opentune-flashing",
  "opentune-scan",
  "serde",
  "serde_json",

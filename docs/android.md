@@ -58,7 +58,7 @@ one set of safety rules, one ECU-definition library — on desktop and on Androi
 
 ## Reuse guarantees
 
-- The safety orchestrator (`opentune-flash`) runs **inside** the core, so the
+- The safety orchestrator (`opentune-flashing`) runs **inside** the core, so the
   Android app cannot skip the voltage gate, backup or verify.
 - ECU definitions are the same `ecudefs/*.json`, shipped as app assets and parsed
   by the core, not re-encoded in Kotlin.

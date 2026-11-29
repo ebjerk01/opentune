@@ -2,7 +2,7 @@
 //! offline file/mock driver.
 use opentune_core::{ConnectConfig, Interface, MemoryRegion, Phase, Progress, Protocol, Result};
 use opentune_driver_mock::MockDriver;
-use opentune_flash::{
+use opentune_flashing::flash::{
     flash_calibration_resumable, flash_calibration_resumable_logged, FlashEvent, SafetyConfig,
     Transcript,
 };
@@ -280,7 +280,7 @@ fn transcript_written_next_to_backup() {
     // Persist the backup to the vault exactly as the CLI would, then drop the
     // transcript next to it.
     let backup_path =
-        opentune_flash::vault::save_backup(&vault, &id, region, &report.backup).unwrap();
+        opentune_flashing::flash::vault::save_backup(&vault, &id, region, &report.backup).unwrap();
     let (log, jsonl) = tr.write_next_to(&backup_path).unwrap();
     assert!(log.exists() && jsonl.exists());
     assert_eq!(log.parent(), Some(vault.as_path()));

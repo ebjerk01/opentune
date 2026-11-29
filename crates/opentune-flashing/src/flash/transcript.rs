@@ -7,7 +7,7 @@
 //! - `<stem>.jsonl` — machine-readable, one JSON object per line.
 //!
 //! The transcript is purely a record; it never drives the flash. Callers hand a
-//! `&mut Transcript` to [`crate::flash_calibration_resumable_logged`], then
+//! `&mut Transcript` to [`crate::flash::flash_calibration_resumable_logged`], then
 //! persist it with [`Transcript::write`] / [`Transcript::write_next_to`].
 use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};

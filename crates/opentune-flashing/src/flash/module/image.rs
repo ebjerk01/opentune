@@ -11,7 +11,7 @@
 //! `data_format_identifier`) is refused, because the ECU expects the *encoded*
 //! bytes with a matching dataFormatIdentifier, and that encoder is not
 //! implemented. [`ModuleBlock::refusal`] says why.
-use crate::policy::TargetIdentity;
+use crate::flash::policy::TargetIdentity;
 use opentune_container::{vbf::Vbf, Compression, Keys, Segment, SegmentSource, Unpacked};
 use opentune_core::{Error, MemoryRegion, Result};
 

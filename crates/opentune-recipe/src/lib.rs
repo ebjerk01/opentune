@@ -38,8 +38,8 @@
 #![warn(missing_docs)]
 
 use opentune_core::ecudef::MapDef;
-use opentune_flash::hash::sha256_hex;
-use opentune_flash::ChecksumAttestation;
+use opentune_flashing::flash::hash::sha256_hex;
+use opentune_flashing::flash::ChecksumAttestation;
 use serde::{Deserialize, Serialize};
 
 /// The `format` tag every recipe file carries.

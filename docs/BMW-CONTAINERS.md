@@ -103,7 +103,7 @@ segment without stopping the rest: a source range outside the `.bin`, a decode
 error, or an NRV2B stream with bytes left after its end marker. Overlapping
 target ranges are reported for the container as a whole.
 
-The module flasher (`opentune-flash`) **refuses** BMW segments. How the decoded
+The module flasher (`opentune-flashing`) **refuses** BMW segments. How the decoded
 bytes are sent over UDS (compressed or plain) and how the signature is handled
 are not publicly documented. OpenTune doesn't flash BMW ECUs.
 

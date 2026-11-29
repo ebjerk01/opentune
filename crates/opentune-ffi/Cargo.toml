@@ -39,7 +39,7 @@ thiserror = "1"
 
 opentune-core = { path = "../opentune-core" }
 opentune-checksum = { path = "../opentune-checksum" }
-opentune-flash = { path = "../opentune-flash" }
+opentune-flashing = { path = "../opentune-flashing" }
 opentune-driver-mock = { path = "../drivers/mock" }
 
 [dev-dependencies]

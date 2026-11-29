@@ -21,7 +21,7 @@ fn vault_dir_for(path: &str) -> PathBuf {
 pub(crate) fn vault_backup(path: &str, ecu: &EcuId, data: &[u8]) -> Result<PathBuf, String> {
     let dir = vault_dir_for(path);
     let whole = MemoryRegion::new(0, data.len() as u32);
-    opentune_flash::vault::save_backup(&dir, ecu, whole, data).map_err(|e| {
+    opentune_flashing::flash::vault::save_backup(&dir, ecu, whole, data).map_err(|e| {
         format!(
             "could not write the safety backup to {} — aborting before any edit: {e}",
             dir.display()
@@ -79,13 +79,19 @@ fn flash_file(path: &str, addr: &str, data_path: &str) -> Result<Value, String> 
     }
     let backup = vault_backup(path, &file_label("before flash", path), &original)?;
     let mut drv = open_file(path)?;
-    let safety = opentune_flash::SafetyConfig {
+    let safety = opentune_flashing::flash::SafetyConfig {
         // A file has no battery: the voltage gate is skipped (0 disables it).
         min_millivolts: 0,
         ..Default::default()
     };
-    let rep = opentune_flash::flash_calibration(drv.as_mut(), region, &bytes, &safety, &mut |_| {})
-        .map_err(|e| format!("{e} — the original is backed up at {}", backup.display()))?;
+    let rep = opentune_flashing::flash::flash_calibration(
+        drv.as_mut(),
+        region,
+        &bytes,
+        &safety,
+        &mut |_| {},
+    )
+    .map_err(|e| format!("{e} — the original is backed up at {}", backup.display()))?;
     Ok(json!({
         "target": "file",
         "bytes_written": rep.bytes_written,

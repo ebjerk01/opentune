@@ -3,7 +3,7 @@ resolver = "2"
 members = [
     "crates/opentune-core",
     "crates/opentune-checksum",
-    "crates/opentune-flash",
+    "crates/opentune-flashing",
     "crates/opentune-cli",
     "crates/drivers/mock",
     "crates/drivers/j2534-openport",
@@ -31,7 +31,6 @@ members = [
     "crates/opentune-cbf",
     "crates/opentune-coding",
     "crates/opentune-adaptation",
-    "crates/opentune-ecuflash",
     "crates/opentune-logdef",
     "crates/opentune-servicefn",
     "crates/opentune-autoscan",

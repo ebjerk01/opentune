@@ -2699,7 +2699,7 @@ dependencies = [
  "opentune-diaglog",
  "opentune-driver-slcan",
  "opentune-dtc",
- "opentune-flash",
+ "opentune-flashing",
  "opentune-haldex",
  "opentune-hub",
  "opentune-logdef",
@@ -2858,11 +2858,13 @@ name = "opentune-dtc"
 version = "0.1.0"
 
 [[package]]
-name = "opentune-flash"
+name = "opentune-flashing"
 version = "1.0.0-beta.1"
 dependencies = [
  "opentune-container",
  "opentune-core",
+ "opentune-xdf",
+ "roxmltree",
  "serde",
  "serde_json",
 ]

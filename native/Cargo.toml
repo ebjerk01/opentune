@@ -25,8 +25,8 @@ path = "src/main.rs"
 opentune-core = { path = "../crates/opentune-core" }
 opentune-checksum = { path = "../crates/opentune-checksum" }
 opentune-scan = { path = "../crates/opentune-scan" }
-# The flash backup vault (Host::backup / guarded writes).
-opentune-flash = { path = "../crates/opentune-flash" }
+# The flash backup vault (Host::backup / guarded writes) and EcuFlash import.
+opentune-flashing = { path = "../crates/opentune-flashing" }
 # Controllers view: drivetrain controller definitions (ctrldefs/).
 opentune-ctrldef = { path = "../crates/opentune-ctrldef" }
 # The shared adapter session (driver registry, one owner of the hardware).

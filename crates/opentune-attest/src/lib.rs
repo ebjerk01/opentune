@@ -3,7 +3,7 @@
 //!
 //! The flash safety policy enforces that a payload carries a checksum
 //! attestation **bound to its exact bytes**, but it deliberately does not
-//! recompute OEM checksums itself (keeping `opentune-flash` independent of the
+//! recompute OEM checksums itself (keeping `opentune-flashing` independent of the
 //! checksum engine). That leaves one honest way to get a *truthful*
 //! attestation: compute it here, where both crates meet.
 //!
@@ -25,7 +25,7 @@
 #![forbid(unsafe_code)]
 #![warn(missing_docs)]
 
-use opentune_flash::ChecksumAttestation;
+use opentune_flashing::flash::ChecksumAttestation;
 
 /// Error producing an attestation.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -58,7 +58,7 @@ impl std::error::Error for AttestError {}
 /// reflects the **actual** verification: `true` only if every checksum block the
 /// algorithm recognises already matches the stored value.
 ///
-/// Feed the returned attestation into `opentune-flash`'s checked flash path;
+/// Feed the returned attestation into `opentune-flashing`'s checked flash path;
 /// when it is unsatisfied the policy refuses the write rather than bricking an
 /// ECU with an internally inconsistent image.
 pub fn attest_image(algo_id: &str, image: &[u8]) -> Result<ChecksumAttestation, AttestError> {

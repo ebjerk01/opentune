@@ -24,7 +24,7 @@
 //! ends in a clean / warned / refused [`ObjectReport`]; non-linear equations
 //! are imported pre-scaled with a warning; nothing is guessed silently.
 
-use crate::{storage_to_type, Error, Result, RomId};
+use crate::ecuflash::{storage_to_type, Error, Result, RomId};
 use opentune_core::ecudef::{AxisDef, DataType, Endian, MapDef, Scaling};
 use opentune_xdf::math::{linear_from_equation, LinearFit};
 use opentune_xdf::report::{self, kinds, ObjectKind, ObjectReport, Summary, Tracker};
@@ -164,7 +164,7 @@ where
 fn xmlid(rom: Node) -> String {
     rom.children()
         .find(|c| c.is_element() && c.tag_name().name() == "romid")
-        .map(|r| crate::child_text(r, "xmlid"))
+        .map(|r| crate::ecuflash::child_text(r, "xmlid"))
         .unwrap_or_default()
 }
 
@@ -301,7 +301,7 @@ where
     };
     let dialect = if used_docs
         .iter()
-        .any(|d| crate::detect_dialect(docs[*d]) == crate::Dialect::RomRaider)
+        .any(|d| crate::ecuflash::detect_dialect(docs[*d]) == crate::ecuflash::Dialect::RomRaider)
     {
         Source::RomRaider
     } else {
@@ -356,9 +356,9 @@ where
     }
 
     // ROM identity: the selected rom, filling blanks from its bases.
-    let mut rom_id = crate::parse_romid(selected);
+    let mut rom_id = crate::ecuflash::parse_romid(selected);
     for (_, r) in chain.iter().skip(1) {
-        let b = crate::parse_romid(*r);
+        let b = crate::ecuflash::parse_romid(*r);
         if rom_id.flashmethod.is_empty() {
             rom_id.flashmethod = b.flashmethod;
         }
@@ -371,7 +371,7 @@ where
         .map(|(_, r)| {
             r.children()
                 .find(|c| c.is_element() && c.tag_name().name() == "romid")
-                .map(|x| crate::child_text(x, "filesize"))
+                .map(|x| crate::ecuflash::child_text(x, "filesize"))
                 .unwrap_or_default()
         })
         .find_map(|s| parse_filesize(&s));
@@ -707,7 +707,7 @@ fn fit(expr: Option<&str>) -> std::result::Result<Scaling, String> {
 
 /// FastECU parses `address` / `startpos` / `interval` as hex (`0x` optional).
 fn hex(s: Option<&str>) -> Option<std::result::Result<u32, String>> {
-    s.map(|v| crate::parse_u32_hex(v).ok_or_else(|| v.to_string()))
+    s.map(|v| crate::ecuflash::parse_u32_hex(v).ok_or_else(|| v.to_string()))
 }
 
 /// Placement of `cells` cells of `dt`: address, `startpos` shift, `interval`
@@ -1085,7 +1085,7 @@ fn signed(dt: DataType) -> DataType {
 
 fn csv_hex(s: &str) -> Option<u32> {
     let t = s.trim().trim_start_matches('$');
-    crate::parse_u32_hex(t)
+    crate::ecuflash::parse_u32_hex(t)
 }
 
 fn csv_num(s: &str) -> Option<f64> {

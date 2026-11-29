@@ -41,7 +41,7 @@ rustls = { version = "0.23", default-features = false, features = ["ring", "std"
 # The shared OpenTune core and helpers, by relative path into the workspace.
 opentune-core = { path = "../../crates/opentune-core" }
 opentune-checksum = { path = "../../crates/opentune-checksum" }
-opentune-flash = { path = "../../crates/opentune-flash" }
+opentune-flashing = { path = "../../crates/opentune-flashing" }
 
 # Offline analysis + definition-import + utility crates wired into the panels.
 opentune-scan = { path = "../../crates/opentune-scan" }

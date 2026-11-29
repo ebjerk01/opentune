@@ -8,11 +8,11 @@ use crate::util::parse_num;
 use anyhow::{anyhow, bail, Context, Result};
 use opentune_container::Keys;
 use opentune_core::{EcuId, MemoryRegion};
-use opentune_flash::module::{
+use opentune_flashing::flash::module::{
     flash_module_on, plan_module_flash, ModuleFlashOptions, ModuleImage, ModulePhase,
     ModuleProgress, ModuleProtocol,
 };
-use opentune_flash::{FlashSafetyPolicy, VoltagePolicy};
+use opentune_flashing::flash::{FlashSafetyPolicy, VoltagePolicy};
 use std::path::{Path, PathBuf};
 
 /// The `flash` flags of the UDS module path.
@@ -293,7 +293,7 @@ pub fn run(ctx: &CliContext, c: FlashCommon, m: ModuleFlashArgs) -> Result<()> {
         ..Default::default()
     };
     for b in &rep.backup {
-        match opentune_flash::vault::save_backup(&c.vault, &id, b.region, &b.data) {
+        match opentune_flashing::flash::vault::save_backup(&c.vault, &id, b.region, &b.data) {
             Ok(p) => println!("Original archived: {}", p.display()),
             Err(e) => eprintln!("WARNING: could not archive the original: {e}"),
         }

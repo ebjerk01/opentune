@@ -89,7 +89,7 @@ pub fn import_fastecu(
     out: Option<PathBuf>,
     strict: bool,
 ) -> Result<()> {
-    use opentune_ecuflash::fastecu;
+    use opentune_flashing::ecuflash::fastecu;
     let raw = std::fs::read(&file).map_err(|e| anyhow!("read {}: {e}", file.display()))?;
     let src = String::from_utf8_lossy(&raw);
     let bases = match &base_dir {
@@ -254,7 +254,7 @@ pub fn import_ecuflash(file: PathBuf, into: Option<PathBuf>) -> Result<()> {
     // EcuFlash/RomRaider XML can be Latin-1/Win-1252; decode lossily.
     let raw = std::fs::read(&file).map_err(|e| anyhow!("read {}: {e}", file.display()))?;
     let src = String::from_utf8_lossy(&raw);
-    let import = opentune_ecuflash::parse_ecuflash(&src).map_err(|e| anyhow!("{e}"))?;
+    let import = opentune_flashing::ecuflash::parse_ecuflash(&src).map_err(|e| anyhow!("{e}"))?;
     let r = &import.rom_id;
     println!(
         "EcuFlash: {} {} {} {} [{}] ({}) — {} map(s)",
