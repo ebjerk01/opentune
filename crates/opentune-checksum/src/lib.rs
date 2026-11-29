@@ -360,8 +360,12 @@ pub fn algorithms() -> Vec<AlgoInfo> {
             notes: "Alias: me7x. Main ROMSYS 16-bit word-sum (two ranges, value + \
                     complement) and the self-describing multipoint block, both \
                     auto-located from the image (base 0x800000). Validated on real \
-                    VAG ME7.5/ME7.1 dumps. CAL-CRC32 variants: primitive exposed, \
-                    block layout firmware-specific and never guessed.",
+                    VAG ME7.5/ME7.1 dumps and on 43 VAZ/Lada ME7.9.7 (Январь 7.2) \
+                    512 KiB stock dumps (multipoint tiles the whole ROM, 32/32; \
+                    VAZ has no VAG ROMSYS, so only the multipoint is corrected). \
+                    CAL-CRC32 variants and the VAZ end-of-image program word: \
+                    primitive exposed, block layout firmware-specific and never \
+                    guessed.",
         },
         AlgoInfo {
             id: "dq250",

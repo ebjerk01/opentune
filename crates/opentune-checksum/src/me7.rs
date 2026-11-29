@@ -71,6 +71,38 @@
 //! cannot be computed is never guessed. CAL-CRC32 blocks are only ever acted on
 //! when their layout is known — this module does not invent one.
 //!
+//! # VAZ / Lada ME7.9.7 (Январь 7.2) — validated 2026-11
+//!
+//! The classic **512 KiB** VAZ Bosch M7.9.7 clone (`Январь 7.2`, ST10F27x,
+//! Kalina/Niva/Priora/Granta etc.) is recognised and verified **unchanged** by
+//! the generic multipoint path above — no VAZ-specific code is needed:
+//!
+//! * Every 512 KiB image carries the self-describing multipoint block at file
+//!   `~0x1_FC20` (ROM `0x81_FC20`) with **32 sixteen-byte descriptors** that
+//!   tile the *entire* ROM `0x80_0000..=0x87_FFFF` in 16 KiB chunks (the four
+//!   descriptors over the calibration window `0x81_0000..=0x81_FFFF` use
+//!   data-driven, non-16 KiB boundaries and leave a small unsummed cal-padding
+//!   gap). [`find_multipoint`] locates it data-independently; each descriptor's
+//!   16-bit word-sum reproduces the stored value **exactly**. Validated on 43
+//!   owner stock dumps: 43/43 recognised, every block of a genuine stock image
+//!   verifies (`32/32`); cal-edited images whose four map descriptors went stale
+//!   are detected and corrected back to a verifying, byte-stable image.
+//! * VAZ has **no** VAG-style two-range ROMSYS struct, so [`find_main`]
+//!   correctly returns `None` on these images (no false positive): the
+//!   multipoint block is the complete internal integrity and `verify`/`correct`
+//!   operate on it alone.
+//! * There *is* a separate `{value, ~value}` word at file `len - 0x20`
+//!   (`MAIN_FINAL_FROM_END`) that is **unchanged by calibration edits** (a
+//!   program-region checksum, not a cal one). It is **not** reproduced by a
+//!   contiguous CRC-32 or 16-bit word-sum over any single/paired program window
+//!   tried against the owner's dumps, so its exact layout is unpinned and this
+//!   module deliberately **leaves it untouched** (anti-brick): for the dominant
+//!   calibration-tuning workflow the program region is unchanged, so this word
+//!   stays valid while the multipoint block carries every cal change.
+//! * The **M7.9.7+** (832 KiB, `0xD_0000`) and the 1 MiB decrypted reads use a
+//!   *different* layout (the "+" tables are base-`0x0`, not `0x80_0000`); they
+//!   are **not** recognised by this module and are **not** claimed.
+//!
 //! [`correct`]: Me7::correct
 use crate::{crc32, BlockStatus, ChecksumAlgo, Fix};
 use opentune_core::{Error, MemoryRegion, Result};
@@ -571,5 +603,117 @@ mod tests {
                 "{name}: corrected image is byte-identical to the dump"
             );
         }
+    }
+
+    /// Fixture regression on the owner's VAZ / Lada ME7.9.7 (`Январь 7.2`)
+    /// dumps, mirroring the EGS/EDC15 reference tests. The dumps are never
+    /// committed; CI has no access, so this is `#[ignore]`d. Run with:
+    ///   OPENTUNE_FIXTURES=/path/to/opentune-fixtures \
+    ///     cargo test -p opentune-checksum -- --ignored --nocapture
+    ///
+    /// Reads every `*.bin` under `$OPENTUNE_FIXTURES/me7-vaz/`. A file whose
+    /// name contains `caledit` is a map-edited image whose multipoint cal
+    /// descriptors went stale; any other is treated as a genuine stock read.
+    /// For every image:
+    ///   * it is [`Me7::recognised`] (the 512 KiB multipoint block is found);
+    ///   * `verify` reports only `me7-mp@…` blocks and **no** `me7-main-romsys`
+    ///     block — VAZ has no VAG two-range ROMSYS, so [`find_main`] is `None`;
+    ///   * a stock image verifies fully and needs no correction; wiping one
+    ///     descriptor's stored word is restored byte-for-byte by `correct`;
+    ///   * a `caledit` image has at least one bad block, and `correct` makes it
+    ///     fully verify and is idempotent.
+    ///
+    /// A no-op without the variable.
+    #[test]
+    #[ignore = "needs owner VAZ ME7.9.7 fixtures via OPENTUNE_FIXTURES"]
+    fn reference_vaz_me797_dumps() {
+        let Ok(dir) = std::env::var("OPENTUNE_FIXTURES") else {
+            return;
+        };
+        let Ok(entries) = std::fs::read_dir(format!("{dir}/me7-vaz")) else {
+            return;
+        };
+        let mut paths: Vec<_> = entries
+            .filter_map(|e| e.ok().map(|e| e.path()))
+            .filter(|p| p.extension().is_some_and(|x| x == "bin"))
+            .collect();
+        paths.sort();
+        assert!(
+            !paths.is_empty(),
+            "no VAZ fixtures under OPENTUNE_FIXTURES/me7-vaz"
+        );
+
+        let algo = Me7;
+        let mut checked = 0usize;
+        for path in &paths {
+            let name = path.file_name().unwrap().to_string_lossy().to_string();
+            let img = std::fs::read(path).unwrap();
+            assert_eq!(img.len(), 0x8_0000, "{name}: classic VAZ M7.9.7 is 512 KiB");
+
+            // Recognised as ME7 via the multipoint block.
+            assert!(Me7::recognised(&img), "{name}: multipoint block not found");
+
+            // VAZ has no VAG two-range ROMSYS struct.
+            assert!(
+                find_main(&img).is_none(),
+                "{name}: unexpected VAG ROMSYS struct on a VAZ image"
+            );
+
+            // The multipoint block tiles the whole ROM: exactly 32 descriptors.
+            let descs = find_multipoint(&img).expect("multipoint");
+            assert_eq!(descs.len(), 32, "{name}: expected 32 VAZ descriptors");
+
+            let st = algo.verify(&img).unwrap();
+            assert_eq!(st.len(), 32, "{name}: verify must report 32 blocks");
+            assert!(
+                st.iter().all(|s| s.name.starts_with("me7-mp@")),
+                "{name}: VAZ reports only multipoint blocks, no main-romsys"
+            );
+
+            if name.contains("caledit") {
+                // A map-edited image: at least one descriptor is stale; correct
+                // makes it fully verify, and correction is idempotent.
+                assert!(
+                    st.iter().any(|s| !s.ok),
+                    "{name}: cal-edited image should have a stale block"
+                );
+                let fixes = algo.correct(&mut img.clone()).unwrap();
+                assert!(!fixes.is_empty(), "{name}: correct must fix stale blocks");
+                let mut fixed = img.clone();
+                algo.correct(&mut fixed).unwrap();
+                assert!(
+                    algo.verify(&fixed).unwrap().iter().all(|s| s.ok),
+                    "{name}: every block must verify after correction"
+                );
+                assert!(
+                    algo.correct(&mut fixed.clone()).unwrap().is_empty(),
+                    "{name}: correction must be idempotent"
+                );
+            } else {
+                // Genuine stock read: everything verifies and no correction.
+                assert!(
+                    st.iter().all(|s| s.ok),
+                    "{name}: stock dump must fully verify (32/32)"
+                );
+                assert!(
+                    algo.correct(&mut img.clone()).unwrap().is_empty(),
+                    "{name}: stock dump needs no correction"
+                );
+                // Strong proof: wipe one descriptor's stored word, and correct
+                // must re-derive the ECU's own value, restoring the dump exactly.
+                let d = &descs[descs.len() / 2];
+                let mut wiped = img.clone();
+                wiped[d.rec + 8..d.rec + 12].copy_from_slice(&[0, 0, 0, 0]);
+                wiped[d.rec + 12..d.rec + 16].copy_from_slice(&[0xFF, 0xFF, 0xFF, 0xFF]);
+                let fixes = algo.correct(&mut wiped).unwrap();
+                assert!(
+                    fixes.iter().any(|f| f.new as u32 == d.stored),
+                    "{name}: wiped descriptor restored to the stored value"
+                );
+                assert_eq!(wiped, img, "{name}: corrected image is byte-identical");
+            }
+            checked += 1;
+        }
+        eprintln!("VAZ ME7.9.7 fixtures: {checked} image(s) recognised and validated");
     }
 }
