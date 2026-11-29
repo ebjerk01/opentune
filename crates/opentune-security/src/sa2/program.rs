@@ -5,9 +5,9 @@
 //! Execution never depends on this module — the VM decodes at the program
 //! counter — so a script with a lint still runs exactly as the VM defines.
 
-use crate::error::{Sa2Error, Sa2Result};
-use crate::op::{self, Op};
-use crate::vm;
+use crate::sa2::error::{Sa2Error, Sa2Result};
+use crate::sa2::op::{self, Op};
+use crate::sa2::vm;
 use std::collections::{BTreeSet, HashMap};
 use std::fmt::Write as _;
 

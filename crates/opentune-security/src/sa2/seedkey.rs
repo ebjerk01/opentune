@@ -2,9 +2,9 @@
 use opentune_core::protocol::SeedKey;
 use opentune_core::{Error, Result};
 
-use crate::error::Sa2Result;
-use crate::program::parse_hex;
-use crate::vm;
+use crate::sa2::error::Sa2Result;
+use crate::sa2::program::parse_hex;
+use crate::sa2::vm;
 
 /// A seed→key transform that runs a caller-supplied SA2 script.
 ///

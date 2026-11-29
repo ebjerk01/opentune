@@ -7,7 +7,7 @@ the normal [seed/key hook](SEEDKEY.md) (`Interface::set_seed_key`,
 more.
 
 > **OpenTune ships no algorithms and no data.** The crate
-> `opentune-seedkey-loader` contains no seed/key algorithm ("provider"), no
+> `opentune-security` contains no seed/key algorithm ("provider"), no
 > definition, no table and no constant, and none will be accepted. Nothing
 > from UnlockECU's providers or its `db.json` was read, ported or bundled; only
 > the definition *format* described in its public README is used
@@ -93,7 +93,7 @@ duplicate. Rejected entries never run. Messages never echo a parameter value.
 ### `builtin:sa2`
 
 The one built-in provider is OpenTune's generic SA2 interpreter
-(`opentune-sa2`, see [SEEDKEY.md](SEEDKEY.md#vag-sa2-scripts)). With
+(`opentune-security`, see [SEEDKEY.md](SEEDKEY.md#vag-sa2-scripts)). With
 `builtin:sa2` configured, a definition whose `Provider` is `VolkswagenSA2`
 (the name UnlockECU uses for this VM) runs **its own** `InstructionTape`
 parameter (`ByteArray`, 1..=4096 bytes) on the VM. It needs `SeedLength` 4 and
@@ -206,7 +206,7 @@ token, every pair of adjacent tokens joined, and the whole run are checked:
 The list errs on the side of refusing. Note that `unlock` matches `UnlockECU`
 too: an entry whose `Origin` cites that name is refused — edit your own
 file's `Origin` if that is the only match. The exact list lives in
-`crates/opentune-seedkey-loader/src/scope.rs` and is unit-tested.
+`crates/opentune-security/src/seedkey_loader/scope.rs` and is unit-tested.
 
 ---
 

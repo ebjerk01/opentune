@@ -13,7 +13,7 @@ pub struct CliContext {
     registry: Registry,
     checksums: Vec<ChecksumResolver>,
     seedkeys: Vec<SeedKeyResolver>,
-    seedkey_loader: Option<opentune_seedkey_loader::Loader>,
+    seedkey_loader: Option<opentune_security::seedkey_loader::Loader>,
 }
 
 impl CliContext {
@@ -33,20 +33,23 @@ impl CliContext {
     }
 
     /// Install (or clear) the user's seed/key definitions loader.
-    pub(crate) fn set_seedkey_loader(&mut self, loader: Option<opentune_seedkey_loader::Loader>) {
+    pub(crate) fn set_seedkey_loader(
+        &mut self,
+        loader: Option<opentune_security::seedkey_loader::Loader>,
+    ) {
         self.seedkey_loader = loader;
     }
 
     /// The user's seed/key definitions loader, when `--seedkey-defs` and
     /// `--seedkey-provider` (or [`CliConfig::seedkey_loader`]) configured one.
-    pub fn seedkey_loader(&self) -> Option<&opentune_seedkey_loader::Loader> {
+    pub fn seedkey_loader(&self) -> Option<&opentune_security::seedkey_loader::Loader> {
         self.seedkey_loader.as_ref()
     }
 
     /// The loader's handler for an `unlockecu:<name>` id: `None` when `id` is
     /// not of that form, an error when the loader is off or cannot serve it.
     fn loader_seed_key(&self, id: &str) -> Option<Result<Box<dyn SeedKey>>> {
-        if !opentune_seedkey_loader::Loader::handles(id) {
+        if !opentune_security::seedkey_loader::Loader::handles(id) {
             return None;
         }
         Some(match &self.seedkey_loader {

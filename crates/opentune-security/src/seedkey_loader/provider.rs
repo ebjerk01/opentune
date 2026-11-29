@@ -21,7 +21,7 @@
 //! exit are errors. Stderr is drained and discarded (bounded) and never shown,
 //! and no error message echoes the program's stdout, so a key or a secret
 //! parameter is never printed by OpenTune.
-use crate::defs::{to_hex, Definition, ParamValue};
+use crate::seedkey_loader::defs::{to_hex, Definition, ParamValue};
 use serde_json::{json, Value};
 use std::io::{Read, Write};
 use std::path::{Path, PathBuf};
@@ -223,7 +223,7 @@ fn response(out: &[u8]) -> Result<Response, String> {
     let v: Value = serde_json::from_str(text.trim()).map_err(|_| garbage())?;
     let o = v.as_object().ok_or_else(garbage)?;
     match (o.get("key"), o.get("error")) {
-        (Some(Value::String(k)), None) => crate::defs::parse_hex(k)
+        (Some(Value::String(k)), None) => crate::seedkey_loader::defs::parse_hex(k)
             .ok()
             .filter(|k| !k.is_empty())
             .map(Response::Key)
@@ -241,7 +241,7 @@ fn response(out: &[u8]) -> Result<Response, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::defs::DefinitionSet;
+    use crate::seedkey_loader::defs::DefinitionSet;
 
     #[test]
     fn request_shape() {

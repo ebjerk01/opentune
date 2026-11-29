@@ -2674,8 +2674,7 @@ dependencies = [
  "opentune-flashing",
  "opentune-haldex",
  "opentune-hub",
- "opentune-sa2",
- "opentune-seedkey-loader",
+ "opentune-security",
  "opentune-telemetry",
  "opentune-udssim",
  "opentune-vin",
@@ -2879,8 +2878,7 @@ dependencies = [
  "opentune-driver-socketcan",
  "opentune-driver-vcar",
  "opentune-haldex",
- "opentune-sa2",
- "opentune-seedkey-loader",
+ "opentune-security",
  "opentune-telemetry",
  "opentune-udssim",
  "serde",
@@ -2888,20 +2886,12 @@ dependencies = [
 ]
 
 [[package]]
-name = "opentune-sa2"
+name = "opentune-security"
 version = "1.0.0-beta.1"
 dependencies = [
  "opentune-core",
- "thiserror 1.0.69",
-]
-
-[[package]]
-name = "opentune-seedkey-loader"
-version = "1.0.0-beta.1"
-dependencies = [
- "opentune-core",
- "opentune-sa2",
  "serde_json",
+ "thiserror 1.0.69",
 ]
 
 [[package]]

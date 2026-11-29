@@ -30,7 +30,7 @@ pub struct OdxContents {
 /// An SA2 seed/key script found in a container.
 ///
 /// The bytes are the user's own container content; OpenTune bundles none.
-/// Run them with the `opentune-sa2` crate.
+/// Run them with `opentune-security`'s `sa2` module.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Sa2Script {
     /// The enclosing ODX `SESSION`'s `SHORT-NAME` (or `ID`), when there is one.

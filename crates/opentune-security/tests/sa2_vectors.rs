@@ -1,7 +1,7 @@
 //! Differential vectors: synthetic SA2 programs whose expected keys come from
 //! the public reference implementation (`bri3d/sa2-seed-key`, MIT), produced
 //! by `tools/sa2/sa2_differential.py generate`. No OEM script is in the file.
-use opentune_sa2::{parse_hex, run};
+use opentune_security::sa2::{parse_hex, run};
 
 const VECTORS: &str = include_str!("fixtures/sa2_vectors.txt");
 

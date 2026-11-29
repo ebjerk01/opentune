@@ -6,7 +6,7 @@
 //! pasted as hex or assembler text, loaded from a file, or taken from the
 //! user's own flash container (FRF / ZIP / ODX / SGO, with the user's own FRF
 //! key file when the container is an encrypted FRF). The interpreter is
-//! `opentune-sa2`; container extraction is `opentune-containers`.
+//! `opentune-security`; container extraction is `opentune-containers`.
 //!
 //! * [`sa2_load`] — read a script source and list the SA2 candidates in it.
 //! * [`sa2_inspect`] — disassembly rows + lints, and an optional seed → key
@@ -26,7 +26,7 @@ use crate::state::BuildChannel;
 use opentune_hub::sa2script::{
     check_len, read_capped, script_from_file_bytes, script_from_text, MAX_SCRIPT, MAX_SCRIPT_FILE,
 };
-use opentune_sa2::{parse_hex, vm, Op, Program, Step};
+use opentune_security::sa2::{parse_hex, vm, Op, Program, Step};
 use serde_json::{json, Value};
 use std::collections::BTreeSet;
 use std::path::Path;

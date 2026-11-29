@@ -18,8 +18,7 @@ serde_json = { workspace = true }
 opentune-definitions = { path = "../opentune-definitions" }
 
 # VAG SA2 seed/key interpreter + the user's own seed/key definitions loader.
-opentune-sa2 = { path = "../opentune-sa2" }
-opentune-seedkey-loader = { path = "../opentune-seedkey-loader" }
+opentune-security = { path = "../opentune-security" }
 
 # Interface drivers, wired into the registry.
 opentune-driver-mock = { path = "../drivers/mock" }

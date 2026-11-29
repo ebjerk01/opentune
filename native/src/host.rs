@@ -63,7 +63,7 @@ pub use opentune_core::protocol::seedkey::SeedKey;
 /// Looks up a seed/key algorithm by id (`None` for ids it does not know).
 pub use opentune_hub::seedkeys::SeedKeyResolver;
 /// The UnlockECU-format seed/key definitions loader configuration.
-pub use opentune_seedkey_loader::LoaderConfig;
+pub use opentune_security::seedkey_loader::LoaderConfig;
 
 /// How the app names itself (an embedding build can rebrand).
 #[derive(Clone, Debug)]

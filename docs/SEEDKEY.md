@@ -26,7 +26,7 @@ the next **even** level sends the key.
    secret part. Examples of *forms* it can take (OpenTune ships no OEM
    algorithm for any of them): a fixed XOR/add/rotate scheme, a lookup against a
    secret constant, a small bytecode program shipped in the car's ODX (VAG
-   "SA2"), or an AES/HMAC-based challenge. For the SA2 form, `opentune-sa2`
+   "SA2"), or an AES/HMAC-based challenge. For the SA2 form, `opentune-security`
    runs the real SA2 instruction set over a **caller-supplied** script — the
    per-ECU bytecode itself is never bundled (see
    [VAG SA2 scripts](#vag-sa2-scripts)).
@@ -72,7 +72,7 @@ pub trait SeedKey {
 - `compute(seed, level)` is the user's algorithm. It receives the raw seed and
   the request level (so one implementation can serve several levels) and returns
   the key bytes. The trait carries **no** data and OpenTune provides **no**
-  OEM implementation of it. The one generic implementation, `opentune-sa2`'s
+  OEM implementation of it. The one generic implementation, `opentune-security`'s
   `Sa2SeedKey` (id `"sa2"`), is an interpreter: it computes nothing until the
   caller supplies the SA2 script for their ECU.
 
@@ -152,7 +152,7 @@ pre-unlocked ECU with no handler configured behaves exactly as before.
 VW-Group control units answer programming security access (UDS `0x27`,
 level `0x11`; KWP on older units) with a seed whose key is computed by a small
 bytecode program — the **SA2 script** — shipped inside the module's own flash
-container. `opentune-sa2` is a virtual machine for that bytecode; OpenTune
+container. `opentune-security` is a virtual machine for that bytecode; OpenTune
 ships no script.
 
 ### Where the script is
@@ -209,7 +209,7 @@ opentune seedkey sa2 --script-file my.sa2 --seed 1A2B3C4D --trace
 For the commands that unlock a live ECU (`flash --uds-module`, `service`,
 `read`, …), `--seedkey sa2:<hex>` or `--seedkey sa2:@<file>` builds the `sa2`
 handler from your script. In Rust: `Sa2SeedKey::new(script)` /
-`Sa2SeedKey::from_hex(..)`, or `opentune_sa2::execute(seed, script)`.
+`Sa2SeedKey::from_hex(..)`, or `opentune_security::sa2::execute(seed, script)`.
 
 In the desktop app, the **SA2 script** panel does the same offline: paste the
 script (hex or assembler), load a file, or open your own container (with your

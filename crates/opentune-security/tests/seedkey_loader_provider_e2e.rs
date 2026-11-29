@@ -9,7 +9,7 @@
 //! manufacturer's algorithm. Nothing here is shipped.
 use opentune_core::protocol::seedkey::SeedKey;
 use opentune_core::{ConnectConfig, Interface, MemoryRegion};
-use opentune_seedkey_loader::{Loader, LoaderConfig, ProviderSpec, PROTOCOL};
+use opentune_security::seedkey_loader::{Loader, LoaderConfig, ProviderSpec, PROTOCOL};
 use opentune_udssim::UdssimDriver;
 use serde_json::{json, Value};
 use std::io::{Read, Write};

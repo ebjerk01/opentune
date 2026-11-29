@@ -141,7 +141,7 @@ order by id. The core manages them as `SeedKeys` and uses them in three places:
   with `adapter::apply_seed_key` so the driver's unlock step uses it.
 
 After your resolvers, `SeedKeys` answers these ids itself with the SA2
-interpreter (`opentune-sa2`) over a script the *user* supplies: `sa2` = the
+interpreter (`opentune-security`) over a script the *user* supplies: `sa2` = the
 script armed in the SA2 script panel (Bench tier, held in memory for the run;
 `SeedKeys::arm_sa2` / `armed_sa2`, shared by every clone), `sa2:<hex>` =
 the script inline in the id, and `sa2:@<file>` = a script file (size-capped;

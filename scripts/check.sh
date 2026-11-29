@@ -107,11 +107,11 @@ conformance_py() {
 # SA2 seed/key VM vs the public reference implementation (tools/sa2/). Opt-in:
 # runs only when OPENTUNE_SA2_PYTHON names an interpreter with sa2-seed-key.
 sa2_differential() {
-    cargo build -q -p opentune-sa2 --example sa2_eval || return 1
+    cargo build -q -p opentune-security --example sa2_eval || return 1
     local tgt
     tgt="$(cargo metadata --format-version 1 --no-deps | sed -n 's/.*"target_directory":"\([^"]*\)".*/\1/p')"
     "$OPENTUNE_SA2_PYTHON" -I "$ROOT/tools/sa2/sa2_differential.py" check \
-        --fixture "$ROOT/crates/opentune-sa2/tests/fixtures/sa2_vectors.txt" \
+        --fixture "$ROOT/crates/opentune-security/tests/fixtures/sa2_vectors.txt" \
         --eval "$tgt/debug/examples/sa2_eval" --fresh "${OPENTUNE_SA2_FRESH:-2000}"
 }
 

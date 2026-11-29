@@ -129,7 +129,7 @@ pub struct DesktopConfig {
     /// `None` (the default) keeps the loader off. Bench tier: honoured only
     /// on a channel with `debug_enabled()` (alpha / bench), ignored with a
     /// startup message on stable.
-    pub seedkey_loader: Option<opentune_seedkey_loader::LoaderConfig>,
+    pub seedkey_loader: Option<opentune_security::seedkey_loader::LoaderConfig>,
     /// Register the self-updater plugin. Needs a `plugins.updater` section
     /// (endpoint + pubkey) in the embedding app's `tauri.conf.json`; when off,
     /// the update commands report "updater unavailable".

@@ -1,7 +1,7 @@
 //! SA2 script text / file decoding shared by the SA2 panel and the
 //! `sa2:@<file>` seed/key ids: hex or assembler text, raw bytes, size caps.
 
-use opentune_sa2::{assemble_text, parse_hex};
+use opentune_security::sa2::{assemble_text, parse_hex};
 use std::path::Path;
 
 /// Longest script the panel accepts. Real SA2 scripts are tens of bytes.

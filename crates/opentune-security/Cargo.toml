@@ -1,0 +1,30 @@
+# opentune-security — seed/key security access, consolidated. `sa2`: the VAG
+# SA2 seed→key bytecode VM (ships no OEM bytecode). `seedkey_loader`: the
+# off-by-default interop loader for user-supplied UnlockECU-format seed/key
+# definitions (ships no algorithm and no data).
+[package]
+name = "opentune-security"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+rust-version.workspace = true
+publish = false
+description = "Seed/key security access: the SA2 seed→key bytecode VM (`sa2`) and the off-by-default UnlockECU-format seed/key definitions loader (`seedkey_loader`). Ships no OEM bytecode, algorithm or data."
+
+[dependencies]
+opentune-core = { path = "../opentune-core" }
+thiserror = { workspace = true }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+opentune-udssim = { path = "../opentune-udssim" }
+
+# End-to-end test with its own `main`: the test binary doubles as the synthetic
+# provider program (re-executed with an environment marker), so no provider
+# binary is shipped by this crate.
+[[test]]
+name = "seedkey_loader_provider_e2e"
+path = "tests/seedkey_loader_provider_e2e.rs"
+harness = false

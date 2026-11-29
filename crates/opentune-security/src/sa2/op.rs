@@ -23,7 +23,7 @@
 //! VM (see the crate documentation for sources and licences); this module is
 //! written independently from those descriptions.
 
-use crate::error::{Sa2Error, Sa2Result};
+use crate::sa2::error::{Sa2Error, Sa2Result};
 use core::fmt;
 
 /// `rsl`: rotate left one bit through the carry output.

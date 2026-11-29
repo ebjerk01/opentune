@@ -40,12 +40,11 @@ opentune-definitions = { path = "../crates/opentune-definitions" }
 opentune-telemetry = { path = "../crates/opentune-telemetry" }
 opentune-haldex = { path = "../crates/opentune-haldex" }
 opentune-aftermarket = { path = "../crates/opentune-aftermarket" }
-opentune-sa2 = { path = "../crates/opentune-sa2" }
+opentune-security = { path = "../crates/opentune-security" }
 opentune-containers = { path = "../crates/opentune-containers" }
 opentune-vin = { path = "../crates/opentune-vin" }
 opentune-dtc = { path = "../crates/opentune-dtc" }
 opentune-recipe = { path = "../crates/opentune-recipe" }
-opentune-seedkey-loader = { path = "../crates/opentune-seedkey-loader" }
 # The offline UDS simulator (Debug panel, demo sessions; also the tests' bus).
 opentune-udssim = { path = "../crates/opentune-udssim" }
 

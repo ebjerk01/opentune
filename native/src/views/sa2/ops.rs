@@ -5,7 +5,7 @@
 //!
 //! OpenTune ships **no** SA2 script: every script is the user's own (typed,
 //! a file, or taken from the user's own flash container with the user's own
-//! FRF key file). The interpreter is `opentune-sa2`; container extraction is
+//! FRF key file). The interpreter is `opentune-security`; container extraction is
 //! `opentune-containers`; text / file decoding is `opentune_hub::sa2script`.
 
 use crate::host::KeyRing;
@@ -14,7 +14,7 @@ use opentune_hub::sa2script::{
     check_len, read_capped, script_from_file_bytes, script_from_text, MAX_SCRIPT, MAX_SCRIPT_FILE,
 };
 use opentune_hub::seedkeys::{ArmedSa2, SA2_ID};
-use opentune_sa2::{parse_hex, vm, Op, Program, Step};
+use opentune_security::sa2::{parse_hex, vm, Op, Program, Step};
 use std::collections::BTreeSet;
 use std::path::Path;
 

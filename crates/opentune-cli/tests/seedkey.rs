@@ -73,7 +73,7 @@ fn key_from_container_script() {
         0x68, 0x03, 0x81, 0x4A, 0x05, 0x87, 0x5A, 0x5A, 0x5A, 0x5A, 0x49, 0x93, 0x00, 0x00, 0x01,
         0x00, 0x4C,
     ];
-    let want = opentune_sa2::run(&script, 0x1234_5678).unwrap();
+    let want = opentune_security::sa2::run(&script, 0x1234_5678).unwrap();
     let out = ok_stdout(&[
         "seedkey",
         "sa2",

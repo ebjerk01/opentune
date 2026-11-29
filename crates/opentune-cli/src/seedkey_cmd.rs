@@ -4,8 +4,8 @@
 //! what the user gives it — typed in, from a file, or from the user's own
 //! flash container.
 use anyhow::{anyhow, bail, Context, Result};
-use opentune_sa2::vm::{self, Step};
-use opentune_sa2::{assemble_text, parse_hex, Program};
+use opentune_security::sa2::vm::{self, Step};
+use opentune_security::sa2::{assemble_text, parse_hex, Program};
 use std::path::PathBuf;
 
 #[derive(clap::Subcommand)]
@@ -74,7 +74,8 @@ pub fn run(action: SeedkeyAction) -> Result<()> {
 }
 
 fn defs(file: &std::path::Path) -> Result<()> {
-    let set = opentune_seedkey_loader::DefinitionSet::load(file).map_err(|e| anyhow!(e))?;
+    let set =
+        opentune_security::seedkey_loader::DefinitionSet::load(file).map_err(|e| anyhow!(e))?;
     println!(
         "{}: {} loadable, {} refused, {} rejected",
         file.display(),
@@ -176,13 +177,13 @@ pub(crate) fn script_from_file(path: &std::path::Path) -> Result<(Vec<u8>, Strin
 
 /// Build the handler for a `--seedkey sa2:<hex>` / `sa2:@<file>` id, or
 /// `None` when `id` is not of that form.
-pub(crate) fn sa2_from_id(id: &str) -> Option<Result<opentune_sa2::Sa2SeedKey>> {
+pub(crate) fn sa2_from_id(id: &str) -> Option<Result<opentune_security::sa2::Sa2SeedKey>> {
     let spec = id.strip_prefix("sa2:")?;
     let bytes = match spec.strip_prefix('@') {
         Some(path) => script_from_file(std::path::Path::new(path)).map(|(b, _)| b),
         None => parse_hex(spec).map_err(|e| anyhow!("seed-key id '{id}': {e}")),
     };
-    Some(bytes.map(opentune_sa2::Sa2SeedKey::new))
+    Some(bytes.map(opentune_security::sa2::Sa2SeedKey::new))
 }
 
 /// The script bytes plus a short description of where they came from.

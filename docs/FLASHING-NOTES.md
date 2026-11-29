@@ -88,7 +88,7 @@ detects this and skips sending a key.
 > each driver's `write_memory`/read path. Full details and the driver hook are in
 > [SEEDKEY.md](SEEDKEY.md). VW_Flash, by contrast, executes the **SA2** bytecode
 > script (found in the car's ODX container) against the seed; OpenTune's
-> `opentune-sa2` runs such a script too, but only one the user supplies — from
+> `opentune-security` runs such a script too, but only one the user supplies — from
 > their own container (`opentune seedkey sa2 --container`, or `--seedkey
 > sa2:@file`). OpenTune distributes no script.
 

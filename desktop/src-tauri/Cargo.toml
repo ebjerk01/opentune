@@ -67,11 +67,9 @@ opentune-haldex = { path = "../../crates/opentune-haldex" }
 opentune-ctrldef = { path = "../../crates/opentune-ctrldef" }
 # TunerStudio-compatible aftermarket ECUs: INI + .msq, serial protocol (TS panel).
 opentune-aftermarket = { path = "../../crates/opentune-aftermarket" }
-# VAG SA2 seed/key interpreter + the user's own flash containers (SA2 panel).
-opentune-sa2 = { path = "../../crates/opentune-sa2" }
-# Off-by-default loader for the user's own UnlockECU-format seed/key files
+# VAG SA2 seed/key VM + the off-by-default UnlockECU-format seed/key loader
 # (DesktopConfig::seedkey_loader; Bench tier: alpha / bench channels only).
-opentune-seedkey-loader = { path = "../../crates/opentune-seedkey-loader" }
+opentune-security = { path = "../../crates/opentune-security" }
 opentune-containers = { path = "../../crates/opentune-containers" }
 
 [features]

@@ -17,9 +17,9 @@ fn main() {
             let _ = writeln!(out);
             continue;
         };
-        let result = opentune_sa2::parse_hex(script).and_then(|s| {
-            let seed = opentune_sa2::parse_hex(seed)?;
-            opentune_sa2::execute(&seed, &s)
+        let result = opentune_security::sa2::parse_hex(script).and_then(|s| {
+            let seed = opentune_security::sa2::parse_hex(seed)?;
+            opentune_security::sa2::execute(&seed, &s)
         });
         let _ = match result {
             Ok(key) => writeln!(

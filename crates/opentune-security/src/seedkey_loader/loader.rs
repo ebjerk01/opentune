@@ -1,9 +1,9 @@
 //! [`Loader`]: a user's definitions file plus the provider(s) the user chose,
 //! answering seed/key ids `unlockecu:<EcuName or alias>` through OpenTune's
 //! [`SeedKey`] hook.
-use crate::defs::{DefinitionSet, ParamValue};
-use crate::provider::{ExternalProvider, DEFAULT_TIMEOUT};
-use crate::scope;
+use crate::seedkey_loader::defs::{DefinitionSet, ParamValue};
+use crate::seedkey_loader::provider::{ExternalProvider, DEFAULT_TIMEOUT};
+use crate::seedkey_loader::scope;
 use opentune_core::protocol::seedkey::SeedKey;
 use opentune_core::{Error, Result};
 use std::fmt;
@@ -294,7 +294,7 @@ impl SeedKey for LoadedSeedKey {
 }
 
 /// The built-in SA2 route: the definition's own InstructionTape on the VM.
-fn sa2(def: &crate::defs::Definition, seed: &[u8], level: u8) -> Result<Vec<u8>> {
+fn sa2(def: &crate::seedkey_loader::defs::Definition, seed: &[u8], level: u8) -> Result<Vec<u8>> {
     if def.seed_length != 4 || def.key_length != 4 {
         return Err(Error::Config(format!(
             "definition #{}: {SA2_PROVIDER} needs SeedLength 4 and KeyLength 4",
@@ -314,7 +314,7 @@ fn sa2(def: &crate::defs::Definition, seed: &[u8], level: u8) -> Result<Vec<u8>>
             def.index
         )));
     }
-    opentune_sa2::Sa2SeedKey::new(tape.clone()).compute(seed, level)
+    crate::sa2::Sa2SeedKey::new(tape.clone()).compute(seed, level)
 }
 
 #[cfg(test)]

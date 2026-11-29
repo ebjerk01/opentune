@@ -9,8 +9,8 @@
 //! Structure errors (not JSON, no definition list, file too large, too many
 //! entries) fail the whole file. A single entry that fails validation is
 //! **rejected** (reported with its index and reason, never run), and an entry
-//! in the immobiliser / anti-theft class is **refused** ([`crate::scope`]).
-use crate::scope;
+//! in the immobiliser / anti-theft class is **refused** ([`crate::seedkey_loader::scope`]).
+use crate::seedkey_loader::scope;
 use serde_json::{Map, Value};
 use std::collections::HashSet;
 use std::fmt;

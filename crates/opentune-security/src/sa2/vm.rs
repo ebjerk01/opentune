@@ -22,8 +22,8 @@
 //! ([`MAX_LOOP_DEPTH`]) stop runaway scripts with a typed error. Nothing here
 //! panics on any input.
 
-use crate::error::{Sa2Error, Sa2Result};
-use crate::op::Op;
+use crate::sa2::error::{Sa2Error, Sa2Result};
+use crate::sa2::op::Op;
 
 /// Default maximum number of executed instructions per run. Real scripts run
 /// in the low hundreds; three nested 255-iteration loops stay far below this.

@@ -8,12 +8,12 @@ seeded RNG. No OEM SA2 script is used, stored or emitted.
 
     # regenerate the committed fixture (deterministic for a given --rng-seed)
     python3 tools/sa2/sa2_differential.py generate \
-        --out crates/opentune-sa2/tests/fixtures/sa2_vectors.txt
+        --out crates/opentune-security/tests/fixtures/sa2_vectors.txt
 
     # re-check the fixture against the reference, then run FRESH random
     # programs through both the reference and OpenTune's VM (sa2_eval example)
     python3 tools/sa2/sa2_differential.py check \
-        --fixture crates/opentune-sa2/tests/fixtures/sa2_vectors.txt \
+        --fixture crates/opentune-security/tests/fixtures/sa2_vectors.txt \
         --eval path/to/sa2_eval --fresh 2000
 
 See README.md next to this file.

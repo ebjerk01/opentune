@@ -37,7 +37,7 @@ use opentune_diag as _;
 use opentune_dtc as _;
 use opentune_haldex as _;
 use opentune_recipe as _;
-use opentune_sa2 as _;
+use opentune_security as _;
 use opentune_telemetry as _;
 use opentune_udssim as _;
 use opentune_vin as _;

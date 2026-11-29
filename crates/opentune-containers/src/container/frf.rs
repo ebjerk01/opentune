@@ -42,7 +42,7 @@ pub struct Unpacked {
     pub members: Vec<String>,
     /// SA2 seed/key scripts the container declares (ODX `SECURITY` blocks
     /// with method `SA2`, or the SA2 field of each SGO header). The user's
-    /// own bytes; run them with `opentune-sa2`.
+    /// own bytes; run them with `opentune-security`'s `sa2` module.
     pub sa2_scripts: Vec<odx::Sa2Script>,
 }
 

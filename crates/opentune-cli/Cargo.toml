@@ -46,9 +46,9 @@ opentune-haldex = { path = "../opentune-haldex" }
 opentune-dsg = { path = "../opentune-dsg" }
 opentune-ctrldef = { path = "../opentune-ctrldef" }
 opentune-aftermarket = { path = "../opentune-aftermarket" }
-opentune-sa2 = { path = "../opentune-sa2" }
-# Off-by-default loader for the user's own UnlockECU-format seed/key files.
-opentune-seedkey-loader = { path = "../opentune-seedkey-loader" }
+# VAG SA2 seed/key VM + the off-by-default loader for the user's own
+# UnlockECU-format seed/key files.
+opentune-security = { path = "../opentune-security" }
 opentune-c167bsl = { path = "../opentune-c167bsl" }
 # Ctrl-C ends a `candump` capture cleanly (file finished, adapter released).
 ctrlc = "3"

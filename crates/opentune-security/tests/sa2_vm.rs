@@ -2,9 +2,9 @@
 //!
 //! Every script here is written for the test suite. None is an OEM SA2 script.
 use opentune_core::protocol::SeedKey;
-use opentune_sa2::op::*;
-use opentune_sa2::vm::{run_with, Step};
-use opentune_sa2::{
+use opentune_security::sa2::op::*;
+use opentune_security::sa2::vm::{run_with, Step};
+use opentune_security::sa2::{
     assemble, assemble_text, execute, parse_hex, run, Lint, Op, Program, Sa2Error, Sa2SeedKey,
     MAX_LOOP_DEPTH,
 };
@@ -158,7 +158,9 @@ fn budget_and_loop_depth() {
     ]);
     assert_eq!(
         run(&deep, 0),
-        Err(Sa2Error::StepBudgetExceeded(opentune_sa2::MAX_STEPS))
+        Err(Sa2Error::StepBudgetExceeded(
+            opentune_security::sa2::MAX_STEPS
+        ))
     );
     assert_eq!(
         run_with(&assemble(&[Op::Rsl, Op::Rsl]), 0, 1, None),

@@ -27,7 +27,7 @@ members = [
     "crates/opentune-ffi",
     "crates/opentune-containers",
     "crates/opentune-image",
-    "crates/opentune-sa2",
+    "crates/opentune-security",
     "crates/opentune-data",
     "crates/opentune-udssim",
     "crates/opentune-attest",
@@ -38,7 +38,6 @@ members = [
     "crates/opentune-ctrldef",
     "crates/opentune-aftermarket",
     "crates/opentune-c167bsl",
-    "crates/opentune-seedkey-loader",
     "crates/opentune-hub",
     "crates/opentune-diag",
 ]
