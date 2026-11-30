@@ -12,6 +12,14 @@ section (alpha/bench builds) until they are vehicle-tested.
 ## [Unreleased]
 
 ### Fixed
+- **ecudef corrections from on-car findings.** `bosch-edc16u34` now declares its
+  transport as **KWP2000 over VW TP2.0** (`protocol: vwtp20`, `diag_layer:
+  kwp2000`) instead of ISO-TP over CAN, which the OpenPort audit and on-car work
+  established is wrong for the EDC16U34; `tx_id`/`rx_id` now carry the TP2.0
+  logical address (engine `0x01`) and the core default answer id (`0x300`), as
+  the sibling TP2.0 definitions do. `bosch-edc17cp14` adds the Passat CC
+  hardware part number `03L907309N` to its recognised part list (it was "no
+  exact ecudefs match" on-car).
 - **VAG measuring-block formula `0x21` now uses the ratio rule `100*b/a` %**
   (`opentune-core::protocol::vagmeas`). It previously used the product rule
   `0.01*a*b`, which is wrong for the general case. Both GPL sources use the
