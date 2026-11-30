@@ -12,6 +12,23 @@ section (alpha/bench builds) until they are vehicle-tested.
 ## [Unreleased]
 
 ### Fixed
+- **Haldex Gen4 read now reuses one TP2.0 channel for the whole session**
+  (`opentune-drivetrain::haldex::gen4`, `opentune haldex gen4`). On-car the read
+  was flaky: group 1/126 read but identification, trouble codes and group 3/125
+  failed with *"TP2.0 setup rejected by 0x0A on 0x20A: no free resources"*. A VW
+  TP2.0 channel is torn down after any failed exchange, so a reader that just
+  moved on made the next operation silently re-set-up a channel the one-channel
+  Haldex refuses. The new `Gen4Reader` (mirroring the DSG `Dq250Reader`) opens
+  one channel/session and, on a session-loss symptom (`is_session_loss`),
+  restarts the session on the re-opened channel and retries once
+  (`Gen4Report.reestablished`) instead of churning a channel per operation. The
+  multi-frame identification reply also gets a longer timeout
+  (`Gen4ReadOptions::id_timeout_ms`, default 5000 ms, CLI `--id-timeout-ms`): it
+  timed out at 2000 ms on-car while group reads on the same channel answered.
+  Addressing is documented and pinned — TP2.0 logical `0x0A` (the working value,
+  unchanged) is a different layer from VCDS's "Address 22 — AWD" (KWP diagnostic
+  `0x22`, `gen4::VAG_DIAGNOSTIC_ADDRESS`, never on the wire). New
+  `tests/haldex_gen4_faults.rs`; see `docs/HALDEX.md`.
 - **VAG measuring-block formula `0x21` now uses the ratio rule `100*b/a` %**
   (`opentune-core::protocol::vagmeas`). It previously used the product rule
   `0.01*a*b`, which is wrong for the general case. Both GPL sources use the

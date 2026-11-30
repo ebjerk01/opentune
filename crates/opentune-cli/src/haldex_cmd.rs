@@ -76,9 +76,15 @@ pub struct Gen4Args {
     /// Skip reading stored trouble codes.
     #[arg(long)]
     no_dtcs: bool,
-    /// Per-request timeout.
+    /// Per-request timeout for the short reads (session, trouble codes, groups).
     #[arg(long, default_value_t = 2000)]
     timeout_ms: u64,
+    /// Per-request timeout for the identification read. Its `1A 9B` reply is
+    /// the one large multi-frame telegram, so it needs longer than the short
+    /// group reads (the on-car identify timed out at 2000 ms while group reads
+    /// on the same channel answered). Clamped up to at least --timeout-ms.
+    #[arg(long, default_value_t = 5000)]
+    id_timeout_ms: u64,
     /// JSON output.
     #[arg(long)]
     json: bool,
@@ -342,6 +348,7 @@ fn gen4(reg: &Registry, a: &Gen4Args) -> Result<()> {
         groups: parse_groups(a.groups.as_deref())?,
         read_dtcs: !a.no_dtcs,
         timeout_ms: a.timeout_ms,
+        id_timeout_ms: a.id_timeout_ms,
     };
     let report = if sim {
         // The full stack: a real VwTp20 channel to the simulated controller.
@@ -393,6 +400,13 @@ fn print_gen4(r: &Gen4Report, sim: bool) {
     }
     if let Some(e) = &r.session_error {
         println!("session 0x89: {e}");
+    }
+    if r.reestablished > 0 {
+        println!(
+            "note: the TP2.0 channel broke mid-read and the session was restarted \
+             on one re-opened channel {} time(s)",
+            r.reestablished
+        );
     }
     match (&r.identity, &r.identity_error) {
         (Some(id), _) => {
