@@ -29,6 +29,20 @@ section (alpha/bench builds) until they are vehicle-tested.
   unchanged) is a different layer from VCDS's "Address 22 — AWD" (KWP diagnostic
   `0x22`, `gen4::VAG_DIAGNOSTIC_ADDRESS`, never on the wire). New
   `tests/haldex_gen4_faults.rs`; see `docs/HALDEX.md`.
+- **ecudef corrections from on-car findings.** `bosch-edc16u34` now declares its
+  transport as **KWP2000 over VW TP2.0** (`protocol: vwtp20`, `diag_layer:
+  kwp2000`) instead of ISO-TP over CAN, which the OpenPort audit and on-car work
+  established is wrong for the EDC16U34; `tx_id`/`rx_id` now carry the TP2.0
+  logical address (engine `0x01`) and the core default answer id (`0x300`), as
+  the sibling TP2.0 definitions do. `bosch-edc17cp14` adds the Passat CC
+  hardware part number `03L907309N` to its recognised part list (it was "no
+  exact ecudefs match" on-car).
+- **TP2.0 / KWP refusals now name the NRC, not just its hex.** The K-line
+  startDiagnosticSession and StartCommunication refusals (`j2534-openport`)
+  and the extended-diagnostic-session refusal (`opentune-hub`) route the
+  negative-response code through `opentune-core::protocol::diag::nrc_name`, so
+  a refusal reads `serviceNotSupported (NRC 0x11)` instead of a bare
+  `NRC 0x11`. Message text only; behaviour is unchanged.
 - **VAG measuring-block formula `0x21` now uses the ratio rule `100*b/a` %**
   (`opentune-core::protocol::vagmeas`). It previously used the product rule
   `0.01*a*b`, which is wrong for the general case. Both GPL sources use the
@@ -39,6 +53,16 @@ section (alpha/bench builds) until they are vehicle-tested.
   `100*b` when `a==0`. Where OpenHaldex-C6's Gen4 cells use `a=100` the ratio
   and the old product coincide (`100*b/100 == 0.01*100*b`), so the Haldex Gen4
   values are unchanged; no other formula byte is affected.
+
+### Changed
+- **DSG identification reuses the shared VAG-9B parser.**
+  `opentune-drivetrain::dsg::parse_vag_record` now decodes a full-length
+  `0x9B` record through `opentune-core::protocol::vagident::parse_vag_9b`
+  instead of re-slicing the bytes itself, so the field offsets live in one
+  place. Behaviour is unchanged: the part number, software version and
+  component text are identical, the DSG-specific `extra_hex` (the 10 opaque
+  bytes the shared parser splits into marker/coding/workshop) is preserved,
+  and a short record still keeps whatever leading fields it has.
 
 ### Added
 - **Mercedes-Benz W210 / W211 diesel ECU identification profiles.** OpenTune
@@ -65,6 +89,15 @@ section (alpha/bench builds) until they are vehicle-tested.
 
   Part numbers are restated from public Bosch / parts-catalogue sources; no
   commercial-tool data is used.
+- **VAG measuring-block text formula `0x5F` (ASCII) now decodes**
+  (`opentune-core::protocol::vagmeas`). On-car, DSG groups 80/81 answer with
+  `0x5F` text cells whose two data bytes are ASCII characters (e.g. a
+  mechatronic ID `TFK-030 10.10.10 05351112 8503 1693`). `scale()` cannot
+  return text, so a measuring-block `Cell` now carries an optional decoded
+  `text`, and a `0x5F` cell surfaces its two characters there; the numeric
+  path and the `KNOWN_FORMULAS` invariant are unchanged. `opentune-drivetrain`
+  propagates it on each DSG `GroupCell`, adds `Group::text()` to reassemble the
+  string, and the `dsg groups` CLI prints the assembled text.
 - **Shared VAG `1A 9B` identification parser**
   (`opentune-core::protocol::vagident`). `parse_vag_9b()` decodes the generic
   VAG `readEcuIdentification 0x9B` long-identification record into structured

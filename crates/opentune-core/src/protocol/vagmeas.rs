@@ -32,6 +32,13 @@
 //! scalars (reported raw). `0x21` uses the **ratio rule** `100*b/a %` (both
 //! GPL sources agree, and a discriminating real capture confirms it — see the
 //! `0x21` arm below), not the product `0.01*a*b` it once carried.
+//!
+//! A few formula bytes carry **ASCII text** rather than a numeric scalar.
+//! `0x5F` is one: its two data bytes are ASCII characters (VAG uses it for
+//! text measuring blocks such as a DSG mechatronic ID in groups 80/81, e.g.
+//! `TFK-030 10.10.10 05351112 8503 1693`). [`scale`] cannot return text, so a
+//! text-formula cell leaves [`Cell::value`] `None` and surfaces its characters
+//! in [`Cell::text`]; a caller concatenates the cells and trims the string.
 
 /// Scale a measuring-block cell: `Some((value, unit))` for a known formula,
 /// `None` (report raw) for any other.
@@ -70,7 +77,7 @@ pub const KNOWN_FORMULAS: [u8; 14] = [
 ];
 
 /// One decoded measuring-block cell.
-#[derive(Debug, Clone, Copy, PartialEq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct Cell {
     pub formula: u8,
     pub a: u8,
@@ -79,6 +86,37 @@ pub struct Cell {
     pub value: Option<f64>,
     /// Unit of `value` (empty when raw).
     pub unit: &'static str,
+    /// Decoded ASCII text for a text formula (e.g. `0x5F`), else `None`. Text
+    /// formulas carry characters rather than a numeric scalar, so `value`
+    /// stays `None` and the characters surface here (see [`text`]).
+    pub text: Option<String>,
+}
+
+/// Formula bytes whose cell carries ASCII **text** rather than a numeric
+/// scalar. `0x5F`: the two data bytes `a` and `b` are ASCII characters, used
+/// by VAG text measuring blocks such as a DSG mechatronic ID in groups 80/81
+/// (e.g. `TFK-030 10.10.10 05351112 8503 1693`, two characters per cell).
+pub const TEXT_FORMULAS: [u8; 1] = [0x5F];
+
+/// Decode a text-formula cell to its characters, or `None` for a formula that
+/// is not a text formula ([`scale`] handles the numeric ones; a byte is in at
+/// most one of the two). For `0x5F` the two data bytes are ASCII; a
+/// non-printable byte becomes a space so a caller can concatenate the cells
+/// and trim the assembled string.
+pub fn text(formula: u8, a: u8, b: u8) -> Option<String> {
+    match formula {
+        0x5F => Some([ascii_char(a), ascii_char(b)].into_iter().collect()),
+        _ => None,
+    }
+}
+
+/// A printable ASCII byte as a `char`, else a space.
+fn ascii_char(c: u8) -> char {
+    if (0x20..0x7F).contains(&c) {
+        c as char
+    } else {
+        ' '
+    }
 }
 
 /// Split a measuring-block record (after the echoed group) into cells. A
@@ -93,6 +131,7 @@ pub fn cells(rec: &[u8]) -> Vec<Cell> {
                 b: c[2],
                 value: s.map(|(v, _)| v),
                 unit: s.map(|(_, u)| u).unwrap_or(""),
+                text: text(c[0], c[1], c[2]),
             }
         })
         .collect()
@@ -138,5 +177,28 @@ mod tests {
         assert_eq!(c.len(), 2);
         assert!((c[0].value.unwrap() - 27.0).abs() < 1e-9);
         assert_eq!((c[1].value, c[1].unit), (None, ""));
+        // Numeric cells carry no text.
+        assert!(c[0].text.is_none() && c[1].text.is_none());
+    }
+
+    #[test]
+    fn text_formula_0x5f_decodes_two_ascii_chars() {
+        // 0x5F is an ASCII text formula: the two data bytes are characters.
+        // scale() stays None (it is not a numeric scalar) and is not in
+        // KNOWN_FORMULAS; the characters surface via `text` / Cell::text.
+        assert_eq!(scale(0x5F, b'T', b'F'), None);
+        assert!(!KNOWN_FORMULAS.contains(&0x5F));
+        assert!(TEXT_FORMULAS.contains(&0x5F));
+        assert_eq!(text(0x5F, b'T', b'F').as_deref(), Some("TF"));
+        // A non-printable byte blanks to a space (callers trim the assembly).
+        assert_eq!(text(0x5F, b'A', 0x00).as_deref(), Some("A "));
+        assert_eq!(text(0x01, 1, 2), None);
+
+        // Through cells(): each 0x5F cell surfaces two characters, no value.
+        let c = cells(&[0x5F, b'T', b'F', 0x5F, b'K', b'-']);
+        assert_eq!(c.len(), 2);
+        assert_eq!(c[0].value, None);
+        assert_eq!(c[0].text.as_deref(), Some("TF"));
+        assert_eq!(c[1].text.as_deref(), Some("K-"));
     }
 }

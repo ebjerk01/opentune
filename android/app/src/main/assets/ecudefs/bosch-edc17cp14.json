@@ -32,5 +32,11 @@
   ],
   "checksum": "edc17",
   "seedkey": null,
-  "full_read": "bench_boot"
+  "full_read": "bench_boot",
+  "identify": {
+    "part_numbers": [
+      "03L907309N"
+    ],
+    "sw_numbers": []
+  }
 }

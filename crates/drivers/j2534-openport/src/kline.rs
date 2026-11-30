@@ -47,7 +47,7 @@
 use crate::proto::{self, param, status, RawFrame, ISO9141_NO_CHECKSUM};
 use crate::proto::{PROTO_ISO14230, PROTO_ISO9141};
 use crate::{device_error, Session, CMD_TIMEOUT_MS, SETUP_TIMEOUT_MS, TX_REPLY_GRACE_MS};
-use opentune_core::protocol::diag::{is_response_pending, DiagTransport};
+use opentune_core::protocol::diag::{is_response_pending, nrc_name, DiagTransport};
 use opentune_core::protocol::readonly;
 use opentune_core::{ConnectConfig, DiagLayer, Error, Protocol, Result};
 use std::collections::VecDeque;
@@ -1101,7 +1101,8 @@ impl Session {
         match resp.as_slice() {
             [0x50, ..] => Ok(()),
             [0x7F, 0x10, nrc, ..] => Err(Error::Protocol(format!(
-                "ECU refused startDiagnosticSession 0x{sess:02X} (NRC 0x{nrc:02X})"
+                "ECU refused startDiagnosticSession 0x{sess:02X}: {} (NRC 0x{nrc:02X})",
+                nrc_name(*nrc)
             ))),
             other => Err(Error::Protocol(format!(
                 "unexpected startDiagnosticSession answer {other:02X?}"
@@ -1185,7 +1186,8 @@ impl Session {
         match frame.payload.as_slice() {
             [0xC1, kb1, kb2, ..] => Ok((*kb1, *kb2)),
             [0x7F, 0x81, nrc, ..] => Err(Error::Protocol(format!(
-                "ECU refused StartCommunication (NRC 0x{nrc:02X})"
+                "ECU refused StartCommunication: {} (NRC 0x{nrc:02X})",
+                nrc_name(*nrc)
             ))),
             other => Err(Error::Protocol(format!(
                 "unexpected StartCommunication answer {other:02X?}"

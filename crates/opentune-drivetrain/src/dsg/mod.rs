@@ -42,6 +42,7 @@ pub use labels::{CellMeaning, GroupLabels};
 use opentune_core::protocol::diag::DiagTransport;
 use opentune_core::protocol::kwp2000::{sid, Kwp2000Client};
 use opentune_core::protocol::tp20channel::{transport_kind, CanTransportKind};
+use opentune_core::protocol::vagident;
 use opentune_core::protocol::vagmeas;
 use opentune_core::{ConnectConfig, DiagLayer, Protocol};
 use serde::Serialize;
@@ -210,7 +211,32 @@ pub struct Identity {
 /// software version (4 ASCII), 10 binary bytes, component text — the VAG
 /// layout seen in a public PQ capture (see `opentune-haldex`). A shorter
 /// record keeps whatever fields it has.
+///
+/// A full-length record is decoded by the shared generic VAG-9B parser
+/// ([`vagident::parse_vag_9b`]) so the field offsets live in one place. This
+/// wrapper keeps two DSG-specific traits the shared parser does not offer:
+/// `extra_hex` is the 10 opaque bytes between the software version and the
+/// component text (the shared parser splits that range into a `0x03` marker,
+/// 3-byte coding and 6-byte workshop block), and a record shorter than the
+/// fixed layout still keeps whatever leading fields it has rather than being
+/// rejected. The part number, software version and component text are
+/// identical to the shared parser's for a full-length record.
 pub fn parse_vag_record(rec: &[u8]) -> Identity {
+    if let Some(v) = vagident::parse_vag_9b(rec) {
+        return Identity {
+            family: classify_part(&v.part_number),
+            part_number: v.part_number,
+            sw_version: v.sw_version,
+            // The 10 bytes between software version and component text, kept
+            // opaque (the shared parser's marker + coding + workshop span).
+            extra_hex: hex(&rec[16..26]),
+            component: v.component,
+            hardware_number: None,
+            system_name: None,
+        };
+    }
+    // Shorter than the fixed VAG-9B layout (the shared parser returns None):
+    // keep whatever leading fields are present.
     let part_number = ascii(rec.get(..12.min(rec.len())).unwrap_or_default());
     Identity {
         family: classify_part(&part_number),
@@ -318,6 +344,10 @@ pub struct GroupCell {
     /// Scaled with the shared VAG formula table; `None` = raw only.
     pub value: Option<f64>,
     pub unit: &'static str,
+    /// Decoded ASCII text for a text-formula cell (e.g. `0x5F`), else `None`.
+    /// A text cell carries characters, not a scalar, so `value` is `None`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
     pub state: MeaningState,
     pub meaning: Option<CellMeaning>,
 }
@@ -335,6 +365,24 @@ pub struct Group {
     /// past the 256 a cell number can name, a re-read after a lost session).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub notes: Vec<String>,
+}
+
+impl Group {
+    /// Assembled ASCII text of a text group: each text-formula cell (e.g.
+    /// `0x5F`) contributes its characters, concatenated in cell order and
+    /// trimmed. `None` when no cell carried text. On-car, DSG groups 80/81
+    /// answer with `0x5F` cells spelling the mechatronic ID string.
+    pub fn text(&self) -> Option<String> {
+        let mut s = String::new();
+        let mut any = false;
+        for c in &self.cells {
+            if let Some(t) = &c.text {
+                s.push_str(t);
+                any = true;
+            }
+        }
+        any.then(|| s.trim().to_string())
+    }
 }
 
 /// Most cells a group can have: the cell number (and the controller
@@ -371,6 +419,7 @@ pub fn decode_group(group: u8, rec: &[u8], labels: &GroupLabels) -> Group {
                 b: c.b,
                 value: c.value,
                 unit: c.unit,
+                text: c.text,
                 state: if meaning.is_some() {
                     MeaningState::FromDefinition
                 } else {
@@ -679,5 +728,31 @@ mod tests {
         assert_eq!(g.notes.len(), 2, "{:?}", g.notes);
         assert!(g.notes[0].contains("258 cells") && g.notes[1].contains("1 trailing"));
         assert_eq!(g.raw_hex.len(), rec.len() * 2);
+    }
+
+    #[test]
+    fn text_group_g80_assembles_mechatronic_id() {
+        // On-car, DSG groups 80/81 answer with 0x5F ASCII text cells (two
+        // characters each). decode_group surfaces the characters per cell and
+        // Group::text reassembles the whole string.
+        let s = "TFK-030 10.10.10 05351112 8503 1693";
+        let mut bytes = s.as_bytes().to_vec();
+        if bytes.len() % 2 == 1 {
+            bytes.push(b' '); // pad to whole 2-byte 0x5F cells
+        }
+        let mut rec = Vec::new();
+        for pair in bytes.chunks(2) {
+            rec.push(0x5F);
+            rec.push(pair[0]);
+            rec.push(pair[1]);
+        }
+        let g = decode_group(80, &rec, &GroupLabels::default());
+        assert_eq!(g.text().as_deref(), Some(s));
+        assert_eq!(g.cells[0].formula, 0x5F);
+        assert_eq!(g.cells[0].text.as_deref(), Some("TF"));
+        assert!(g.cells[0].value.is_none());
+        // A numeric group has no assembled text.
+        let num = decode_group(7, &[0x1A, 0, 50, 0x77, 1, 2], &GroupLabels::default());
+        assert!(num.text().is_none());
     }
 }
