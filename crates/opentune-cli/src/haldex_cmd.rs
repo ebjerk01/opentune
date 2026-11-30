@@ -679,6 +679,7 @@ mod tests {
             groups: Some("1,3".into()),
             no_dtcs: false,
             timeout_ms: 100,
+            id_timeout_ms: 5000,
             json: true,
         }
     }

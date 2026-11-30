@@ -103,8 +103,9 @@ fn mod_dtc(code: &str, desc: &str, sys: System, status: u8) -> ModDtc {
     ModDtc {
         code: code.into(),
         description: desc.into(),
-        system: sys,
+        system: Some(sys),
         status: Some(status),
+        vag_number: None,
     }
 }
 

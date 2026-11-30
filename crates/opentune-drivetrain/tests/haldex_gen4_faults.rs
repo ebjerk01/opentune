@@ -1,6 +1,6 @@
 //! The Haldex Gen4 read over the core TP2.0 stack, proving the channel
-//! lifecycle fix: one open channel is reused for identification + trouble codes
-//! + every measuring group, and when the channel breaks mid-read the reader
+//! lifecycle fix: one open channel is reused for identification + trouble codes +
+//! every measuring group, and when the channel breaks mid-read the reader
 //! restarts the KWP session on the one re-opened channel instead of leaving a
 //! per-operation channel churn the on-car unit refuses with "no free
 //! resources".
