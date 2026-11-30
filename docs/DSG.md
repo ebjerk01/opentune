@@ -115,7 +115,7 @@ opentune dsg groups 1 2 3 --driver gsusb --count 10 --interval-ms 500
 opentune dsg identify --sim        # scripted responder, synthetic data
 ```
 
-Raw-CAN adapters only (socketcan, slcan, gsusb); `transport=tp20` and
+The `openport2` driver (OpenPort 2.0) or a raw-CAN adapter (socketcan, slcan, gsusb); `transport=tp20` and
 `tp20_addr=0x02` are implied, `--opt tp20_keepalive_ms=...` etc. are passed
 through. The channel setup, keep-alive (`A3`) and teardown (`A8`) are the
 core's `Tp20Channel`. `--session` (default `0x89`, `none` to skip) is started

@@ -430,8 +430,9 @@ unit-tested against scripted ELM replies only.
 Older VAG modules (the PQ-era Haldex Gen4 at logical address `0x0A`, EDC15/16
 and ME7 engines, other pre-UDS modules) speak KWP2000 over **VW TP2.0**, not
 ISO-TP. The three raw-CAN drivers can open a TP2.0 channel instead of their
-default ISO-TP transport. Nothing changes unless you ask for it: without the
-options below they build ISO-TP exactly as before.
+default ISO-TP transport, and so can the `openport2` driver (the OpenPort 2.0
+carries the TP2.0 frames over its own CAN channel). Nothing changes unless you
+ask for it: without the options below they build ISO-TP exactly as before.
 
 Select it with driver options (CLI `--opt KEY=VALUE`; parsed by
 `opentune_core::protocol::tp20channel::Tp20Options`):

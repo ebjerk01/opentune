@@ -73,7 +73,7 @@ pub const READ_SERVICES: [u8; 4] = [
     sid::READ_DATA_BY_LOCAL_ID,
 ];
 /// Driver ids that can open a VW TP2.0 channel (raw-CAN adapters).
-pub const TP20_DRIVERS: &[&str] = &["socketcan", "slcan", "gsusb"];
+pub const TP20_DRIVERS: &[&str] = &["socketcan", "slcan", "gsusb", "openport2"];
 
 /// Name of an identification option, or `None` when OpenTune has no source.
 pub fn id_option_name(option: u8) -> Option<&'static str> {
@@ -92,8 +92,9 @@ pub fn tp20_refusal(driver: &str) -> Option<String> {
     }
     Some(format!(
         "driver '{driver}' cannot open a VW TP2.0 channel, which the DQ250 02E read needs \
-         (KWP2000 over TP2.0 at logical address 0x02). Use a raw-CAN adapter: socketcan, \
-         slcan (CANable) or gsusb (candleLight). The ELM327 drivers refuse TP2.0."
+         (KWP2000 over TP2.0 at logical address 0x02). Use the OpenPort 2.0 (openport2) or a \
+         raw-CAN adapter: socketcan, slcan (CANable) or gsusb (candleLight). The ELM327 \
+         drivers refuse TP2.0."
     ))
 }
 
@@ -569,6 +570,7 @@ mod tests {
     #[test]
     fn connect_config_targets_the_gearbox() {
         assert!(tp20_refusal("gsusb").is_none());
+        assert!(tp20_refusal("openport2").is_none());
         assert!(tp20_refusal("elm327obd").unwrap().contains("0x02"));
         let mut base = ConnectConfig::default();
         base.options

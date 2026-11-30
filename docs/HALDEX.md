@@ -72,13 +72,15 @@ Gen4, `0AY 907 554 F` is a different unit that OpenHaldex treats as Gen5 (PQ).
   `0x10`, `0x1A`, `0x18`, `0x21`: never clears codes, writes coding, adapts,
   runs basic settings or flashes. VAG fault numbers are printed as the 5-digit
   number; there is **no VAG fault-text decode** yet.
-- **Adapter:** a raw-CAN adapter. The `socketcan`, `slcan` (CANable/CANtact)
-  and `gsusb` (candleLight) drivers open the TP2.0 channel with
+- **Adapter:** the `openport2` driver (OpenPort 2.0) or a raw-CAN adapter. The
+  `openport2`, `socketcan`, `slcan` (CANable/CANtact) and `gsusb` (candleLight)
+  drivers open the TP2.0 channel with
   `transport=tp20`, keep it alive while idle and disconnect on close
   ([`DRIVERS.md` §3f](DRIVERS.md#3f-vw-tp20-on-the-raw-can-drivers-socketcan-slcan-gsusb));
   `opentune haldex gen4` sets `transport=tp20` and `tp20_addr=0x0A` itself:
 
   ```sh
+  opentune haldex gen4 --driver openport2 --port COM3    # OpenPort 2.0 (or /dev/ttyACM0)
   opentune haldex gen4 --driver slcan --port /dev/ttyACM0
   opentune haldex gen4 --driver socketcan --port can0 --opt tp20_keepalive_ms=500
   ```

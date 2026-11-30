@@ -47,7 +47,7 @@ pub const DEFAULT_GROUPS: [u8; 4] = [1, 3, 125, 126];
 
 /// Driver ids that can open a VW TP2.0 channel (option `transport=tp20`):
 /// the raw-CAN adapters. The ELM327 drivers cannot.
-pub const TP20_DRIVERS: &[&str] = &["socketcan", "slcan", "gsusb"];
+pub const TP20_DRIVERS: &[&str] = &["socketcan", "slcan", "gsusb", "openport2"];
 
 /// Why a real Gen4 read is refused with `driver`, or `None` when the driver
 /// can open the TP2.0 channel the Gen4 needs.
@@ -57,8 +57,9 @@ pub fn tp20_refusal(driver: &str) -> Option<String> {
     }
     Some(format!(
         "driver '{driver}' cannot open a VW TP2.0 channel, which the Haldex Gen4 needs \
-         (KWP2000 over TP2.0 at logical address 0x0A). Use a raw-CAN adapter: socketcan, \
-         slcan (CANable) or gsusb (candleLight), which open TP2.0 with transport=tp20. The \
+         (KWP2000 over TP2.0 at logical address 0x0A). Use the OpenPort 2.0 (openport2) or a \
+         raw-CAN adapter: socketcan, slcan (CANable) or gsusb (candleLight), which open TP2.0 \
+         with transport=tp20. The \
          ELM327 drivers refuse TP2.0 (an ELM327 cannot send the raw frames, per-block ACKs \
          and keep-alives a channel needs); with one, capture the drivetrain CAN and decode \
          it passively, or run the simulated read (docs/HALDEX.md)."
@@ -426,6 +427,7 @@ mod tests {
         assert!(tp20_refusal("slcan").is_none());
         assert!(tp20_refusal("gsusb").is_none());
         assert!(tp20_refusal("socketcan").is_none());
+        assert!(tp20_refusal("openport2").is_none());
         let why = tp20_refusal("elm327obd").unwrap();
         assert!(why.contains("TP2.0") && why.contains("elm327obd"));
 
