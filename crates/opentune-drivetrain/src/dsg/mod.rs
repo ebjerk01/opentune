@@ -344,6 +344,10 @@ pub struct GroupCell {
     /// Scaled with the shared VAG formula table; `None` = raw only.
     pub value: Option<f64>,
     pub unit: &'static str,
+    /// Decoded ASCII text for a text-formula cell (e.g. `0x5F`), else `None`.
+    /// A text cell carries characters, not a scalar, so `value` is `None`.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub text: Option<String>,
     pub state: MeaningState,
     pub meaning: Option<CellMeaning>,
 }
@@ -361,6 +365,24 @@ pub struct Group {
     /// past the 256 a cell number can name, a re-read after a lost session).
     #[serde(skip_serializing_if = "Vec::is_empty")]
     pub notes: Vec<String>,
+}
+
+impl Group {
+    /// Assembled ASCII text of a text group: each text-formula cell (e.g.
+    /// `0x5F`) contributes its characters, concatenated in cell order and
+    /// trimmed. `None` when no cell carried text. On-car, DSG groups 80/81
+    /// answer with `0x5F` cells spelling the mechatronic ID string.
+    pub fn text(&self) -> Option<String> {
+        let mut s = String::new();
+        let mut any = false;
+        for c in &self.cells {
+            if let Some(t) = &c.text {
+                s.push_str(t);
+                any = true;
+            }
+        }
+        any.then(|| s.trim().to_string())
+    }
 }
 
 /// Most cells a group can have: the cell number (and the controller
@@ -397,6 +419,7 @@ pub fn decode_group(group: u8, rec: &[u8], labels: &GroupLabels) -> Group {
                 b: c.b,
                 value: c.value,
                 unit: c.unit,
+                text: c.text,
                 state: if meaning.is_some() {
                     MeaningState::FromDefinition
                 } else {
@@ -705,5 +728,31 @@ mod tests {
         assert_eq!(g.notes.len(), 2, "{:?}", g.notes);
         assert!(g.notes[0].contains("258 cells") && g.notes[1].contains("1 trailing"));
         assert_eq!(g.raw_hex.len(), rec.len() * 2);
+    }
+
+    #[test]
+    fn text_group_g80_assembles_mechatronic_id() {
+        // On-car, DSG groups 80/81 answer with 0x5F ASCII text cells (two
+        // characters each). decode_group surfaces the characters per cell and
+        // Group::text reassembles the whole string.
+        let s = "TFK-030 10.10.10 05351112 8503 1693";
+        let mut bytes = s.as_bytes().to_vec();
+        if bytes.len() % 2 == 1 {
+            bytes.push(b' '); // pad to whole 2-byte 0x5F cells
+        }
+        let mut rec = Vec::new();
+        for pair in bytes.chunks(2) {
+            rec.push(0x5F);
+            rec.push(pair[0]);
+            rec.push(pair[1]);
+        }
+        let g = decode_group(80, &rec, &GroupLabels::default());
+        assert_eq!(g.text().as_deref(), Some(s));
+        assert_eq!(g.cells[0].formula, 0x5F);
+        assert_eq!(g.cells[0].text.as_deref(), Some("TF"));
+        assert!(g.cells[0].value.is_none());
+        // A numeric group has no assembled text.
+        let num = decode_group(7, &[0x1A, 0, 50, 0x77, 1, 2], &GroupLabels::default());
+        assert!(num.text().is_none());
     }
 }

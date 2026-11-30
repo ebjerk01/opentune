@@ -42,6 +42,15 @@ section (alpha/bench builds) until they are vehicle-tested.
   and a short record still keeps whatever leading fields it has.
 
 ### Added
+- **VAG measuring-block text formula `0x5F` (ASCII) now decodes**
+  (`opentune-core::protocol::vagmeas`). On-car, DSG groups 80/81 answer with
+  `0x5F` text cells whose two data bytes are ASCII characters (e.g. a
+  mechatronic ID `TFK-030 10.10.10 05351112 8503 1693`). `scale()` cannot
+  return text, so a measuring-block `Cell` now carries an optional decoded
+  `text`, and a `0x5F` cell surfaces its two characters there; the numeric
+  path and the `KNOWN_FORMULAS` invariant are unchanged. `opentune-drivetrain`
+  propagates it on each DSG `GroupCell`, adds `Group::text()` to reassemble the
+  string, and the `dsg groups` CLI prints the assembled text.
 - **Shared VAG `1A 9B` identification parser**
   (`opentune-core::protocol::vagident`). `parse_vag_9b()` decodes the generic
   VAG `readEcuIdentification 0x9B` long-identification record into structured
