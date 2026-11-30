@@ -24,7 +24,7 @@
     "boot": true,
     "notes": "OBD supports programming. The stock 512 KiB DS2 read omits part of the flash; a complete read over OBD needs a temporary RAM agent on recognised boot variants, otherwise open-case boot mode."
   },
-  "checksum": null,
+  "checksum": "ms43",
   "ecudef": "bmw-ms4x-ms43",
   "vehicles": [
     {
