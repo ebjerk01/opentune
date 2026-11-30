@@ -31,6 +31,16 @@ section (alpha/bench builds) until they are vehicle-tested.
   and the old product coincide (`100*b/100 == 0.01*100*b`), so the Haldex Gen4
   values are unchanged; no other formula byte is affected.
 
+### Changed
+- **DSG identification reuses the shared VAG-9B parser.**
+  `opentune-drivetrain::dsg::parse_vag_record` now decodes a full-length
+  `0x9B` record through `opentune-core::protocol::vagident::parse_vag_9b`
+  instead of re-slicing the bytes itself, so the field offsets live in one
+  place. Behaviour is unchanged: the part number, software version and
+  component text are identical, the DSG-specific `extra_hex` (the 10 opaque
+  bytes the shared parser splits into marker/coding/workshop) is preserved,
+  and a short record still keeps whatever leading fields it has.
+
 ### Added
 - **Shared VAG `1A 9B` identification parser**
   (`opentune-core::protocol::vagident`). `parse_vag_9b()` decodes the generic

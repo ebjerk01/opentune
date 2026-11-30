@@ -42,6 +42,7 @@ pub use labels::{CellMeaning, GroupLabels};
 use opentune_core::protocol::diag::DiagTransport;
 use opentune_core::protocol::kwp2000::{sid, Kwp2000Client};
 use opentune_core::protocol::tp20channel::{transport_kind, CanTransportKind};
+use opentune_core::protocol::vagident;
 use opentune_core::protocol::vagmeas;
 use opentune_core::{ConnectConfig, DiagLayer, Protocol};
 use serde::Serialize;
@@ -210,7 +211,32 @@ pub struct Identity {
 /// software version (4 ASCII), 10 binary bytes, component text — the VAG
 /// layout seen in a public PQ capture (see `opentune-haldex`). A shorter
 /// record keeps whatever fields it has.
+///
+/// A full-length record is decoded by the shared generic VAG-9B parser
+/// ([`vagident::parse_vag_9b`]) so the field offsets live in one place. This
+/// wrapper keeps two DSG-specific traits the shared parser does not offer:
+/// `extra_hex` is the 10 opaque bytes between the software version and the
+/// component text (the shared parser splits that range into a `0x03` marker,
+/// 3-byte coding and 6-byte workshop block), and a record shorter than the
+/// fixed layout still keeps whatever leading fields it has rather than being
+/// rejected. The part number, software version and component text are
+/// identical to the shared parser's for a full-length record.
 pub fn parse_vag_record(rec: &[u8]) -> Identity {
+    if let Some(v) = vagident::parse_vag_9b(rec) {
+        return Identity {
+            family: classify_part(&v.part_number),
+            part_number: v.part_number,
+            sw_version: v.sw_version,
+            // The 10 bytes between software version and component text, kept
+            // opaque (the shared parser's marker + coding + workshop span).
+            extra_hex: hex(&rec[16..26]),
+            component: v.component,
+            hardware_number: None,
+            system_name: None,
+        };
+    }
+    // Shorter than the fixed VAG-9B layout (the shared parser returns None):
+    // keep whatever leading fields are present.
     let part_number = ascii(rec.get(..12.min(rec.len())).unwrap_or_default());
     Identity {
         family: classify_part(&part_number),
