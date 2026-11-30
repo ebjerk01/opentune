@@ -16,6 +16,17 @@
 //!   README "Live Diagnostics" and `src/OpenHaldexC6_UDS.cpp`, which state
 //!   they were checked against a scan tool on a Gen4 unit. **Community
 //!   confidence**; other formulas are reported raw, never guessed.
+//! * Measuring-group *cell labels* for groups 4, 5, 6, 10, 125 and 126
+//!   ([`gen4_label`]) are **documentation/screenshot-sourced, not a hardware
+//!   capture**: Augie Ferron, *VW Haldex 4Motion Generation IV*, derFix
+//!   V3 N1 (pp. 22–23), which prints VCDS "Measuring Blocks" screenshots of a
+//!   real `0AY 907 554 C` SW `0041` unit, cross-checked against
+//!   `Forbes-Automotive/OpenHaldex-C6` (MIT) `src/OpenHaldexC6_UDS.cpp`. The
+//!   only cells anchored to OpenTune's own replayed capture stay in group 1.
+//!   Group 3 keeps its OpenHaldex real-capture labels; Ferron's "group 003"
+//!   is not shown in the PDF (its selector is blank in every screenshot) and
+//!   is deliberately not added. Groups 011/012 exist (CAN-input monitoring)
+//!   but no public per-cell breakdown does, so they get no labels.
 //!
 //! The engine only sends `0x10` (session), `0x1A` (identification), `0x18`
 //! (read trouble codes) and `0x21` (measuring block). It never clears codes,
@@ -194,7 +205,8 @@ pub struct MeasuredValue {
     /// Scaled value, `None` for a formula OpenTune does not know.
     pub value: Option<f64>,
     pub unit: &'static str,
-    /// Gen4 meaning of this cell (groups 1/3), community confidence.
+    /// Gen4 meaning of this cell (group 1/3 real-capture, groups
+    /// 4/5/6/10/125/126 documentation-sourced), community confidence.
     pub label: Option<&'static str>,
 }
 
@@ -205,9 +217,18 @@ pub fn scale(formula: u8, a: u8, b: u8) -> Option<(f64, &'static str)> {
     opentune_core::protocol::vagmeas::scale(formula, a, b)
 }
 
-/// Gen4 meaning of cell `idx` in `group` (OpenHaldex-C6, community).
+/// Gen4 meaning of cell `idx` in `group`, community confidence.
+///
+/// Groups 1 and 3 are from OpenHaldex-C6 (MIT), checked against a real unit.
+/// Groups 4, 5, 6, 10, 125 and 126 are **documentation/screenshot-sourced**
+/// (Ferron derFix *VW Haldex 4Motion Generation IV* pp. 22–23, cross-checked
+/// against OpenHaldex-C6 `OpenHaldexC6_UDS.cpp`), not a hardware capture — see
+/// the module comment. Ferron lists each monitoring block's descriptive header
+/// as "Field 0" and the four measured cells as "Field 1–4", so those cells map
+/// to our 0-based `idx` 0–3. Cells the article does not name are left raw.
 pub fn gen4_label(group: u8, idx: usize) -> Option<&'static str> {
     match (group, idx) {
+        // Group 1 and 3: OpenHaldex-C6, anchored to a real replayed capture.
         (1, 0) => Some("oil temperature"),
         (1, 1) => Some("clutch plate temperature"),
         (1, 2) => Some("supply voltage"),
@@ -215,6 +236,39 @@ pub fn gen4_label(group: u8, idx: usize) -> Option<&'static str> {
         (3, 1) => Some("estimated torque"),
         (3, 2) => Some("clutch valve duty"),
         (3, 3) => Some("clutch valve current"),
+        // Group 4 "Pump Status" (Ferron p22 screenshot: HI / HI / 88.0% /
+        // 2.960 A); OpenHaldex-C6 names the pump duty and current cells.
+        (4, 0) => Some("pump activation status"),
+        (4, 1) => Some("pump running"),
+        (4, 2) => Some("pump duty"),
+        (4, 3) => Some("pump current"),
+        // Group 5 "Monitoring I" (Ferron p23 screenshot). Cell 0 is a bit
+        // field (…1 emergency / fault memory / coupling error / warning lamp /
+        // clutch open / overtemperature); the rest are mode/state codes.
+        (5, 0) => Some("output-signal status flags"),
+        (5, 1) => Some("vehicle mode"),
+        (5, 2) => Some("current slip regulation"),
+        (5, 3) => Some("current mode error-monitoring"),
+        // Group 6 "Monitoring II" (Ferron p23): cell 0 is a plausibility bit
+        // field (lateral accel / rotation rate / steering angle / wheel-speed
+        // deviation); the other cells are blank in the screenshot — left raw.
+        (6, 0) => Some("input-plausibility flags"),
+        // Group 10 "Monitoring III" (Ferron p23 screenshot: 7.8 % / 0.0 km/h /
+        // 0.00° / 0.0 bar). Engine torque stays % (no reference torque shown).
+        (10, 0) => Some("engine torque"),
+        (10, 1) => Some("vehicle speed"),
+        (10, 2) => Some("steering angle"),
+        (10, 3) => Some("target pressure"),
+        // Groups 125/126 "CAN-Data Bus Communication" (Ferron p20 text):
+        // each cell is a CAN participant's activity, 1 = active / 0 = inactive.
+        (125, 0) => Some("engine ECU J623 CAN activity"),
+        (125, 1) => Some("transmission ECU J217 CAN activity"),
+        (125, 2) => Some("ABS ECU J104 CAN activity"),
+        (125, 3) => Some("instrument cluster J285 CAN activity"),
+        (126, 0) => Some("steering-angle sensor G85 CAN activity"),
+        (126, 1) => Some("CAN gateway J533 CAN activity"),
+        // 126 cells 2–3 undocumented; groups 011/012 have no public
+        // per-cell breakdown — both left raw.
         _ => None,
     }
 }
@@ -534,11 +588,64 @@ mod tests {
         assert!((v - 27.0).abs() < 1e-9);
         let (v, _) = scale(0x5E, 160, 255).unwrap();
         assert!((v - 2032.0).abs() < 1e-9);
-        assert_eq!(scale(0x01, 1, 2), None);
+        // 0xAA is not a formula either table documents, so it stays raw.
+        assert_eq!(scale(0xAA, 1, 2), None);
         let g = decode_group(3, &[0x0E, 27, 200, 0x5E, 160, 255, 0x77, 1, 2, 0x21]);
         assert_eq!(g.values.len(), 3);
         assert_eq!(g.values[0].label, Some("oil pressure"));
         assert_eq!(g.values[2].value, None);
         assert_eq!(g.raw_hex, "0E1BC85EA0FF77010221");
+    }
+
+    /// Documentation/screenshot-sourced group labels (Ferron derFix pp. 22–23,
+    /// cross-checked against OpenHaldex-C6). Not a hardware capture.
+    #[test]
+    fn documented_gen4_group_labels() {
+        // Group 4 "Pump Status" (Ferron p22: HI / HI / 88.0% / 2.960 A).
+        assert_eq!(gen4_label(4, 0), Some("pump activation status"));
+        assert_eq!(gen4_label(4, 1), Some("pump running"));
+        assert_eq!(gen4_label(4, 2), Some("pump duty"));
+        assert_eq!(gen4_label(4, 3), Some("pump current"));
+        // Group 5 "Monitoring I": a status bit field plus three mode/state cells.
+        assert_eq!(gen4_label(5, 0), Some("output-signal status flags"));
+        assert_eq!(gen4_label(5, 1), Some("vehicle mode"));
+        assert_eq!(gen4_label(5, 2), Some("current slip regulation"));
+        assert_eq!(gen4_label(5, 3), Some("current mode error-monitoring"));
+        // Group 6 "Monitoring II": only cell 0 is documented; the rest stay raw.
+        assert_eq!(gen4_label(6, 0), Some("input-plausibility flags"));
+        assert_eq!(gen4_label(6, 1), None);
+        assert_eq!(gen4_label(6, 3), None);
+        // Group 10 "Monitoring III".
+        assert_eq!(gen4_label(10, 0), Some("engine torque"));
+        assert_eq!(gen4_label(10, 1), Some("vehicle speed"));
+        assert_eq!(gen4_label(10, 2), Some("steering angle"));
+        assert_eq!(gen4_label(10, 3), Some("target pressure"));
+        // Groups 125/126: CAN participant activity (1 = active / 0 = inactive).
+        assert_eq!(gen4_label(125, 0), Some("engine ECU J623 CAN activity"));
+        assert_eq!(
+            gen4_label(125, 1),
+            Some("transmission ECU J217 CAN activity")
+        );
+        assert_eq!(gen4_label(125, 2), Some("ABS ECU J104 CAN activity"));
+        assert_eq!(
+            gen4_label(125, 3),
+            Some("instrument cluster J285 CAN activity")
+        );
+        assert_eq!(
+            gen4_label(126, 0),
+            Some("steering-angle sensor G85 CAN activity")
+        );
+        assert_eq!(gen4_label(126, 1), Some("CAN gateway J533 CAN activity"));
+        // 126 cells 2–3 are undocumented.
+        assert_eq!(gen4_label(126, 2), None);
+        assert_eq!(gen4_label(126, 3), None);
+        // Group 3 keeps its OpenHaldex real-capture labels; Ferron's "group
+        // 003" is not shown in the PDF and must not have been added over them.
+        assert_eq!(gen4_label(3, 0), Some("oil pressure"));
+        assert_eq!(gen4_label(3, 1), Some("estimated torque"));
+        // Groups without a public per-cell breakdown get no labels.
+        assert_eq!(gen4_label(11, 0), None);
+        assert_eq!(gen4_label(12, 0), None);
+        assert_eq!(gen4_label(2, 0), None);
     }
 }

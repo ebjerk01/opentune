@@ -12,6 +12,25 @@ section (alpha/bench builds) until they are vehicle-tested.
 ## [Unreleased]
 
 ### Added
+- **VAG measuring-block formula table: eight more formula bytes**
+  (`opentune-core::protocol::vagmeas`). `scale()` now decodes `0x01` (rpm),
+  `0x07` (km/h), `0x12` (mbar), `0x15` (V), `0x16` (ms), `0x17` (%), `0x23`
+  (L/h) and `0x37` (s), each ported from two GPL-licensed decoders
+  (`jazdw/vag-blocks`, GPL-3.0-or-later; `domnulvlad/KLineKWP1281Lib`,
+  GPL-3.0) and added **only where both tables agree** on expression and unit.
+  Bytes where the sources disagree (`0x14/0x22/0x27/0x31/0x33`) and the
+  text/binary formulas (`0x08/0x10/0x11/0x25/0x36`) stay raw. `0x21` is
+  unchanged (its product-vs-ratio discrepancy is under separate review).
+- **Haldex Gen4: measuring-group cell labels for groups 4, 5, 6, 10, 125 and
+  126** (`opentune-drivetrain::haldex::gen4::gen4_label`). Pump status (group
+  4), Monitoring I/II/III (groups 5/6/10) and the CAN-Data Bus Communication
+  participant lists (groups 125/126) are now named. These are
+  **documentation/screenshot-sourced** (Augie Ferron, *VW Haldex 4Motion
+  Generation IV*, derFix, VCDS screenshots of a real `0AY 907 554 C`,
+  cross-checked against `Forbes-Automotive/OpenHaldex-C6`, MIT), not an
+  OpenTune hardware capture; group 1 stays the only real-capture anchor.
+  Ferron's "group 003" is not shown in the PDF and was not added; groups
+  011/012 have no public per-cell breakdown and stay unlabeled.
 - **DQ250 (02E DSG) measuring-block group labels from Škoda SSP 094** — the 02E
   KWP `0x21` group/cell meanings documented in the factory Self-Study Programme
   (pp. 23-27, every row PDF-verified): ~30 groups of live values (speeds, clutch

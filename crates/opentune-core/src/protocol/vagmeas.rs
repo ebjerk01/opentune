@@ -13,24 +13,54 @@
 //! **Community confidence.** Any other formula byte is reported raw, never
 //! guessed. The formula byte is a VAG-wide convention, but a formula is only
 //! confirmed for a module once a capture from that module agrees.
+//!
+//! The eight formula bytes `0x01, 0x07, 0x12, 0x15, 0x16, 0x17, 0x23, 0x37`
+//! are ported from two GPL-licensed KWP/KW1281 decoders and added only where
+//! **both** tables agree on the expression and unit:
+//!
+//! * `jazdw/vag-blocks` (GPL-3.0-or-later), `kwp2000.cpp`,
+//!   `kwp2000::decodeBlockData` — the KWP2000 `0x61` block decoder
+//!   <https://github.com/jazdw/vag-blocks/blob/master/kwp2000.cpp>
+//! * `domnulvlad/KLineKWP1281Lib` (GPL-3.0), `src/KLineKWP1281Lib.cpp`,
+//!   `getMeasurementValue(formula, NWb, MWb)` + `src/units.h`
+//!   <https://github.com/domnulvlad/KLineKWP1281Lib/blob/main/src/KLineKWP1281Lib.cpp>
+//!
+//! Both map the first data byte to `a`/`NWb` and the second to `b`/`MWb`, so
+//! the cell order matches ours. Formula bytes where the two sources disagree
+//! (`0x14, 0x22, 0x27, 0x31, 0x33`) are deliberately left out, as are the
+//! text/binary formulas (`0x08/0x10/0x11/0x25/0x36`) that are not physical
+//! scalars (reported raw). `0x21` is unchanged here: its product-vs-ratio
+//! discrepancy with these sources is under separate review.
 
 /// Scale a measuring-block cell: `Some((value, unit))` for a known formula,
 /// `None` (report raw) for any other.
 pub fn scale(formula: u8, a: u8, b: u8) -> Option<(f64, &'static str)> {
     let (a, b) = (a as f64, b as f64);
     Some(match formula {
+        // Ported from jazdw/vag-blocks + domnulvlad/KLineKWP1281Lib (both
+        // GPL-3.0); added only where the two agree. See the module comment.
+        0x01 => (a * b / 5.0, "rpm"),
         0x06 => (0.001 * a * b, "V"),
+        0x07 => (0.01 * a * b, "km/h"),
         0x0E => (0.01 * a * (b - 100.0), "bar"),
+        0x12 => (a * b / 25.0, "mbar"),
+        0x15 => (a * b / 1000.0, "V"),
+        0x16 => (0.001 * a * b, "ms"),
+        0x17 => (a * b / 256.0, "%"),
         0x18 => (0.001 * a * b, "A"),
         0x1A => (b - a, "°C"),
         0x21 => (0.01 * a * b, "%"),
+        0x23 => (a * b / 100.0, "L/h"),
+        0x37 => (a * b / 200.0, "s"),
         0x5E => (0.1 * a * (b - 128.0), "Nm"),
         _ => return None,
     })
 }
 
 /// Formula bytes [`scale`] knows.
-pub const KNOWN_FORMULAS: [u8; 6] = [0x06, 0x0E, 0x18, 0x1A, 0x21, 0x5E];
+pub const KNOWN_FORMULAS: [u8; 14] = [
+    0x01, 0x06, 0x07, 0x0E, 0x12, 0x15, 0x16, 0x17, 0x18, 0x1A, 0x21, 0x23, 0x37, 0x5E,
+];
 
 /// One decoded measuring-block cell.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -72,6 +102,15 @@ mod tests {
         assert!((v - 1.910).abs() < 1e-9 && u == "A");
         let (v, _) = scale(0x5E, 160, 255).unwrap();
         assert!((v - 2032.0).abs() < 1e-9);
+        // One worked example per GPL-ported byte (both sources agree).
+        assert_eq!(scale(0x01, 100, 10), Some((200.0, "rpm"))); // a*b/5
+        assert_eq!(scale(0x07, 100, 100), Some((100.0, "km/h"))); // 0.01*a*b
+        assert_eq!(scale(0x12, 100, 25), Some((100.0, "mbar"))); // a*b/25
+        assert_eq!(scale(0x15, 100, 120), Some((12.0, "V"))); // a*b/1000
+        assert_eq!(scale(0x16, 100, 50), Some((5.0, "ms"))); // 0.001*a*b
+        assert_eq!(scale(0x17, 128, 128), Some((64.0, "%"))); // a*b/256
+        assert_eq!(scale(0x23, 50, 20), Some((10.0, "L/h"))); // a*b/100
+        assert_eq!(scale(0x37, 100, 20), Some((10.0, "s"))); // a*b/200
         for f in 0..=255u8 {
             assert_eq!(scale(f, 1, 2).is_some(), KNOWN_FORMULAS.contains(&f));
         }
