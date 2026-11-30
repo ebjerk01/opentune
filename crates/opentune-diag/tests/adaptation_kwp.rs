@@ -119,7 +119,7 @@ fn group_read_over_tp20_decodes_cells() {
     assert_eq!(r.cells.len(), 3);
     assert_eq!(r.cells[0].value, Some(90.0)); // 0x1A: b - a
     assert_eq!(r.cells[0].unit, "°C");
-    assert_eq!(r.cells[1].value, Some(50.0)); // 0x21: 0.01 * a * b
+    assert_eq!(r.cells[1].value, Some(50.0)); // 0x21 ratio 100*b/a, a=100 (== 0.01*a*b)
     assert_eq!(r.cells[2].value, None, "unknown formula stays raw");
     assert!(!r.reestablished);
     assert!(b.ecu.lock().unwrap().errors.is_empty());
@@ -595,7 +595,7 @@ fn basic_settings_over_kline_start_poll_stop() {
     let s = &rep.samples[0];
     assert_eq!(s.status, 0x00);
     assert_eq!(s.cells.len(), 2);
-    assert_eq!(s.cells[0].value, Some(10.0)); // 0x21: 0.01 * 100 * 10
+    assert_eq!(s.cells[0].value, Some(10.0)); // 0x21 ratio 100*10/100 (a=100: == 0.01*100*10)
     assert_eq!(s.cells[1].value, Some(80.0)); // 0x1A
     let u = lock(&unit);
     assert_eq!(u.basic_active, None, "stopped");

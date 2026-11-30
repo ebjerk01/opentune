@@ -11,7 +11,32 @@ section (alpha/bench builds) until they are vehicle-tested.
 
 ## [Unreleased]
 
+### Fixed
+- **VAG measuring-block formula `0x21` now uses the ratio rule `100*b/a` %**
+  (`opentune-core::protocol::vagmeas`). It previously used the product rule
+  `0.01*a*b`, which is wrong for the general case. Both GPL sources use the
+  ratio — `jazdw/vag-blocks` (GPL-3.0) and `domnulvlad/KLineKWP1281Lib`
+  (GPL-3.0) — and a discriminating real capture confirms it: Blafusel, ECU
+  `030-906-032E`, `a=133 b=133` reads **100%** (ratio), not 176.9% (product)
+  (<https://www.blafusel.de/obd/obd2_kw1281.html>). A zero guard returns
+  `100*b` when `a==0`. Where OpenHaldex-C6's Gen4 cells use `a=100` the ratio
+  and the old product coincide (`100*b/100 == 0.01*100*b`), so the Haldex Gen4
+  values are unchanged; no other formula byte is affected.
+
 ### Added
+- **Shared VAG `1A 9B` identification parser**
+  (`opentune-core::protocol::vagident`). `parse_vag_9b()` decodes the generic
+  VAG `readEcuIdentification 0x9B` long-identification record into structured
+  fields — part number, software version, coding, workshop/importer-equipment
+  and component text — returning `None` for a short/garbage record (never
+  panics). Sourced from `jazdw/vag-blocks` (GPL-3.0-or-later, `kwp2000.cpp`
+  `longIdHandler`) and `gmenounos/kw1281test` (MIT, `FormatKwp2000Identity`).
+  Wired into the Haldex Gen4 identify path
+  (`opentune-drivetrain::haldex::gen4`), which now surfaces the coding and
+  workshop bytes. **Honesty:** this is the generic VAG-9B layout parsed
+  best-effort; its applicability to a real `0AY`/`0BR` Gen4 reply is
+  **unverified** (no public Gen4 raw `1A 9B` trace), not a hardware-confirmed
+  Gen4 mapping.
 - **VAG measuring-block formula table: eight more formula bytes**
   (`opentune-core::protocol::vagmeas`). `scale()` now decodes `0x01` (rpm),
   `0x07` (km/h), `0x12` (mbar), `0x15` (V), `0x16` (ms), `0x17` (%), `0x23`
@@ -19,8 +44,8 @@ section (alpha/bench builds) until they are vehicle-tested.
   (`jazdw/vag-blocks`, GPL-3.0-or-later; `domnulvlad/KLineKWP1281Lib`,
   GPL-3.0) and added **only where both tables agree** on expression and unit.
   Bytes where the sources disagree (`0x14/0x22/0x27/0x31/0x33`) and the
-  text/binary formulas (`0x08/0x10/0x11/0x25/0x36`) stay raw. `0x21` is
-  unchanged (its product-vs-ratio discrepancy is under separate review).
+  text/binary formulas (`0x08/0x10/0x11/0x25/0x36`) stay raw. (`0x21`'s
+  product-vs-ratio discrepancy is now resolved — see **Fixed** above.)
 - **Haldex Gen4: measuring-group cell labels for groups 4, 5, 6, 10, 125 and
   126** (`opentune-drivetrain::haldex::gen4::gen4_label`). Pump status (group
   4), Monitoring I/II/III (groups 5/6/10) and the CAN-Data Bus Communication

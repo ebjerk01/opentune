@@ -400,6 +400,13 @@ fn print_gen4(r: &Gen4Report, sim: bool) {
             println!("software     {}", id.sw_version);
             println!("component    {}", id.component);
             println!("generation   {:?}", id.generation);
+            // Generic VAG-9B coding/workshop split (unverified for real Gen4).
+            if !id.coding_hex.is_empty() {
+                println!("coding       {}", id.coding_hex);
+            }
+            if !id.workshop_hex.is_empty() {
+                println!("workshop     {}", id.workshop_hex);
+            }
         }
         (None, Some(e)) => println!("identification failed: {e}"),
         (None, None) => {}

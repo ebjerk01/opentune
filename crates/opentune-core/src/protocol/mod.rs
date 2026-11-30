@@ -36,6 +36,7 @@ pub mod ssmsim;
 pub mod tp20channel;
 pub mod tp20sim;
 pub mod uds;
+pub mod vagident;
 pub mod vagmeas;
 pub mod vwtp20;
 

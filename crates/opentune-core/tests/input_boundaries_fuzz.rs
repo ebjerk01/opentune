@@ -79,7 +79,10 @@ fn every_formula_and_extreme_byte_scales_finitely_or_stays_raw() {
             0x12 => (0.0, 2601.0),
             0x17 => (0.0, 254.003_906_25),
             0x1A => (-255.0, 255.0),
-            0x21 => (0.0, 650.25),
+            // 0x21 ratio rule `100*b/a` % (zero guard `a==0` -> `100*b`): max
+            // is b=255 at a=0 or a=1 (100*255=25500), min 0 at b=0. The old
+            // product rule `0.01*a*b` capped at 650.25; this is the ratio range.
+            0x21 => (0.0, 25500.0),
             0x37 => (0.0, 325.125),
             0x5E => (-3264.0, 3238.5),
             _ => unreachable!(),
