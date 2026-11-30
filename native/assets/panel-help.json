@@ -94,6 +94,21 @@
     ]
   },
   {
+    "id": "dump",
+    "title": "Dump",
+    "summary": "Read an ECU's memory a chosen number of times, verify the reads are byte-identical, and archive the verified image to the backup vault with the ECU id. Read-only. A full read works only where the adapter/ECU supports it (the mock driver, a loader, a boot-capable ECU); EDC16/EDC17 over OBD refuse it and the driver's error is shown, not hidden.",
+    "needs": [
+      "A connected adapter whose driver/ECU supports a full read",
+      "A vault folder (or an opened dump)"
+    ],
+    "risk": "read-only",
+    "steps": [
+      "Set the address and length (or fill from the opened dump)",
+      "Choose how many reads to verify, then Start dump",
+      "Read the completed state: bytes, SHA-256 and the vault path"
+    ]
+  },
+  {
     "id": "drive",
     "title": "Drive view",
     "summary": "Big, high-contrast tiles readable at arm's length: RPM, speed, coolant, intake air, boost and load (plus GPS speed and speed error when present) with min/max/peak hold, a 60 s sparkline and warn/critical colouring. A tile that is not fresh says so (stale, no data, link lost) instead of showing a frozen number. Replay plays any log the Log viewer opens at 1×–8× with a scrub bar, offline. Live mode (Bench builds) shows the Dashboard's polling.",

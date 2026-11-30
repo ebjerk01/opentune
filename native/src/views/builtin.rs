@@ -13,8 +13,8 @@
 
 use super::{
     actuator, adaptation, analyze, autoscan, candump, coding, compare, dashboard, debug,
-    diagnostics, drive, guide, haldex, inspection, livelog, sa2, service, ts, updates, utilities,
-    wizard,
+    diagnostics, drive, dump, guide, haldex, inspection, livelog, sa2, service, ts, updates,
+    utilities, wizard,
 };
 use crate::host::{bench_channel, BuildChannel, NativeView, Tier};
 
@@ -25,6 +25,7 @@ type Create = fn() -> Box<dyn NativeView>;
 const REGISTRY: &[(Tier, Create)] = &[
     (analyze::TIER, analyze::create),
     (compare::TIER, compare::create),
+    (dump::TIER, dump::create),
     (drive::TIER, drive::create),
     (coding::TIER, coding::create),
     (autoscan::TIER, autoscan::create),
