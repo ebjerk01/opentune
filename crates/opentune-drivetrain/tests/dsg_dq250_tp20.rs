@@ -65,11 +65,13 @@ fn full_read_is_read_only_and_tears_down() {
         assert_eq!(g1.cells.len(), 4);
         assert_eq!(g1.cells[0].value, Some(60.0));
         assert_eq!(g1.cells[3].value, None, "unknown formula stays raw");
-        // The definition has no meanings yet: every cell is unconfirmed.
+        // Group 1 is labelled from SSP 094 (brake switches, shift-lock solenoid,
+        // vehicle speed); the decoded values are unchanged by the meanings.
         assert!(g1
             .cells
             .iter()
-            .all(|c| c.state == MeaningState::Unconfirmed && c.meaning.is_none()));
+            .all(|c| c.state == MeaningState::FromDefinition && c.meaning.is_some()));
+        assert_eq!(g1.cells[3].meaning.as_ref().unwrap().name, "Vehicle speed");
         let g9 = r.group(9, &labels);
         assert!(g9.error.as_deref().unwrap().contains("31"), "{g9:?}");
     }
@@ -177,19 +179,34 @@ fn ctrldef_channel_matches_the_engine() {
     assert_eq!(tp.rx_id, Some(TP20_TESTER_RX_ID));
     assert_eq!(tp.session, Some(KWP_SESSION));
     assert_eq!(tp.identification.as_deref(), Some("1A9B"));
-    // One measuring-group meaning is defined from a public source (the
-    // Ross-Tech VCDS wiki): group 019 cell 0 = transmission fluid temperature.
-    // Everything else stays unconfirmed - no public source documents the 02E
-    // KWP 0x21 group/cell layout, and a plausible value is not proof of a label.
+    // Group 019 cell 0 (transmission fluid temperature) is the Ross-Tech VCDS
+    // wiki anchor; the rest of the measuring-block meanings come from Skoda
+    // SSP 094 (pp.23-27). Cells the SSP does not print stay unlabeled.
     let labels = GroupLabels::from_ctrldef(&def);
-    assert_eq!(labels.len(), 1);
+    assert_eq!(labels.len(), 98);
     let fluid = labels.get(19, 0).expect("group 019 cell 0 label");
     assert_eq!(fluid.name, "Transmission fluid temperature");
     assert_eq!(fluid.unit, "\u{B0}C");
     assert_eq!(fluid.source, "vag-dq250-02e");
+    // SSP-sourced labels (a representative sample), source still the def id.
+    assert_eq!(labels.get(11, 3).expect("011.4").unit, "bar");
+    assert_eq!(labels.get(12, 3).expect("012.4").unit, "bar");
+    assert_eq!(labels.get(11, 1).expect("011.2").source, "vag-dq250-02e");
+    assert_eq!(
+        labels.get(19, 1).expect("019.2").name,
+        "Control unit temperature (G510)"
+    );
+    assert_eq!(labels.get(93, 2).expect("093.3 N217").unit, "A");
     assert!(
-        labels.get(5, 2).is_none() && labels.get(6, 1).is_none(),
-        "captured groups (supply voltage, clutch currents) are left unlabeled"
+        labels.get(140, 0).expect("140.1").unit.is_empty(),
+        "oil-temp time unit left unstated"
+    );
+    // Cells the SSP does not document stay unlabeled: the group 5 supply-voltage
+    // cells and all of group 6 (clutch currents) from the owner's capture, and
+    // group 19 cell 3.
+    assert!(
+        labels.get(5, 2).is_none() && labels.get(6, 1).is_none() && labels.get(19, 3).is_none(),
+        "undocumented captured cells stay unlabeled"
     );
 
     // The hook: a definition's kwp_measuring_block entry labels its cell.
