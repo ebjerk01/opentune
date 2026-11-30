@@ -247,3 +247,12 @@ A `{v, ~v}` complement pair and multi-area directories are represented by adding
 `Block`s to the table (one per range); the one's-complement word is written as a
 second derived field when the variant needs it. New families are added as data,
 not code.
+
+## Non-Bosch sibling: Siemens MS4x
+
+The Siemens MS4x DME (BMW MS41/MS42/MS43, same C16x/C167 core) is not Bosch, but
+its flash checksum is close kin: per-section `[u16 crc][u16 count][start,end...]`
+descriptors with a **CRC-16/ARC** over the blocks, seeded from the firmware ID
+strings. It is documented separately in
+[`checksums-ms4x.md`](checksums-ms4x.md) and implemented as `ms4x`
+(`ms41`/`ms42`/`ms43`).

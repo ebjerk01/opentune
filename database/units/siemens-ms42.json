@@ -24,7 +24,7 @@
     "boot": true,
     "notes": "OBD and closed-case bench programming use K-line. Stock OBD reads omit part of the bootloader. Full-ROM access depends on a compatible RAM agent or the open-case C167 bootstrap route."
   },
-  "checksum": null,
+  "checksum": "ms42",
   "ecudef": "bmw-ms4x-ms42",
   "vehicles": [
     {

@@ -18,6 +18,7 @@ pub mod edc17;
 pub mod egs;
 pub mod generic;
 pub mod me7;
+pub mod ms4x;
 pub mod pcr21;
 pub mod simos;
 pub mod subaru_tcu;
@@ -255,6 +256,7 @@ pub fn get(id: &str) -> Option<Box<dyn ChecksumAlgo>> {
         "pcr21" => Some(Box::new(pcr21::Pcr21)),
         "edc15c6" | "edc15" => Some(Box::new(edc15::Edc15C6)),
         "me7" | "me7x" => Some(Box::new(me7::Me7)),
+        "ms4x" | "ms41" | "ms42" | "ms43" => Some(Box::new(ms4x::Ms4x)),
         "dq250" | "tcu-jamcrc" => Some(Box::new(tcu::Dq250Jamcrc)),
         "dq250-02e" | "dq250-pq" => Some(Box::new(dsg::Dq250PqCrc16)),
         "dq381" | "tcu-crc32" => Some(Box::new(tcu::Dq381Crc32)),
@@ -366,6 +368,24 @@ pub fn algorithms() -> Vec<AlgoInfo> {
                     CAL-CRC32 variants and the VAZ end-of-image program word: \
                     primitive exposed, block layout firmware-specific and never \
                     guessed.",
+        },
+        AlgoInfo {
+            id: "ms4x",
+            name: "Siemens MS4x (BMW MS41/42/43)",
+            family: "ms4x",
+            needs_reference: true,
+            notes: "Aliases: ms41, ms42, ms43. Per-section descriptor \
+                    ([u16 crc][u16 count][count x (u32 start,u32 end incl)]) at fixed \
+                    slots; CRC-16/ARC (0x8005 reflected) seeded with a per-section init \
+                    from the firmware ID strings (code/boot = 0x2D2D; cal/program = an \
+                    ASCII software-number word located by a window scan). MS42 (512 KiB: \
+                    code 0x3C24, cal 0x4FEE0) and MS43 (512 KiB: boot 0x3C24, program \
+                    0x6FDE0 memory-addressed, cal 0x73FE0) validated against the owner's \
+                    BMW dumps (MS43 boot+cal 13/13, MS42 cal 32/32). MS41 (256 KiB) and \
+                    MS43's two 32-bit runtime monitor sums are not handled (refused, \
+                    never guessed). Standalone correct fixes only a constant-init \
+                    section; a stale cal/program needs the owner's stock dump via \
+                    correct_with_reference.",
         },
         AlgoInfo {
             id: "dq250",
@@ -727,6 +747,10 @@ mod tests {
             "edc15",
             "me7",
             "me7x",
+            "ms4x",
+            "ms41",
+            "ms42",
+            "ms43",
             "dq250",
             "tcu-jamcrc",
             "dq250-02e",
