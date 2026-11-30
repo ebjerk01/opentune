@@ -15,7 +15,10 @@
 #                                    workspace member, so it has its own field)
 #   desktop/src-tauri/tauri.conf.json  "version"  (what the updater compares)
 #   desktop/package.json             "version"
-#   Cargo.lock, desktop/src-tauri/Cargo.lock  entries of the packages above
+#   native/Cargo.toml                [package] version  (the native app is its
+#                                    own workspace, so it has its own field)
+#   Cargo.lock, desktop/src-tauri/Cargo.lock, native/Cargo.lock  entries of the
+#                                    packages above
 #
 # Crates that pin their own `version = "..."` are independent library versions
 # and are left alone. The Android app (android/app/build.gradle.kts) is
@@ -58,6 +61,8 @@ TAURI_CONF = os.path.join(root, "desktop", "src-tauri", "tauri.conf.json")
 PKG_JSON = os.path.join(root, "desktop", "package.json")
 WS_LOCK = os.path.join(root, "Cargo.lock")
 DESK_LOCK = os.path.join(root, "desktop", "src-tauri", "Cargo.lock")
+NATIVE_TOML = os.path.join(root, "native", "Cargo.toml")
+NATIVE_LOCK = os.path.join(root, "native", "Cargo.lock")
 
 
 def die(msg, code=1):
@@ -181,15 +186,19 @@ def lock_set(path, names, new):
 def current():
     ws_m, ws = toml_section_version(read(WS_TOML), "workspace.package")
     dk_m, dk = toml_section_version(read(DESK_TOML), "package")
+    nt_m, nt = toml_section_version(read(NATIVE_TOML), "package")
     if ws is None:
         die("Cargo.toml: no version in [workspace.package]")
     if dk is None:
         die("desktop/src-tauri/Cargo.toml: no version in [package]")
+    if nt is None:
+        die("native/Cargo.toml: no version in [package]")
     fields = {
         "Cargo.toml [workspace.package]": ws,
         "desktop/src-tauri/Cargo.toml [package]": dk,
         "desktop/src-tauri/tauri.conf.json": json_version(TAURI_CONF),
         "desktop/package.json": json_version(PKG_JSON),
+        "native/Cargo.toml [package]": nt,
     }
     inherit = inheriting_packages()
     for name, ver in sorted(lock_versions(WS_LOCK, inherit).items()):
@@ -197,6 +206,9 @@ def current():
     desk_names = inherit | {"opentune-desktop"}
     for name, ver in sorted(lock_versions(DESK_LOCK, desk_names).items()):
         fields[f"desktop/src-tauri/Cargo.lock {name}"] = ver
+    native_names = inherit | {"opentune-native"}
+    for name, ver in sorted(lock_versions(NATIVE_LOCK, native_names).items()):
+        fields[f"native/Cargo.lock {name}"] = ver
     return fields
 
 
@@ -239,10 +251,12 @@ def set_version(new):
     inherit = inheriting_packages()
     toml_set_section_version(WS_TOML, "workspace.package", new)
     toml_set_section_version(DESK_TOML, "package", new)
+    toml_set_section_version(NATIVE_TOML, "package", new)
     json_set_version(TAURI_CONF, new)
     json_set_version(PKG_JSON, new)
     lock_set(WS_LOCK, inherit, new)
     lock_set(DESK_LOCK, inherit | {"opentune-desktop"}, new)
+    lock_set(NATIVE_LOCK, inherit | {"opentune-native"}, new)
     check(None)
     pre = "-" in new
     print(f"next: commit, merge to main, then  git tag v{new} && git push origin v{new}")

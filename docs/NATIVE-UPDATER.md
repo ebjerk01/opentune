@@ -43,32 +43,36 @@ frontends with no second artifact:
   this task called for). A unit test asserts the embedded constant is the
   documented key so it cannot silently drift.
 
-## Owner decisions flagged (NOT changed by this work)
+## Release-pipeline wiring (done) and the one remaining flip
 
-This work did **not** touch CI, release workflows or signing secrets. Two things
-need the owner before the native frontend becomes the sole, auto-updating
-("Latest") frontend:
+The pipeline groundwork is now in place so the native frontend can become the
+sole, auto-updating ("Latest") frontend with a single, deliberate switch:
 
-1. **Version source of truth.** The native crate (`native/Cargo.toml`) has its
-   own version line (`1.0.0-beta.1`), separate from the release/`tauri.conf.json`
-   version that `latest.json` advertises. The updater compares the running
-   native version against `latest.json.version`, so once native ships as the
-   release, **`scripts/bump-version.sh` must also set `native/Cargo.toml`'s
-   version** (and its `Cargo.lock`) in lockstep with the release tag. Until then,
-   the version comparison is only meaningful for native builds whose version
-   already equals the release version. Decision: add the native crate to
-   `bump-version.sh` (and its `--check`) when native goes Latest.
+1. **Version source of truth — done.** `scripts/bump-version.sh` now sets and
+   `--check`s `native/Cargo.toml`'s `[package]` version and its `Cargo.lock`
+   entries in lockstep with the release tag, exactly like the desktop crate.
+   `native` and the release version therefore never drift (both are
+   `1.0.0-beta.1` today), so the updater's version comparison is always
+   meaningful.
 
-2. **AppImage is the self-install target.** Self-replace requires running as an
-   AppImage (`$APPIMAGE` set). The native frontend must be published as a Linux
-   AppImage asset in the same release (the desktop AppImage job is the model).
-   A non-AppImage build (distro package, `cargo run`) still checks and downloads,
-   but points the user at the releases page to install by hand. Decision: add a
-   native AppImage build + asset to the release workflow (pipeline change — left
-   to the owner).
+2. **AppImage built, signed and attached — done.** `release.yml` has a `native`
+   job that builds the Linux AppImage (`native/packaging/build-appimage.sh`),
+   signs it with the **same** `TAURI_SIGNING_PRIVATE_KEY` (`tauri signer sign`),
+   and the `publish` job attaches it (`OpenTune-native-<version>-x86_64.AppImage`
+   + `.sig`) as a downloadable, signature-verifiable release asset.
+
+What is **deliberately NOT done** (the flip, owner-gated on on-car validation):
+the native AppImage is attached **after** `latest.json` is written and is kept
+out of the directory `make-latest-json.py` scans, so it is **not** an updater
+target. Installed desktop (Tauri) apps still update to the Tauri AppImage; the
+native asset is there for manual download, signature checks and the eventual
+flip. **The flip** = make `linux-x86_64-appimage` in `latest.json` point at the
+native AppImage instead of the Tauri one (a small `make-latest-json.py` change)
+AND move "Latest" to a release that carries it. Do this only once native is at
+parity **and** car-validated (see `opentune-consolidation-plan`).
 
 No signing-key change is needed or recommended: reuse
-`TAURI_SIGNING_PRIVATE_KEY` and the existing public key.
+`TAURI_SIGNING_PRIVATE_KEY` and the existing public key for both frontends.
 
 ## What is tested vs environment-gated
 
