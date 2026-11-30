@@ -32,6 +32,7 @@ pub mod dashboard;
 pub mod debug;
 pub mod diagnostics;
 pub mod drive;
+pub mod dump;
 pub mod guide;
 pub mod haldex;
 pub mod inspection;
@@ -56,6 +57,7 @@ pub const NAV_ORDER: &[&str] = &[
     "compare",
     "project",
     "vault",
+    "dump",
     "drive",
     "log",
     // Vehicle (Bench until vehicle-tested)
