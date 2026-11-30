@@ -10,8 +10,9 @@ emissions defeat, odometer fraud, or theft.
 - `[M]` **Simos PCR2.1** — VAG 1.6 TDI CR *(done: self-contained on-image directory)*.
 - `[S]` **EDC16-CR in-situ** confirmation (constants validated, needs a live word-wise dump).
 - `[M]` **Checksum plugin system** — load ECU checksum algorithms as data/plugins so new
-  families drop in without a rebuild *(groundwork done: `AlgoInfo`/`algorithms()` descriptor
-  registry + `correct_bad_blocks` hook; full dynamic/data-driven loading still TODO)*.
+  families drop in without a rebuild *(done: `AlgoInfo`/`algorithms()` descriptor
+  registry + `correct_bad_blocks` hook, and full data-driven descriptor-CRC
+  loading — the `datadriven` engine configured by shipped JSON, CHK-10)*.
 - `[S]` **Multi-block report** — per-block region, stored vs computed, and a one-click
   "fix only the BAD blocks" *(done: `checksum verify` + `fix --only-bad` + `checksum algos`, plus `checksum attest`)*.
 
@@ -45,7 +46,21 @@ emissions defeat, odometer fraud, or theft.
   the CLI + desktop/Android app. A nice, low-risk first on-car feature — read-only diagnostics, no
   flashing — once a read-capable interface is on the bench. The decoder already exists.
   *(done: `elm327obd` driver — UDS 0x19 / OBD mode 03 read + 0x14 clear — and the
-  `autoscan` engine/desktop panel; live read still to be confirmed on a car)*.
+  `autoscan` engine/desktop panel; **confirmed on a car 2026-11-30** — OBD mode
+  03 + UDS `0x19` read over an OpenPort 2.0 on a Passat CC EDC17, no stored
+  emissions DTCs but 65 in the manufacturer fault memory)*.
+- `[M]` **auto-scan over VW TP2.0 / KWP2000** — the full-vehicle scan is UDS/OBD
+  only, so on a PQ-era VAG it reaches only the UDS engine. Add a KWP2000-over-
+  TP2.0 module type so it scans the DSG, Haldex and other pre-UDS modules
+  *(design noted; the shared `ModuleAddr`/`Protocol` model + a KWP DTC shape are
+  the work)*.
+- `[S]` **Haldex Gen4 identification record** — on a car the Gen4 did not answer
+  the DSG's `0x1A 0x9B` record; find and wire the identification request it does
+  answer (needs a trace from a car).
+- `[M]` **DQ250 02E measuring-group labels** — only group 019 (fluid temp) has a
+  licence-compatible public source so far; grow the labelled set from public VAG
+  measuring-block documentation (own-car raw sweeps validate the values, not the
+  labels).
 - `[M]` **Grow the vehicle catalog** beyond opendbc; add Mercedes/BMW (not in opendbc) from
   public part-number data.
 - `[S]` **VIN / part-number decoder** in the app *(done: `opentune-vin`, CLI `vin`/`decode-part`,
