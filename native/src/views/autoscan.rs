@@ -108,10 +108,12 @@ pub(crate) fn report_text(m: &ModuleAddr, r: &ModuleResult) -> String {
         match m.protocol {
             Protocol::Uds => "UDS",
             Protocol::Obd => "OBD-II",
+            Protocol::Kwp => "KWP2000 / VW TP2.0",
         },
         match m.protocol {
             Protocol::Uds => "19 02 FF",
             Protocol::Obd => "03",
+            Protocol::Kwp => "18 02 FF 00",
         },
         r.dtcs.len()
     ));
@@ -641,6 +643,7 @@ mod tests {
             req_id: tx,
             resp_id: rx,
             protocol: Protocol::Uds,
+            tp20_addr: None,
         }
     }
 

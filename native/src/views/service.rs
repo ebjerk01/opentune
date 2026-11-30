@@ -256,6 +256,7 @@ fn obd_module(t: DiagTarget) -> ModuleAddr {
         req_id: t.tx,
         resp_id: t.rx,
         protocol: Protocol::Obd,
+        tp20_addr: None,
     }
 }
 

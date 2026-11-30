@@ -1,0 +1,44 @@
+{
+  "vehicle": "VW/Audi PQ35/PQ46 (KWP2000 over VW TP2.0)",
+  "modules": [
+    {
+      "name": "Gearbox (DSG DQ250 02E)",
+      "addr": 2,
+      "req_id": 512,
+      "resp_id": 514,
+      "protocol": "kwp",
+      "tp20_addr": 2
+    },
+    {
+      "name": "ABS / ESP",
+      "addr": 3,
+      "req_id": 512,
+      "resp_id": 515,
+      "protocol": "kwp",
+      "tp20_addr": 3
+    },
+    {
+      "name": "AWD (Haldex Gen4)",
+      "addr": 10,
+      "req_id": 512,
+      "resp_id": 522,
+      "protocol": "kwp",
+      "tp20_addr": 10
+    },
+    {
+      "name": "Instrument cluster",
+      "addr": 23,
+      "req_id": 512,
+      "resp_id": 535,
+      "protocol": "kwp",
+      "tp20_addr": 23
+    },
+    {
+      "name": "OBD-II (functional)",
+      "addr": 0,
+      "req_id": 2015,
+      "resp_id": 2024,
+      "protocol": "obd"
+    }
+  ]
+}

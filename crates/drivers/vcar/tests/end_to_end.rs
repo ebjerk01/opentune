@@ -153,6 +153,7 @@ fn clearing_one_module_clears_only_that_module() {
     let abs = ModuleAddr {
         name: "ABS / ESC".into(),
         addr: 3,
+        tp20_addr: None,
         req_id: ABS.0,
         resp_id: ABS.1,
         protocol: Protocol::Uds,
