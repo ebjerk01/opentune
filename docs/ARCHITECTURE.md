@@ -117,7 +117,8 @@ a top-level command is added without a row here.
 | `opentune cbf` | Parse a Mercedes CBF diagnostic-description file |
 | `opentune coding` | Module coding over UDS (read, decode, edit, write), offline EGS52 candidate coding CRC (`egs52-crc`), Ford As-Built checksum check / store export (`asbuilt`) and CCF/CCC descriptor import (`import-ccf`) ([`CODING.md`](CODING.md)) |
 | `opentune adaptation` | Adaptation channels: UDS value / routine / actuator, timed actuator tests on declared channels (`actuator list`, `actuator run`: plan by default, `--ack` executes, control always returned), and VAG KWP2000 over TP2.0 or K-line (`kwp-read`, `kwp-basic`, `kwp-test`, `kwp-save`; [`ADAPTATION.md`](ADAPTATION.md)) |
-| `opentune autoscan` | Scan every module in a vehicle map: presence, identity, DTCs |
+| `opentune autoscan` | Scan every module in a vehicle map: presence, identity, DTCs (`--json` for the full result incl. codes/status/descriptions/identity DIDs; `--verbose` lists each code in text mode) |
+| `opentune uds` | Generic UDS services over the adapter: `read-did <DID>…` reads arbitrary ReadDataByIdentifier (0x22) DIDs and prints raw bytes + ASCII (`--tx-id`/`--rx-id` pick the module, `--json`); read-only |
 | `opentune service` | Plan or run a service-function script |
 | `opentune log` | Log live data from a RomRaider-style `logger.xml` or an OpenTune JSON logger definition to CSV (calculated `<depends>` channels computed each round) (`--fast`: UDS `0x2C` dynamic DIDs; `--gps <port\|file>`: GPS channels + `speed_error_kmh`, see [`LIVE-LOGGING.md`](LIVE-LOGGING.md#gps-channels); `--transport ssm\|ssm-can`: Subaru SSM2, [`LIVE-LOGGING.md`](LIVE-LOGGING.md#subaru-ssm2)) |
 | `opentune gps` | GPS/GNSS receiver (NMEA 0183 over serial / USB CDC-ACM, e.g. u-blox): one CSV row per fix with NMEA line counters, replay a recorded NMEA file, `--list-ports` ([`LIVE-LOGGING.md`](LIVE-LOGGING.md#gps-channels)) |

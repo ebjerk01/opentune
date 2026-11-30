@@ -427,6 +427,8 @@ pub fn run_autoscan(
     driver: &str,
     store: Option<&std::path::Path>,
     timeout_ms: u64,
+    json: bool,
+    verbose: bool,
 ) -> Result<()> {
     use opentune_core::CoreDiag;
     use opentune_diag::autoscan::VehicleModules;
@@ -464,6 +466,16 @@ pub fn run_autoscan(
     }
     let scan = opentune_diag::autoscan::VehicleScan { modules: results };
 
+    // `--json`: the whole VehicleScan (codes, status, descriptions, identity
+    // DIDs) as pretty JSON on stdout, nothing else, so it can be piped.
+    if json {
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&scan).context("serialise scan result")?
+        );
+        return Ok(());
+    }
+
     let present = scan.present().count();
     println!(
         "Scanned {} modules: {} present, {} DTC(s) total",
@@ -486,6 +498,24 @@ pub fn run_autoscan(
             print!(" ({err})");
         }
         println!();
+        if verbose {
+            // Each DTC (code, status byte, description) and identity DID under
+            // the module, decoded by the shared opentune-dtc database.
+            if let Some(id) = &m.identity {
+                for d in &id.dids {
+                    let val = d.text.clone().unwrap_or_else(|| {
+                        d.raw.iter().map(|b| format!("{b:02X}")).collect::<String>()
+                    });
+                    println!("        DID 0x{:04X} {:<18} {}", d.did, d.label, val);
+                }
+            }
+            for d in &m.dtcs {
+                match d.status {
+                    Some(s) => println!("        {} [{s:02X}] {}", d.code, d.description),
+                    None => println!("        {} {}", d.code, d.description),
+                }
+            }
+        }
     }
     Ok(())
 }
