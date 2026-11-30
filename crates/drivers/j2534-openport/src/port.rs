@@ -5,7 +5,10 @@ use std::io::{Read, Write};
 use std::time::Duration;
 
 /// A bidirectional byte stream to the adapter.
-pub trait Op2Port {
+///
+/// `Send` so the driver's session can be shared behind an `Arc<Mutex<_>>`
+/// with the VW TP2.0 transport's background keep-alive thread.
+pub trait Op2Port: Send {
     /// Write all of `bytes` (one command line plus its payload) and flush.
     fn write_all(&mut self, bytes: &[u8]) -> Result<()>;
     /// Read whatever is available into `buf`, waiting at most `timeout`.
