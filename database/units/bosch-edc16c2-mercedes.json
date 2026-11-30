@@ -1,0 +1,159 @@
+{
+  "id": "bosch-edc16c2-mercedes",
+  "kind": "ecu",
+  "maker": "Bosch",
+  "family": "EDC16",
+  "name": "Bosch EDC16C2 (Mercedes W211 CDI, CR3)",
+  "aliases": [
+    "EDC16C2",
+    "CR3",
+    "CR3.11",
+    "CR3.12",
+    "CR3.23",
+    "CDI 3"
+  ],
+  "cpu": "Freescale MPC5xx family (reported as MPC556 or MPC563; the exact device is disputed between sources)",
+  "flash_kib": 1024,
+  "flash_note": "External program flash is reported as an AMD/Spansion AM29BL802CB (512 K x 16 = about 1 MiB); the MPC5xx also has internal flash, and an ST 95160 (or 95320 on some E320 assemblies) serial EEPROM holds adaptation data. A 1 MiB external-flash read is not by itself a complete ECU backup. Confirm the chip markings on your board.",
+  "eeprom": "ST 95160 / 95320 (by assembly)",
+  "bus": [
+    "kline",
+    "can"
+  ],
+  "protocols": [
+    "kwp2000"
+  ],
+  "read_methods": {
+    "obd": "unknown",
+    "bench": false,
+    "boot": true,
+    "notes": "Diagnostics are KWP2000 (ISO 14230) on the W211 CDI3 K-line; later production moved engine diagnostics to CAN. No public source documents the diagnostic service sequence, security requirement or exported regions for a complete on-car read, so OBD is left 'unknown'. A complete read is documented on the bench through the MPC5xx background-debug mode (open-case). OpenTune implements no read or flash routine for this ECU; this record is identification and access research only."
+  },
+  "checksum": null,
+  "ecudef": "bosch-edc16c2-mercedes-ident",
+  "vehicles": [
+    {
+      "make": "Mercedes-Benz",
+      "model": "E-Class (W211)",
+      "engine": "OM646.961 (E200/E220 CDI)",
+      "years": "2002-2006"
+    },
+    {
+      "make": "Mercedes-Benz",
+      "model": "E-Class (W211)",
+      "engine": "OM647.961 (E270 CDI)",
+      "years": "2002-2005"
+    },
+    {
+      "make": "Mercedes-Benz",
+      "model": "E-Class (W211)",
+      "engine": "OM648.961 (E280/E320 CDI)",
+      "years": "2002-2005"
+    }
+  ],
+  "part_number_examples": [
+    "0281010829",
+    "0281011011",
+    "0281011071",
+    "0281011072",
+    "0281011250",
+    "0281011328",
+    "0281011332",
+    "0281011346",
+    "0281011350",
+    "0281011698"
+  ],
+  "notes": "Mercedes W211 common-rail diesel ECU (Mercedes 'CDI 3' / CR3). Bosch<->Mercedes assembly pairs: E200 0281010829/A6461530279; E220 (OM646.961) 0281011011/A6461530879, 0281011071/A6461531579, 0281011328/A6461534179; E270 (OM647.961) 0281011072/A6471530579, 0281011332/A6471530779; E320 (OM648.961) 0281011250/A6481530679, 0281011350/A6481531479, 0281011698/A6481500179. No bench pinout is shipped: no public, citable W211 EDC16C2 engine-ECU pinout was found, so connectors are empty - identify over the diagnostic socket and confirm the connector on your own unit. Checksum is left null (unverified): OpenTune's edc16 verifier is validated only on BMW EDC16C35 and Kia EDC16C39 (MPC562) images, so Mercedes CR3 coverage is unconfirmed; run it offline on an owner-authorised CR3 original before trusting it.",
+  "connectors": [],
+  "bench": null,
+  "pinout_confidence": null,
+  "safety_note": null,
+  "sources": [
+    {
+      "title": "Bosch public ECU replacement catalog: EDC16C2 0281011011 (Mercedes W211 E220 CDI 110 kW) with its Mercedes vehicle-manufacturer part number",
+      "url": "https://www.bosch-repair-service.com/en/engine-control-unit/bosch/edc16c2-0281011011001/"
+    },
+    {
+      "title": "Bosch public ECU replacement catalog: EDC16C2 0281011072 (Mercedes W211 E270 CDI)",
+      "url": "https://www.bosch-repair-service.com/en/engine-control-unit/bosch/edc16c2-0281011072001/"
+    },
+    {
+      "title": "Bosch public ECU replacement catalog: EDC16C2 0281011350 (Mercedes W211 E320 CDI)",
+      "url": "https://www.bosch-repair-service.com/en/engine-control-unit/bosch/edc16c2-0281011350001/"
+    },
+    {
+      "title": "Public ECU-identification metadata: EDC16C2-7.11 0281011328 / A6461534179, Mercedes W211 E220 CDI, with processor flash, AM29BL802CB external flash and 95160 EEPROM listed",
+      "url": "https://www.ecufile.net/ecu-file-description/BOSCH-EDC16C2-7.11-0281011328-MERCEDES-W211-E220-III-2.2-CDI-150HP-A6461534179-1037366551/26003/"
+    },
+    {
+      "title": "Mercedes-Benz WIS service document GF07.16-P-0001IC (public mirror): OM647/OM648 are the common-rail 'CDI 3' generation",
+      "url": "https://emdi.app/en/documents/gf0716p0001ic"
+    },
+    {
+      "title": "NXP/Freescale MPC561/MPC563 reference manual (MPC561RM): PowerPC MPC5xx family and its background-debug-mode (BDM) development port",
+      "url": "https://www.nxp.com/docs/en/reference-manual/MPC561RM.pdf"
+    },
+    {
+      "title": "AMD/Spansion Am29BL802C data sheet: 512 K x 16 (1 MiB), bottom-boot (CB) sector map",
+      "url": "https://datasheet.octopart.com/AM29BL802CB-65RZE-AMD-datasheet-182222665.pdf"
+    },
+    {
+      "title": "StarCOM public diagnostic coverage, Mercedes E-Class W211 (2004): engine control unit identified as CR3 EDC16C2 (KWP2000)",
+      "url": "https://www.obdtester.com/starcom-diagnostic-coverage/mercedes_benz/e/2004_s211_w211"
+    },
+    {
+      "title": "OpenTune docs/checksums-edc16.md: the edc16 verifier is validated on BMW EDC16C35 and Kia EDC16C39 (MPC562) images only",
+      "url": "https://github.com/ebjerk01/opentune/blob/main/docs/checksums-edc16.md"
+    }
+  ],
+  "access": {
+    "obd": {
+      "mode": "unknown",
+      "protocol": "KWP2000 (ISO 14230) on the W211 CDI3 K-line; later production (from about 09/2003) moved engine diagnostics to CAN",
+      "notes": "Bosch confirms the EDC16C2 hardware for the W211 E220/E270/E320 CDI, and StarCOM's public coverage identifies the W211 engine ECU as CR3 EDC16C2 on KWP2000. No public source states which regions a complete read returns over the socket, the diagnostic service sequence or the SecurityAccess requirement, so the mode is 'unknown' - not a claim that a full OBD read works.",
+      "confidence": "unverified",
+      "sources": [
+        0,
+        7
+      ]
+    },
+    "bench": {
+      "possible": "unknown",
+      "how": "No public bench pinout is documented for this unit. Bench diagnostics would use the engine-ECU connector, but the pin map is not cited here; confirm the connector on your own unit.",
+      "confidence": "unverified",
+      "sources": [
+        3
+      ]
+    },
+    "boot": {
+      "possible": true,
+      "entry": "bdm-jtag",
+      "mcu_mode": "MPC5xx background debug mode (BDM) on the PowerPC development port",
+      "points": [
+        {
+          "name": "MPC5xx BDM / development port",
+          "location": "pcb:MPC5xx BDM development port",
+          "action": "connect",
+          "note": "The EDC16C2's MPC5xx processor exposes a background-debug-mode development port. The exact pad location, orientation and wiring on this board are not documented in a cited public source; identify them on your own unit before attaching a probe.",
+          "confidence": "unverified"
+        }
+      ],
+      "reset_timing": null,
+      "reachable": "open-case",
+      "notes": "A complete read is documented on the bench through the MPC5xx background-debug mode, with the case open. The processor-family BDM capability is a datasheet fact; the board-specific pads and reachability are not cited. OpenTune implements no MPC5xx BDM reader.",
+      "confidence": "community",
+      "sources": [
+        5
+      ]
+    },
+    "security": {
+      "diag_read": "unknown",
+      "flash_write": "unknown",
+      "notes": "Public sources do not state the SecurityAccess (service 0x27) requirement for a complete diagnostic read or for flash programming on the Mercedes EDC16C2. OpenTune ships no OEM key for this ECU.",
+      "confidence": "unverified",
+      "sources": [
+        7
+      ]
+    }
+  }
+}
