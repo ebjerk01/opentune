@@ -12,6 +12,49 @@ section (alpha/bench builds) until they are vehicle-tested.
 ## [Unreleased]
 
 ### Added
+- **Crate restructure** — the ~55 single-purpose crates consolidated into ~37
+  domain crates (aftermarket, telemetry, data, flashing, definitions, diag,
+  containers, security, drivetrain). Internal reorganisation; no behaviour
+  change and the public surface is preserved.
+- **Native in-app self-updater** (`native/`) — checks the project's signed
+  `latest.json`, downloads the Linux AppImage, verifies its minisign signature
+  against the embedded key and replaces + relaunches in place. Opt-in, every
+  step behind a click; reuses the desktop updater's manifest, scheme and key.
+- **Native diagnostics view** — a local diagnostic-log viewer and a redacted
+  diagnostic-report upload card (reusing the shared redaction + diaglog
+  primitives).
+- **Car selector** — pick your ECU/unit once (top-bar “My vehicle”); the app
+  derives honestly which features that unit supports (read / backup / checksum
+  / flash / security), each marked supported / not / unknown.
+- **BMW MS4x (MS42/MS43) flash checksum** — CRC-16/ARC over descriptor-defined
+  blocks, per-section init derived from the firmware-ID strings; validated
+  against the owner's own stock dumps (MS42 cal 32/32, MS43 13/13). MS41 is
+  refused (unvalidated). `needs_reference`.
+- **EDC17 constants pinned for VAG CFGB + Hyundai/Kia ME17.9.x** — the per-block
+  checksum constants, validated against multiple dumps including own stock
+  reads.
+- **EDC16-diesel access profiles** (Opel/Vauxhall, Alfa/Fiat/Lancia, PSA) for
+  EDC16C39 / C9 / C34, public-sourced; OBD / boot / security scope left
+  `unknown` where no public source establishes it (Renault deliberately
+  skipped).
+- **ME7 validated on VAZ ME7.9.7** plus a VAZ K-line / ST10 BSL access profile.
+- **Data-driven checksum loading (CHK-10)** — a generic descriptor-CRC engine
+  (`datadriven`) configured by shipped JSON, reproducing the EGS-style
+  descriptor families as data. Additive; the hardcoded engines are unchanged.
+- **Release pipeline builds + signs the native AppImage** and holds the native
+  crate's version in lockstep with the release tag (`bump-version.sh`). The
+  native AppImage ships as a signed, downloadable asset but is **not** yet an
+  updater target — the frontend flip stays gated on on-car validation.
+- **OpenPort 2.0: KWP2000 + VW TP2.0 over CAN** (driver audit A1–A3), and
+  `opentune dsg` / `opentune haldex gen4` now accept `--driver openport2` (VW
+  TP2.0 via the adapter), not only the raw-CAN drivers.
+- **TP2.0 channel setup retries a transient “no free resources” refusal** — a
+  module still releasing a previous channel no longer fails a re-opened
+  request; a permanent refusal (`0xD6`) still fails at once.
+- **On-car validation (read-only, OpenPort 2.0, VW Passat CC):** engine (EDC17)
+  identify + fault codes + live data + calibration ID/CVN over UDS/ISO-TP, and
+  read-only DSG (DQ250) and Haldex Gen4 reads over VW TP2.0. Coding, adaptation
+  and flashing remain vehicle-untested.
 - **DQ250 02E DSG: transmission fluid-temperature measuring-group label**
   (`ctrldefs/vag-dq250-02e.json`). `opentune dsg groups` now decodes KWP `0x21`
   **group 019 cell 0** to a named "Transmission fluid temperature" (degC)

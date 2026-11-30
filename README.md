@@ -2,7 +2,7 @@
 
 **An open-source car diagnostics, coding and tuning suite — read fault codes, live data, code and adapt modules, flash ECUs and edit calibrations, over cheap and open hardware you already own.**
 
-> ⚠️ **Early alpha — not ready for use on a real car.** The offline tooling (working on a `.bin` or a definition file) is solid and tested; the on-car paths — live diagnostics, coding, adaptation and flashing — are **implemented but almost entirely unproven on a vehicle** (only a first read-only identity read has been done on a car), the **native desktop app** is a **public beta pre-release** ([v1.0.0-beta.1](https://github.com/ebjerk01/opentune/releases)) and the Android app is unreleased. Reading, coding, or reflashing a control unit can permanently damage it. **Do not use this on a real vehicle yet.** Expect breaking changes. Use entirely at your own risk — see [Safety](#safety).
+> ⚠️ **Early alpha — not ready for use on a real car.** The offline tooling (working on a `.bin` or a definition file) is solid and tested; the on-car paths are **still mostly unproven on a vehicle**: **read-only diagnostics** have had a first round of real-car validation (engine identify, fault codes, live data and calibration ID, plus read-only DSG and Haldex reads, over an OpenPort 2.0 on one Passat CC), but **coding, adaptation and especially flashing remain vehicle-untested**, the **native desktop app** is a **public beta pre-release** ([v1.0.0-beta.1](https://github.com/ebjerk01/opentune/releases)) and the Android app is unreleased. Reading, coding, or reflashing a control unit can permanently damage it. **Do not use this on a real vehicle yet.** Expect breaking changes. Use entirely at your own risk — see [Safety](#safety).
 
 ---
 
