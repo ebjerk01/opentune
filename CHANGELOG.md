@@ -66,6 +66,23 @@ section (alpha/bench builds) until they are vehicle-tested.
   hardware-validated; group 019 cell 0 keeps its Ross-Tech provenance. Rows the
   SSP does not print (group-level-only ID blocks 81/82/84, K1/K2 slip, a
   separate line pressure) are deliberately left `unconfirmed`.
+- **DQ250 (02E DSG) measuring-block group labels beyond SSP 094 — community
+  tier** — 48 more cells added to `ctrldefs/vag-dq250-02e.json` for the groups
+  SSP 094 does not break down: new groups 2, 6, 7, 9, 13, 14, 15, 17, 18, 41,
+  65 and extra cells of 3, 5, 10, 19. These sit in a **distinct, clearly lower
+  provenance `community-02e` tier** (its own `sources[]` entries; every cell's
+  notes carry the `community-02e tier` marker), separate from the SSP094
+  ("facts") and Ross-Tech anchors. They rest on a community J743/DQ250-6Q table
+  (cross-checked against audi-sport.net post #67; a Polish copy and an ATSG
+  manual share its structure *and* errors = one line of evidence), with valve
+  identities (N215/N216/N217/N233/N371/N88-N91) from VW SSP 308 and a few
+  actuator readouts from public vehicle logs. **Documentation/community-sourced,
+  not hardware-captured** — the owner's Passat sweep stays the only real-capture
+  anchor. Honesty flags on the cells: 006/007 cell 3 are the main-pressure valve
+  **current (A)**, not a pressure and not N218; 015 is a **raw count** (not
+  clamped to 1023); 017 cell 2 "Neutral" **conflicts** with the J743 table's
+  "vacant" and rests on one vehicle log (lowest confidence); 041 is a single
+  logical id (**no byte decode**); 065 keeps the word **"correction"**.
 - **Crate restructure** — the ~55 single-purpose crates consolidated into ~37
   domain crates (aftermarket, telemetry, data, flashing, definitions, diag,
   containers, security, drivetrain). Internal reorganisation; no behaviour
