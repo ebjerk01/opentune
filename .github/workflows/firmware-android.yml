@@ -57,7 +57,10 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Set up arduino-cli
-        uses: arduino/setup-arduino-cli@v1
+        # v1 runs on an EOL Node and could no longer resolve the arduino-cli
+        # download ("unable to get latest version"). v2 (Node 24) fixes the
+        # fetch; the CLI version stays pinned for a reproducible build.
+        uses: arduino/setup-arduino-cli@v2
         with:
           version: 1.1.1
 
@@ -91,7 +94,9 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Set up JDK 17
-        uses: actions/setup-java@v4
+        # setup-java v1–v4 are deprecated (v4 runs on an EOL Node); v5 runs on
+        # Node 24. Same inputs, so the JDK pin is unchanged.
+        uses: actions/setup-java@v5
         with:
           distribution: temurin
           java-version: '17'
@@ -100,7 +105,16 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Set up Android SDK
-        uses: android-actions/setup-android@v3
+        # v3 defaulted `packages` to `tools platform-tools`; Google removed the
+        # legacy `tools` package, so that default now dies with "Wrong version
+        # in preinstalled sdkmanager". v4 drops `tools` from the default (and
+        # would skip it with a warning if requested). Pin cmdline-tools and
+        # install only what compileSdk 34 / AGP 8.5.2 needs; licenses are
+        # accepted by default (accept-android-sdk-licenses: true).
+        uses: android-actions/setup-android@v4
+        with:
+          cmdline-tools-version: 15859902
+          packages: 'platform-tools platforms;android-34 build-tools;34.0.0'
 
       # COMPILE ONLY: `assembleDebug` builds the app + the checked-in UniFFI
       # Kotlin bindings (app/src/main/java/org/opentune/ffi/opentune.kt). The
