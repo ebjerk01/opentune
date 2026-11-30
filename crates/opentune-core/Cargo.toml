@@ -14,3 +14,6 @@ serde_json.workspace = true
 opentune-dtc = { path = "../opentune-dtc" }
 # Part-number shapes for the redactor (redact.rs); zero dependencies.
 opentune-vin = { path = "../opentune-vin" }
+# Community CALID -> known-stock CVN reference (stock-vs-modified verdict); zero
+# dependencies, data embedded at compile time.
+opentune-cvnref = { path = "../opentune-cvnref" }

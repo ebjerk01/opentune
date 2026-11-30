@@ -651,6 +651,34 @@ pub fn parse_vin(resp: &[u8]) -> Option<String> {
     (ascii.len() >= 17).then(|| ascii[ascii.len() - 17..].to_string())
 }
 
+/// Stock-vs-modified verdict for one CALID/CVN pair, mirroring
+/// [`opentune_cvnref::Verdict`] with a serialisable shape. The reference is
+/// community / user data: an absent CALID is [`CvnStatus::Unknown`], never
+/// "stock".
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "verdict", rename_all = "snake_case")]
+pub enum CvnStatus {
+    /// The CALID is in the reference and the CVN matches a known-stock CVN.
+    Stock,
+    /// The CALID is in the reference but the CVN is not a known-stock value —
+    /// the calibration was modified. Carries the known-stock CVN(s).
+    Modified { known_stock: Vec<String> },
+    /// No reference entry for this CALID; stock vs. modified is unknown.
+    Unknown,
+}
+
+impl From<opentune_cvnref::Verdict> for CvnStatus {
+    fn from(v: opentune_cvnref::Verdict) -> Self {
+        match v {
+            opentune_cvnref::Verdict::Stock => CvnStatus::Stock,
+            opentune_cvnref::Verdict::Modified { known_stock } => {
+                CvnStatus::Modified { known_stock }
+            }
+            opentune_cvnref::Verdict::Unknown => CvnStatus::Unknown,
+        }
+    }
+}
+
 /// Mode-09 data of one module.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize)]
 pub struct VehicleInfo {
@@ -663,6 +691,11 @@ pub struct VehicleInfo {
     /// same order as `calids`. A CVN that differs from the value for the stock
     /// calibration means the calibration was modified.
     pub cvns: Vec<String>,
+    /// Stock-vs-modified verdict for each `(calids[k], cvns[k])` pair, in the
+    /// same order as `calids`, resolved against the community CALID→stock-CVN
+    /// reference ([`opentune_cvnref`]). [`CvnStatus::Unknown`] when no reference
+    /// entry exists for the CALID — the honest default, never "stock".
+    pub cvn_status: Vec<CvnStatus>,
     /// ECU name (infotype `0A`), e.g. `ECM-EngineControl`.
     pub ecu_name: Option<String>,
     /// Why an item is missing (`supported`, `vin`, `calid`, `cvn`, `ecu_name`).
@@ -727,6 +760,16 @@ pub fn read_vehicle_info<D: RawDiag + ?Sized>(diag: &mut D) -> VehicleInfo {
             }
         }
     }
+    // Pair each CALID with its CVN and ask the stock reference for a verdict.
+    info.cvn_status = info
+        .calids
+        .iter()
+        .enumerate()
+        .map(|(k, calid)| {
+            let cvn = info.cvns.get(k).map(String::as_str).unwrap_or("");
+            CvnStatus::from(opentune_cvnref::verdict(calid, cvn))
+        })
+        .collect();
     if set.contains(&0x0A) {
         match get(diag, 0x0A, 20) {
             Ok(items) => info.ecu_name = items.first().map(|i| info_text(i)),
@@ -1281,6 +1324,9 @@ mod tests {
         assert_eq!(i.vin.as_deref(), Some("WVWZZZ3CZ9E000000"));
         assert_eq!(i.calids, ["OT-DEMO-CAL-0001", "OT-DEMO-DPF-0001"]);
         assert_eq!(i.cvns, ["1A2B3C4D", "0000BEEF"]);
+        // The simulator CALIDs are the two seeded (clearly-marked) fixtures, so
+        // both resolve to "stock"; order matches `calids`.
+        assert_eq!(i.cvn_status, vec![CvnStatus::Stock, CvnStatus::Stock]);
         assert_eq!(i.ecu_name.as_deref(), Some("ECM-EngineControl"));
         ecu.inspect.legacy = true;
         assert_eq!(read_vehicle_info(&mut ecu), i);
@@ -1289,6 +1335,27 @@ mod tests {
             super::super::read_vin(&mut ecu).as_deref(),
             Some("WVWZZZ3CZ9E000000")
         );
+    }
+
+    #[test]
+    fn vehicle_info_cvn_verdict_three_states() {
+        let mut ecu = SimEcu::demo(0);
+        // Two CALIDs: a seeded fixture CALID carrying a NON-stock CVN (modified),
+        // and a CALID absent from the reference (unknown -> never "stock").
+        ecu.inspect.calids = vec!["OT-DEMO-CAL-0001".into(), "03L906018BNQ9977".into()];
+        ecu.inspect.cvns = vec![[0xDE, 0xAD, 0xBE, 0xEF], [0x02, 0x80, 0x8F, 0xA0]];
+        let i = read_vehicle_info(&mut ecu);
+        assert_eq!(i.calids.len(), 2);
+        assert_eq!(i.cvn_status.len(), 2);
+        match &i.cvn_status[0] {
+            CvnStatus::Modified { known_stock } => assert_eq!(known_stock, &["1A2B3C4D"]),
+            other => panic!("expected modified, got {other:?}"),
+        }
+        assert_eq!(i.cvn_status[1], CvnStatus::Unknown);
+        // The verdict is serialised alongside the rest of VehicleInfo.
+        let j = serde_json::to_value(&i).unwrap();
+        assert_eq!(j["cvn_status"][0]["verdict"], "modified");
+        assert_eq!(j["cvn_status"][1]["verdict"], "unknown");
     }
 
     #[test]

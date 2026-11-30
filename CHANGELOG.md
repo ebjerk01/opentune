@@ -11,6 +11,26 @@ section (alpha/bench builds) until they are vehicle-tested.
 
 ## [Unreleased]
 
+### Added
+- **Stock CALID→CVN reference, so OBD mode-09 reads can call stock vs. modified**
+  (new crate `opentune-cvnref`; wired through `opentune-core::obd::inspect`
+  (`VehicleInfo::cvn_status`, `CvnStatus`) and surfaced by `opentune obd info`).
+  OpenTune already reads a calibration ID (CALID) and calibration verification
+  number (CVN), and prints that *"a CVN that differs from the stock value for
+  its CALID means the calibration was modified"* — but shipped no reference, so
+  on-car (Passat, CALID `03L906018BNQ9977`, CVN `02808FA0`) it could only state
+  the principle, never make the call. The new crate embeds a community/user TSV
+  (`CALID<TAB>CVN<TAB>PROVENANCE`) and resolves a read to a **three-state,
+  honest** verdict: `stock` (CVN matches a recorded known-stock value),
+  `modified` (CALID known, CVN differs — the known-stock CVN(s) are reported) or
+  `unknown` (no reference for this CALID). The reference is user/community data
+  like the VCDS label files: it ships **empty of real-vehicle data** (only the
+  two OpenTune simulator fixtures, clearly marked as not real-vehicle claims),
+  and the loader **never invents a stock CVN** — an absent CALID is `unknown`,
+  never `stock`. `opentune obd info` prints the verdict per CALID/CVN pair and
+  emits it in `--json` (`cvn_status`); `--cvn-ref <FILE>` layers the owner's own
+  verified stock reads on top of the built-in table without a rebuild.
+
 ### Fixed
 - **Haldex Gen4 read now reuses one TP2.0 channel for the whole session**
   (`opentune-drivetrain::haldex::gen4`, `opentune haldex gen4`). On-car the read
