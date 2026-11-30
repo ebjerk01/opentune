@@ -70,6 +70,19 @@ pub fn driver_label(id: &str) -> &str {
         .unwrap_or("No cable")
 }
 
+/// True when a Port field value names a hardware device (COM3, /dev/ttyACM0,
+/// can0, a host:port) rather than a `vcar` profile (`demo`, or a profile-JSON
+/// path). Used to drop a stale hardware port when connecting the virtual car,
+/// which reads the Port field as its profile.
+fn is_device_port(p: &str) -> bool {
+    let p = p.trim().to_ascii_lowercase();
+    p.starts_with("com")
+        || p.starts_with("/dev/")
+        || p.starts_with("can")
+        || p.starts_with("tty")
+        || (p.contains(':') && !p.contains('/') && !p.contains('\\'))
+}
+
 const BSL_BAUDS: [u32; 5] = [9600, 19200, 38400, 57600, 115200];
 
 struct Toast {
@@ -401,9 +414,17 @@ impl TopBar {
                 Tone::Warn,
             );
         } else {
+            // vcar reads the Port field as a profile path; a stale hardware port
+            // (e.g. COM3 left from the OpenPort) would be loaded as a profile and
+            // fail to parse, so drop it and fall back to the demo car.
+            let link_port = if driver == "vcar" && is_device_port(port) {
+                ""
+            } else {
+                port
+            };
             let cfg = LinkCfg {
                 driver: driver.to_string(),
-                port: port.to_string(),
+                port: link_port.to_string(),
                 baud: settings.adapter.baud,
                 bus: settings.adapter.can_bus.clone(),
             };
@@ -584,8 +605,16 @@ impl TopBar {
                 return;
             };
             // A capability card for the current pick, derived from its profile.
+            // Capped in its own scroll area so a long capability list never
+            // pushes the search box and the vehicle list off the window bottom
+            // (that left the picker a thin sliver when an ECU was selected).
             if let Some(u) = db.unit(&settings.vehicle.unit_id) {
-                crate::carsel::capability_card(ui, t, u);
+                egui::ScrollArea::vertical()
+                    .id_salt("vehicle-caps")
+                    .max_height(240.0)
+                    .show(ui, |ui| {
+                        crate::carsel::capability_card(ui, t, u);
+                    });
                 ui.add_space(8.0);
             }
             ui.horizontal(|ui| {
