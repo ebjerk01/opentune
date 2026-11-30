@@ -62,9 +62,11 @@ fn captured_cells_decode_but_stay_unconfirmed() {
     approx(g6.cells[1].value, 0.0);
     assert_eq!(g6.cells[1].unit, "A");
     approx(g6.cells[3].value, 0.78);
-    // cell 2 is f=0x17, not in the shared table: reported raw.
+    // cell 2 is f=0x17 (duty cycle, a*b/256), now in the shared table:
+    // 128 * 36 / 256 = 18.0 %. Its *meaning* stays unconfirmed (below).
     assert_eq!(g6.cells[2].formula, 0x17);
-    assert_eq!(g6.cells[2].value, None);
+    approx(g6.cells[2].value, 18.0);
+    assert_eq!(g6.cells[2].unit, "%");
 
     // group 11: "01A0005E300318060053000B" - cell 1 is f=0x5E, 0.1*a*(b-128).
     let g11 = decode_group(11, &rec("01A0005E300318060053000B"), &labels);
