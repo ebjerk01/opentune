@@ -74,6 +74,23 @@ Apple silicon, and the project has no Mac to test on. The macOS **CLI** is still
 built. Adding a signed macOS job later only needs the bundles in the publish
 step; the generator already maps `.app.tar.gz` to `darwin-*`.
 
+### Native app (egui)
+
+The `native` job builds the native-frontend Linux AppImage
+(`native/packaging/build-appimage.sh`), signs it with the **same** updater key
+(`tauri signer sign`, so no second key), and the publish job attaches it as
+`OpenTune-native-<version>-x86_64.AppImage` + `.sig`. Its version is held in
+lockstep by `bump-version.sh` like every other field.
+
+It is **not** an updater target yet: it is added to the release **after**
+`latest.json` is written and is kept out of the directory the generator scans,
+so `latest.json` is byte-for-byte what it would be without it, and installed
+desktop apps keep updating to the Tauri AppImage. **The flip** (point
+`linux-x86_64-appimage` at the native asset — a small `make-latest-json.py`
+change — and move "Latest" to a release carrying it) is a later, deliberate
+step, gated on native parity **and** on-car validation. See
+`docs/NATIVE-UPDATER.md`.
+
 ## Channels: full releases vs pre-releases
 
 The app's updater endpoint is

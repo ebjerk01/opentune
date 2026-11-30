@@ -297,9 +297,86 @@ jobs:
           retention-days: 14
 
   # ---------------------------------------------------------------------------
+  # The native (egui) app. Built, signed with the SAME updater key, and attached
+  # to the release as a downloadable asset - but NOT written into latest.json,
+  # so it is not yet an updater target (the frontend "flip" is a later,
+  # deliberate change; see docs/RELEASING.md). Signing it now with the release
+  # key means that flip needs no re-sign.
+  native:
+    name: Native app · linux-x86_64
+    needs: prepare
+    runs-on: ubuntu-22.04
+    defaults:
+      run:
+        shell: bash
+    env:
+      # appimagetool extracts itself instead of needing FUSE on the runner.
+      APPIMAGE_EXTRACT_AND_RUN: 1
+    steps:
+      - name: Checkout
+        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
+
+      # Build deps for the egui/wgpu app (NOT webkit): GTK for the rfd file
+      # dialogs, udev for serialport, xkbcommon/wayland/xcb for winit.
+      - name: Install system dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y \
+            build-essential pkg-config file \
+            libgtk-3-dev libudev-dev libssl-dev \
+            libxkbcommon-dev libwayland-dev \
+            libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev
+
+      - name: Install stable Rust toolchain
+        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
+
+      - name: Cache cargo registry and target
+        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          # The native crate builds outside the workspace, in native/.
+          workspaces: native
+          key: native-release-linux-x86_64
+
+      - name: Build the native AppImage
+        id: build
+        run: |
+          set -euo pipefail
+          out="$PWD/native/dist"
+          img=$(native/packaging/build-appimage.sh "$out")
+          echo "img=$img" >> "$GITHUB_OUTPUT"
+          ls -la "$out"
+
+      # Tag build only: sign with the desktop updater key so a later release can
+      # point latest.json at this AppImage without re-signing. Writes <img>.sig.
+      - name: Set up Node.js (for the Tauri signer)
+        if: needs.prepare.outputs.publish == 'true'
+        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
+        with:
+          node-version: 22
+
+      - name: Sign the native AppImage (updater key)
+        if: needs.prepare.outputs.publish == 'true'
+        working-directory: desktop
+        env:
+          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
+          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
+        run: |
+          npm install --no-save --no-audit --no-fund "@tauri-apps/cli@$TAURI_CLI_VERSION"
+          npx tauri signer sign "${{ steps.build.outputs.img }}"
+          test -f "${{ steps.build.outputs.img }}.sig"
+
+      - name: Keep the native AppImage for the publish job
+        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
+        with:
+          name: native-linux-x86_64
+          path: native/dist/*
+          if-no-files-found: error
+          retention-days: 14
+
+  # ---------------------------------------------------------------------------
   publish:
     name: Publish the GitHub release
-    needs: [prepare, cli, desktop]
+    needs: [prepare, cli, desktop, native]
     if: needs.prepare.outputs.publish == 'true'
     runs-on: ubuntu-latest
     permissions:
@@ -311,11 +388,22 @@ jobs:
       - name: Checkout
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
-      - name: Gather every build artifact
+      # Everything EXCEPT the native AppImage goes into release-assets, which
+      # make-latest-json.py scans. The native AppImage is downloaded apart so it
+      # does NOT enter latest.json (the updater is not flipped to native yet);
+      # it is added to the release as a plain asset after the manifest is built.
+      - name: Gather the updater bundles + CLI
         uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5.0.0
         with:
           path: release-assets
+          pattern: '{cli-*,desktop-*}'
           merge-multiple: true
+
+      - name: Gather the native AppImage (kept out of latest.json)
+        uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5.0.0
+        with:
+          name: native-linux-x86_64
+          path: native-asset
 
       # Verify each .sig cryptographically against the pubkey baked into the
       # app, so a wrong key fails HERE instead of on users' machines.
@@ -329,6 +417,15 @@ jobs:
             --tag "$TAG" --repo "$GITHUB_REPOSITORY" --server-url "$GITHUB_SERVER_URL" \
             --out release-assets/latest.json
           cat release-assets/latest.json >> "$GITHUB_STEP_SUMMARY"
+
+      # The native AppImage ships as a downloadable, signed asset but is NOT an
+      # updater target yet. Added AFTER latest.json is written so it never enters
+      # the manifest. The frontend flip is a later, deliberate change.
+      - name: Add the native AppImage to the release assets
+        run: |
+          set -euo pipefail
+          ls -la native-asset
+          cp -v native-asset/* release-assets/
 
       - name: Checksums
         working-directory: release-assets
