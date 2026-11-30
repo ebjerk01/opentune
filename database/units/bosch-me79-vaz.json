@@ -1,0 +1,221 @@
+{
+  "id": "bosch-me79-vaz",
+  "kind": "ecu",
+  "maker": "Bosch",
+  "family": "ME7",
+  "name": "Bosch M7.9.7 / ME7.9.7 (VAZ / Lada, Январь 7.2)",
+  "aliases": [
+    "M7.9.7",
+    "ME7.9.7",
+    "M7.9.7+",
+    "Январь 7.2",
+    "Yanvar 7.2",
+    "VAZ ME7.9.7"
+  ],
+  "cpu": "STMicroelectronics ST10F275 (ST10F276 on the M7.9.7+ / larger-flash variant)",
+  "flash_kib": 512,
+  "flash_note": "Classic M7.9.7 reads as 512 KiB (ST10F275). The M7.9.7+ ('plus', Январь 7.2+) uses the larger ST10F276 and reads bigger (~832 KiB) with a different, base-0 table layout - confirm from the chip and the dump size.",
+  "eeprom": null,
+  "bus": [
+    "kline"
+  ],
+  "protocols": [
+    "kwp2000"
+  ],
+  "read_methods": {
+    "obd": "read+write",
+    "bench": false,
+    "boot": true,
+    "notes": "Reached over the K-line with KWP2000 (ISO 14230) through the car's OBD-II socket (pin 7); this is the standard read/flash path for these VAZ ECUs. The unit's own connector pinout is not covered by a cited public source, so desk/bench wiring is left unknown. A processor serial bootstrap-loader (BSL) route exists at board level; see access.boot."
+  },
+  "checksum": "me7",
+  "ecudef": null,
+  "vehicles": [
+    {
+      "make": "Lada",
+      "model": "Kalina (1118/1119)",
+      "engine": "1.4 16V / 1.6 8V / 1.6 16V",
+      "years": "2004-2013"
+    },
+    {
+      "make": "Lada",
+      "model": "Priora (2170)",
+      "engine": "1.6 16V",
+      "years": "2007-2018"
+    },
+    {
+      "make": "Lada",
+      "model": "Niva / 4x4 (21214)",
+      "engine": "1.7 8V",
+      "years": "2005-2020"
+    },
+    {
+      "make": "Lada",
+      "model": "Samara (2113/2114/2115)",
+      "engine": "1.5 8V / 1.6 8V",
+      "years": "2004-2013"
+    },
+    {
+      "make": "Lada",
+      "model": "110/111/112 (2110-2112)",
+      "engine": "1.6 8V / 1.6 16V",
+      "years": "2004-2009"
+    },
+    {
+      "make": "Chevrolet",
+      "model": "Niva (2123)",
+      "engine": "1.7 8V",
+      "years": "2005-2020"
+    }
+  ],
+  "part_number_examples": [
+    "21114-1411020-40",
+    "0261201207",
+    "0261201182"
+  ],
+  "notes": "The high-volume VAZ/Lada petrol Motronic: Bosch M7.9.7 and its clone Январь 7.2 (ST10F27x). OpenTune's me7 checksum is validated on this family: the self-describing multipoint block (32 descriptors at ROM ~0x81FC20) tiles the whole 512 KiB ROM and every block's 16-bit word-sum reproduces the stored value on real owner stock dumps (43/43 recognised, stock images verify 32/32); correction rewrites only the multipoint block. VAZ has no VAG-style two-range ROMSYS, and the separate end-of-image {value,~value} program word is left untouched (its layout is unpinned; anti-brick). The connectors list below is the vehicle OBD-II diagnostic socket through which the K-line is reached, not the ECU's own harness connector, which no cited public source documents here.",
+  "connectors": [
+    {
+      "name": "OBD-II",
+      "description": "Vehicle 16-pin SAE J1962 diagnostic socket - the K-line access path to the ECU (not the ECU's own harness connector)",
+      "pins": [
+        {
+          "pin": "4",
+          "function": "Chassis ground",
+          "signal": "gnd",
+          "confidence": "community",
+          "sources": [
+            0,
+            1
+          ]
+        },
+        {
+          "pin": "5",
+          "function": "Signal ground",
+          "signal": "gnd",
+          "confidence": "community",
+          "sources": [
+            0,
+            1
+          ]
+        },
+        {
+          "pin": "7",
+          "function": "K-line, KWP2000 (ISO 14230) diagnostics/flashing",
+          "signal": "kline",
+          "note": "ISO 9141-2 physical layer, idles high via a pull-up to Vbatt; this is the standard generic OBD-II K-line assignment applied to these VAZ cars.",
+          "confidence": "community",
+          "sources": [
+            0,
+            1
+          ]
+        },
+        {
+          "pin": "16",
+          "function": "+12 V battery (permanent)",
+          "signal": "12v_perm",
+          "confidence": "community",
+          "sources": [
+            0,
+            1
+          ]
+        }
+      ]
+    }
+  ],
+  "bench": {
+    "power": [
+      "OBD-II-16"
+    ],
+    "ground": [
+      "OBD-II-4",
+      "OBD-II-5"
+    ],
+    "kline": [
+      "OBD-II-7"
+    ],
+    "notes": "This wiring is the car's OBD-II diagnostic socket, i.e. in-vehicle K-line access to the ECU, NOT the ECU's own harness connector on a desk. Connect a K-line adapter to OBD-II pin 7 (K-line), pin 16 (+12 V battery) and pins 4/5 (ground). No cited public source gives the ECU connector's own power/ground/K-line pin numbers, so true desk/bench access is left unknown (read_methods.bench = false, access.bench.possible = unknown).",
+    "resistor_notes": "K-line only; no CAN termination involved."
+  },
+  "pinout_confidence": "community",
+  "safety_note": "The connector shown is the car's OBD-II socket, not the ECU's own connector: do not back-probe +12 V onto the K-line. Confirm every pin on your own vehicle/unit with a multimeter before connecting - ground pins should read continuity to the body. A board-level bootstrap strap (access.boot) requires opening the case and touching the processor; wrong pins or reversed supply can destroy the ECU. OpenTune ships no OEM key and performs no immobiliser work.",
+  "sources": [
+    {
+      "title": "pinouts.ru: OBD-II diagnostic connector (ISO 14230-4 / KWP2000, K-line on pin 7)",
+      "url": "https://pinouts.ru/CarElectronics/car_obd2.shtml"
+    },
+    {
+      "title": "allpinouts.org: OBD-2 ISO 9141-2 / ISO 14230-4 (KWP2000) serial connector",
+      "url": "https://allpinouts.org/pinouts/connectors/car/obd-2-iso-9141-2-iso-14230-4-kwp2000-serial"
+    },
+    {
+      "title": "STMicroelectronics AN2168: ST10F27x hardware development getting started (bootstrap loader, P0.4 at reset)",
+      "url": "https://www.st.com/resource/en/application_note/an2168-st10f27x-hardware-development-getting-started-stmicroelectronics.pdf"
+    },
+    {
+      "title": "STMicroelectronics ST10F276E datasheet (bootstrap loader mode: P0L.4 low at end of reset, 32-byte load over ASC0)",
+      "url": "https://www.st.com/resource/en/datasheet/st10f276e.pdf"
+    },
+    {
+      "title": "OpenTune opentune-checksum: me7 module validated on VAZ ME7.9.7 / Январь 7.2 dumps (multipoint block)",
+      "url": "https://github.com/ebjerk01/opentune/tree/main/crates/opentune-checksum"
+    },
+    {
+      "title": "iObD / Combiloader public product page: Bosch M7.9.7(+) VAZ read/flash over K-line and an ST10 BSL mode (community corroboration only)",
+      "url": "https://iobd.io/combiloader-bosch-m-e-7-9-7-obd-006-module"
+    }
+  ],
+  "access": {
+    "obd": {
+      "mode": "read+write",
+      "protocol": "KWP2000 (ISO 14230) over the K-line, OBD-II pin 7",
+      "notes": "KWP2000 over the K-line is the standard diagnostic and reflash path for these VAZ ECUs; public community tooling performs complete reads and flash writes through an ordinary K-line adapter. Exact service routines are tool-internal and not used here.",
+      "confidence": "community",
+      "sources": [
+        0,
+        1,
+        5
+      ]
+    },
+    "bench": {
+      "possible": "unknown",
+      "how": "No cited public source documents the ECU's own harness-connector pinout (power, ground, K-line pin numbers) for desk/bench access, so bench wiring is left unknown. In-car K-line access through the OBD-II socket is covered by access.obd.",
+      "confidence": "unverified",
+      "sources": [
+        5
+      ]
+    },
+    "boot": {
+      "possible": true,
+      "entry": "board-pad",
+      "mcu_mode": "ST10 serial bootstrap loader: with P0L.4 held low at the end of a hardware reset the on-chip loader runs independently of bus mode, acknowledges, then receives a 32-byte startup block over ASC0",
+      "points": [
+        {
+          "name": "ST10 bootstrap strap (P0L.4)",
+          "location": "pcb:ST10 P0L.4",
+          "action": "pull-to-gnd",
+          "note": "Sampled at the end of reset to select the built-in bootstrap loader; exact board pad/route is per-revision and must be traced on the unit.",
+          "confidence": "unverified"
+        }
+      ],
+      "reset_timing": "Apply P0L.4 low before the end of the hardware reset (before/at power-up) and release it once the loader has started; a later hardware reset with P0L.4 high returns to user mode.",
+      "reachable": "open-case",
+      "notes": "The bootstrap-loader mechanism is the generic ST10F27x processor behaviour from the ST datasheet / AN2168; community tools document an ST10 BSL mode for these VAZ ECUs. It has not been confirmed on an opened unit here, so it is unverified for this unit.",
+      "confidence": "unverified",
+      "sources": [
+        2,
+        3,
+        5
+      ]
+    },
+    "security": {
+      "diag_read": "not-required",
+      "flash_write": "not-required",
+      "notes": "Public community K-line tooling performs complete reads and reflashes of these early VAZ M7.9.7 / Январь 7.2 ECUs over KWP2000 without a documented seed/key exchange gating the flash. No immobiliser, key-learning or component-protection procedure is included, and OpenTune ships no OEM key.",
+      "confidence": "community",
+      "sources": [
+        5
+      ]
+    }
+  }
+}
