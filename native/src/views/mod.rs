@@ -39,6 +39,7 @@ pub mod livelog;
 pub mod sa2;
 pub mod service;
 pub mod ts;
+pub mod updates;
 pub mod utilities;
 pub mod wizard;
 
@@ -79,6 +80,7 @@ pub const NAV_ORDER: &[&str] = &[
     // Help
     "guide",
     "diagnostics",
+    "updates",
     // Bench only
     "debug",
 ];

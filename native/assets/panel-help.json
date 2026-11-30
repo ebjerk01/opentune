@@ -463,5 +463,20 @@
       "Read What's new for this version",
       "Check for updates opens the releases page"
     ]
+  },
+  {
+    "id": "updates",
+    "title": "Updates",
+    "summary": "The in-app self-updater: check the project's signed release manifest, download the Linux AppImage and verify its signature against OpenTune's published key before replacing the running app and restarting. Every step is opt-in; nothing is downloaded or installed until you click, and a download whose signature does not verify is discarded.",
+    "needs": [
+      "Internet (to reach the release server)",
+      "An AppImage build (to install in place; otherwise download from the releases page)"
+    ],
+    "risk": "writes-file",
+    "steps": [
+      "Check for updates to compare your version with the latest release",
+      "Download and verify the signed AppImage",
+      "Install and restart, after the confirm, to replace the app in place"
+    ]
   }
 ]
