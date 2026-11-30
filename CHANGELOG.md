@@ -11,6 +11,21 @@ section (alpha/bench builds) until they are vehicle-tested.
 
 ## [Unreleased]
 
+### Added
+- **`findmaps` diesel map-shape signature library** (`mapfind::diesel`). The
+  single-image map finder now consults a data-driven table of common Bosch
+  EDC16/EDC17 diesel map shapes (torque limiter `EngPrt_trqLimP_MAP` /
+  `CoEng_trqLimAP_MAP`, driver-wish, torque-to-IQ `CnvSet_trq2qRgn1_MAP`,
+  rail-pressure target/limit `Rail_pSetPointBase1_MAP` / `Rail_pSetPointMax_MAP`,
+  smoke limiter, injection duration `InjVlv_tiET_MAP`, SOI/main timing) keyed on
+  axis roles + typical cell shape + output unit, and tags a detected region with
+  any signature it fits. Names/shapes are **generic, publicly-documented Bosch**
+  conventions used as **heuristic candidate labels only** — every hint is marked
+  `HEURISTIC` / `NOT a verified address`, and shape alone cannot disambiguate the
+  rpm x injected-quantity family (so several candidate labels may be offered for
+  one region). No per-ECU addresses are claimed; add shapes by appending a
+  `DieselSignature` to the table, no code changes needed.
+
 ### Fixed
 - **Haldex Gen4 read now reuses one TP2.0 channel for the whole session**
   (`opentune-drivetrain::haldex::gen4`, `opentune haldex gen4`). On-car the read

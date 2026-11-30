@@ -58,6 +58,7 @@ use opentune_core::ecudef::{AxisDef, DataType, Endian, MapDef, Scaling};
 use serde::Serialize;
 use std::collections::{BTreeMap, HashMap};
 
+pub mod diesel;
 pub mod diff;
 pub mod relocate;
 
@@ -631,7 +632,7 @@ fn axis_desc(a: &AxisCandidate) -> String {
     )
 }
 
-fn map_hints(x: &AxisCandidate, y: Option<&AxisCandidate>) -> Vec<String> {
+fn map_hints(x: &AxisCandidate, y: Option<&AxisCandidate>, rows: u32, cols: u32) -> Vec<String> {
     let mut hints = Vec::new();
     for (label, a) in [("x axis", Some(x)), ("y axis", y)] {
         if let Some(a) = a {
@@ -654,6 +655,8 @@ fn map_hints(x: &AxisCandidate, y: Option<&AxisCandidate>) -> Vec<String> {
                 .into(),
         );
     }
+    // Consult the diesel map-shape signature library for candidate A2L labels.
+    hints.extend(diesel::signature_hints(x, y, rows, cols));
     hints
 }
 
@@ -702,7 +705,7 @@ fn build_2d(
     } else {
         (n1, n2, a2, a1)
     };
-    let hints = map_hints(&x, Some(&y));
+    let hints = map_hints(&x, Some(&y), rows, cols);
     MapCandidate {
         address: data_off as u32,
         rows,
@@ -778,7 +781,7 @@ fn try_counted_curve(img: &[u8], off: usize, n: usize, f: Fmt) -> Option<MapCand
             blk.smooth
         ),
     ];
-    let hints = map_hints(&axis, None);
+    let hints = map_hints(&axis, None, 1, n as u32);
     Some(MapCandidate {
         address: d_off as u32,
         rows: 1,
