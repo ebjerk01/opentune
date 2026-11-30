@@ -10,6 +10,7 @@
 //! reference files. [`get`] maps an id to its algorithm.
 use opentune_core::{MemoryRegion, Result};
 
+pub mod datadriven;
 pub mod dsg;
 pub mod ecm3;
 pub mod edc15;
@@ -270,7 +271,9 @@ pub fn get(id: &str) -> Option<Box<dyn ChecksumAlgo>> {
         "ecm3" | "simos-ecm3" => Some(Box::new(ecm3::Ecm3)),
         "egs52" => Some(Box::new(egs::Egs52)),
         "egs53" => Some(Box::new(egs::Egs53)),
-        _ => None,
+        // CHK-10: ids defined by a shipped data-driven config (src/datadriven.rs)
+        // resolve here like any other, after the hardcoded engines.
+        _ => datadriven::get(id).map(|a| Box::new(a) as Box<dyn ChecksumAlgo>),
     }
 }
 
@@ -307,7 +310,7 @@ pub struct AlgoInfo {
 /// maps to one of these entries. See the per-module docs for the full
 /// reverse-engineering provenance and validation status.
 pub fn algorithms() -> Vec<AlgoInfo> {
-    vec![
+    let mut infos = vec![
         AlgoInfo {
             id: "crc32-tail",
             name: "Generic CRC32 tail",
@@ -543,7 +546,11 @@ pub fn algorithms() -> Vec<AlgoInfo> {
                     Match-first: correct writes the low 16 bits only while one module \
                     still matches; otherwise pass the stock read as reference.",
         },
-    ]
+    ];
+    // CHK-10: append the shipped data-driven configs so a data-defined id is
+    // catalogued (and resolves via `get`) like any hardcoded engine.
+    infos.extend(datadriven::infos());
+    infos
 }
 
 /// CRC-32 (IEEE 802.3, reflected) — shared helper for algorithms and tests.

@@ -1,0 +1,32 @@
+{
+  "id": "egs53-dd",
+  "name": "Mercedes EGS53 NAG TCU (data-driven)",
+  "family": "mercedes-egs",
+  "needs-reference": false,
+  "notes": "CHK-10 data-driven reproduction of the `egs53` engine: same descriptor walk as egs52-dd (module A @0x202D4 or @0x20334, B @0x8E0A4), reflected CRC-16/ARC (0x8005) seed 0xFFFF. Same parameters as crate::egs, loaded from config; validated there on the owner's own images (clean-room). Match-first correction.",
+  "algorithm": "crc16-arc",
+  "seed": "0xFFFF",
+  "endianness": "little",
+  "layouts": [
+    { "base": "0x00000", "size": "0xC0000" },
+    { "base": "0x20000", "size": "0xA0000" }
+  ],
+  "descriptor": {
+    "stored-crc":  { "offset": 0, "width": 4, "shift": 0,  "mask": "0xFFFF" },
+    "range-count": { "offset": 0, "width": 4, "shift": 16, "mask": "0xFFFF" },
+    "range-table-offset": 4,
+    "range-entry-stride": 8,
+    "range-start": { "offset": 0, "width": 4 },
+    "range-end":   { "offset": 4, "width": 4 },
+    "inclusive-end": true,
+    "address-bits": 24,
+    "terminator": "0xFFFFFFFF",
+    "self-exclusion": true,
+    "min-ranges": 1,
+    "max-ranges": 16
+  },
+  "modules": [
+    { "name": "A", "headers": [ "0x202D4", "0x20334" ] },
+    { "name": "B", "headers": [ "0x8E0A4" ] }
+  ]
+}

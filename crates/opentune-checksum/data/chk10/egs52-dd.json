@@ -1,0 +1,32 @@
+{
+  "id": "egs52-dd",
+  "name": "Mercedes EGS52 NAG TCU (data-driven)",
+  "family": "mercedes-egs",
+  "needs-reference": false,
+  "notes": "CHK-10 data-driven reproduction of the `egs52` engine: per-module descriptor ((N<<16)|crc16 + N inclusive 24-bit ranges + 0xFFFFFFFF; module A @0x90124, B @0xB0080), reflected CRC-16/ARC (0x8005) seed 0x7878. Same descriptor walk and parameters as crate::egs, loaded from config; validated there on the owner's own images (clean-room). Match-first correction.",
+  "algorithm": "crc16-arc",
+  "seed": "0x7878",
+  "endianness": "little",
+  "layouts": [
+    { "base": "0x00000", "size": "0x100000" },
+    { "base": "0x90000", "size": "0x70000" }
+  ],
+  "descriptor": {
+    "stored-crc":  { "offset": 0, "width": 4, "shift": 0,  "mask": "0xFFFF" },
+    "range-count": { "offset": 0, "width": 4, "shift": 16, "mask": "0xFFFF" },
+    "range-table-offset": 4,
+    "range-entry-stride": 8,
+    "range-start": { "offset": 0, "width": 4 },
+    "range-end":   { "offset": 4, "width": 4 },
+    "inclusive-end": true,
+    "address-bits": 24,
+    "terminator": "0xFFFFFFFF",
+    "self-exclusion": true,
+    "min-ranges": 1,
+    "max-ranges": 16
+  },
+  "modules": [
+    { "name": "A", "headers": [ "0x90124" ] },
+    { "name": "B", "headers": [ "0xB0080" ] }
+  ]
+}

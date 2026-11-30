@@ -6,6 +6,10 @@ license.workspace = true
 
 [dependencies]
 opentune-core = { path = "../opentune-core" }
+# CHK-10 data-driven descriptor-CRC configs (src/datadriven.rs): parsed from
+# JSON embedded at build time (include_str!), no runtime filesystem dependency.
+serde = { workspace = true }
+serde_json = { workspace = true }
 
 [features]
 # Test fixtures for other crates' tests (dev-dependencies only): the

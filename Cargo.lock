@@ -1119,6 +1119,8 @@ name = "opentune-checksum"
 version = "1.0.0-beta.1"
 dependencies = [
  "opentune-core",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
