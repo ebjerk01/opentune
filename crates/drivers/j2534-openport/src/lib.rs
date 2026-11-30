@@ -8,9 +8,17 @@
 //! the codec is in [`proto`] with the source of each fact.
 //!
 //! This driver opens the OP2's **raw CAN** channel (J2534 protocol 5) and
-//! implements [`CanLink`]; ISO-TP segmentation, UDS and the read/write flows
-//! come from `opentune-core` ([`IsoTp`] + [`UdsClient`]). The cable's own
-//! ISO 15765 channel (6) is not used.
+//! implements [`CanLink`]; the diagnostic transport (ISO-TP by default, or a
+//! VW TP2.0 channel with `transport=tp20` / `protocol=vwtp20`) and the
+//! KWP2000/UDS read/write flows come from `opentune-core` (see
+//! [`opentune_core::protocol::tp20channel::CanDiag`]). The CAN read/identify
+//! path follows the ecudef's `diag_layer` (KWP2000 for EDC16-class ECUs, UDS
+//! otherwise). The cable's own ISO 15765 channel (6) is not used.
+//!
+//! **Hardware validation pending for the CAN diagnostic path**: TP2.0 channel
+//! setup, KWP2000 over CAN and any EDC16 memory read are proven only against
+//! in-repo simulators/unit tests, never a car (see `docs/DRIVERS.md` §3l and
+//! the openport audit A1-A4).
 //!
 //! **K-line** (read path only): with `bus=kline` (or `iso9141`), or a
 //! connection whose protocol is ISO 14230 / ISO 9141, it opens the cable's
@@ -61,6 +69,7 @@ use opentune_core::protocol::diag::DiagTransport;
 use opentune_core::protocol::isotp::{CanLink, IsoTp};
 use opentune_core::protocol::kwp2000::Kwp2000Client;
 use opentune_core::protocol::seedkey::SeedKey;
+use opentune_core::protocol::tp20channel::{CanDiag, Tp20Options};
 use opentune_core::protocol::uds::UdsClient;
 use opentune_core::{
     Capabilities, ConnectConfig, DiagLayer, EcuId, Error, Interface, InterfaceInfo, MemoryRegion,
@@ -101,9 +110,8 @@ fn trace_msg(m: &Msg) {
         ),
     }
 }
-use std::cell::RefCell;
 use std::collections::VecDeque;
-use std::rc::Rc;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 /// CAN bit rates the driver will open (see the module docs).
@@ -147,10 +155,30 @@ struct Settings {
 
 impl Settings {
     fn from_cfg(cfg: &ConnectConfig) -> Result<Self> {
-        if !matches!(cfg.protocol, Protocol::IsoTp | Protocol::RawCan) {
+        if !matches!(
+            cfg.protocol,
+            Protocol::IsoTp | Protocol::RawCan | Protocol::Vwtp20
+        ) {
             return Err(Error::Unsupported(
-                "OpenPort 2.0 driver supports CAN/ISO-TP protocols only".into(),
+                "OpenPort 2.0 driver supports CAN diagnostics only \
+                 (ISO-TP, or VW TP2.0 with transport=tp20 / protocol=vwtp20)"
+                    .into(),
             ));
+        }
+        // Validate the VW TP2.0 transport options up front, as the slcan/
+        // socketcan/gsusb drivers do: `Some` selects TP2.0, `None` ISO-TP. A
+        // bad transport=/tp20_* option is a config error before the port is
+        // touched.
+        let tp20 = Tp20Options::from_config(cfg)?;
+        // Validate an explicit diagnostic-layer override early (parity with the
+        // K-line path); it is applied later from the stored config.
+        if let Some(l) = cfg.options.get("layer") {
+            let l = l.trim().to_ascii_lowercase();
+            if !matches!(l.as_str(), "kwp2000" | "kwp" | "uds") {
+                return Err(Error::Config(format!(
+                    "openport2: layer '{l}' (expected kwp2000 or uds)"
+                )));
+            }
         }
         let bitrate = match cfg.options.get("bitrate") {
             Some(s) => s
@@ -192,7 +220,8 @@ impl Settings {
         Ok(Self {
             bitrate,
             tx_timeout_ms,
-            extended: cfg.tx_id > 0x7FF || cfg.rx_id > 0x7FF,
+            // TP2.0 ids are always 11-bit; only ISO-TP uses 29-bit ids.
+            extended: tp20.is_none() && (cfg.tx_id > 0x7FF || cfg.rx_id > 0x7FF),
         })
     }
 }
@@ -388,6 +417,22 @@ impl Session {
         self.command(&body, &payload, CMD_TIMEOUT_MS).map(|_| ())
     }
 
+    /// Pass-all filter (mask 0, pattern 0): every CAN id is delivered and the
+    /// software transport filters by id. Required for VW TP2.0, whose channel
+    /// ids are negotiated at setup and so are unknown when the channel opens.
+    fn set_pass_all_filter(&mut self) -> Result<()> {
+        let (body, payload) = proto::filter(
+            PROTO_CAN,
+            proto::filter::PASS,
+            self.id_flags(),
+            &0u32.to_be_bytes(),
+            &0u32.to_be_bytes(),
+            None,
+        )
+        .ok_or_else(|| Error::Protocol("invalid filter".into()))?;
+        self.command(&body, &payload, CMD_TIMEOUT_MS).map(|_| ())
+    }
+
     fn transmit(&mut self, id: u32, data: &[u8]) -> Result<()> {
         if data.len() > 8 {
             return Err(Error::Protocol(format!(
@@ -473,23 +518,29 @@ fn device_error(body: &str, r: &Reply) -> Error {
 
 /// [`CanLink`] over a [`Session`] shared with the owning driver.
 struct Op2Link {
-    session: Rc<RefCell<Session>>,
+    session: Arc<Mutex<Session>>,
 }
 
 impl CanLink for Op2Link {
     fn send_frame(&mut self, id: u32, data: &[u8]) -> Result<()> {
-        self.session.borrow_mut().transmit(id, data)
+        self.session
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .transmit(id, data)
     }
 
     fn recv_frame(&mut self, timeout_ms: u64) -> Result<(u32, Vec<u8>)> {
-        self.session.borrow_mut().recv(timeout_ms)
+        self.session
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .recv(timeout_ms)
     }
 }
 
 #[derive(Default)]
 pub struct OpenPort2Driver {
-    session: Option<Rc<RefCell<Session>>>,
-    transport: Option<IsoTp>,
+    session: Option<Arc<Mutex<Session>>>,
+    transport: Option<CanDiag>,
     /// The K-line link, when the session runs K-line instead of CAN.
     kline: Option<KLineLink>,
     /// Diagnostic layer spoken over the K-line link.
@@ -523,6 +574,9 @@ impl OpenPort2Driver {
             return self.open_kline_with_port(port, cfg, k);
         }
         let settings = Settings::from_cfg(cfg)?;
+        // `Some` = VW TP2.0 (negotiated ids, software id filtering); `None` =
+        // ISO-TP (a single PASS filter on the response id).
+        let tp20 = Tp20Options::from_config(cfg)?;
         if self.session.is_some() {
             self.close()?;
         }
@@ -534,7 +588,13 @@ impl OpenPort2Driver {
             s.command("atz", &[], SETUP_TIMEOUT_MS)?;
             s.command("ata", &[], CMD_TIMEOUT_MS)?;
             s.open_can()?;
-            s.set_pass_filter(cfg.rx_id)
+            if tp20.is_some() {
+                // The TP2.0 channel-setup and the module's assigned id are not
+                // known yet; pass every id and let the transport filter.
+                s.set_pass_all_filter()
+            } else {
+                s.set_pass_filter(cfg.rx_id)
+            }
         })();
         if let Err(e) = setup {
             let _ = s.command("ata", &[], CMD_TIMEOUT_MS);
@@ -543,15 +603,21 @@ impl OpenPort2Driver {
         // Anything received before the filter existed is stale.
         s.rx.clear();
 
-        let shared = Rc::new(RefCell::new(s));
+        let shared = Arc::new(Mutex::new(s));
         let link = Op2Link {
-            session: Rc::clone(&shared),
+            session: Arc::clone(&shared),
         };
-        let isotp = IsoTp::new(Box::new(link), cfg.tx_id, cfg.rx_id);
+        // Build ISO-TP (default) or a VW TP2.0 channel from the config via the
+        // shared core transport selector, instead of hard-constructing ISO-TP
+        // (mirrors slcan/socketcan/gsusb).
+        let transport = CanDiag::open(Box::new(link), cfg).map_err(|e| match e {
+            Error::Protocol(m) => Error::Protocol(format!("openport2: {m}")),
+            other => other,
+        })?;
 
         self.firmware = Some(firmware);
         self.session = Some(shared);
-        self.transport = Some(isotp);
+        self.transport = Some(transport);
         self.cfg = Some(cfg.clone());
         Ok(())
     }
@@ -587,9 +653,9 @@ impl OpenPort2Driver {
             let _ = s.command("ata", &[], CMD_TIMEOUT_MS);
             return Err(e);
         }
-        let shared = Rc::new(RefCell::new(s));
+        let shared = Arc::new(Mutex::new(s));
         self.kline = Some(KLineLink {
-            session: Rc::clone(&shared),
+            session: Arc::clone(&shared),
         });
         self.kline_layer = Some(layer);
         self.firmware = Some(firmware);
@@ -601,20 +667,32 @@ impl OpenPort2Driver {
     /// Key bytes the ECU sent during the K-line init (`None` on CAN, or with
     /// `init=none`).
     pub fn kline_key_bytes(&self) -> Option<(u8, u8)> {
-        let s = self.session.as_ref()?.borrow();
+        let s = self
+            .session
+            .as_ref()?
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         s.kline.as_ref().and_then(|k| k.key_bytes)
     }
 
     /// What the K-line link speaks, decided after the init (`None` on CAN).
     pub fn kline_mode(&self) -> Option<kline::LinkMode> {
-        let s = self.session.as_ref()?.borrow();
+        let s = self
+            .session
+            .as_ref()?
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         s.kline.as_ref().and_then(|k| k.mode)
     }
 
     /// ISO 9141-2 OBD mode: the ECU address from the first `48 6B <src>`
     /// answer (`None` before one, and in every other mode).
     pub fn kline_obd_source(&self) -> Option<u8> {
-        let s = self.session.as_ref()?.borrow();
+        let s = self
+            .session
+            .as_ref()?
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
         s.kline.as_ref().and_then(|k| k.obd_source)
     }
 
@@ -626,20 +704,55 @@ impl OpenPort2Driver {
 
     /// What the session dropped so far (stale replies, indications, …).
     pub fn stats(&self) -> Option<SessionStats> {
-        self.session.as_ref().map(|s| s.borrow().stats)
+        self.session
+            .as_ref()
+            .map(|s| s.lock().unwrap_or_else(|e| e.into_inner()).stats)
     }
 
-    fn transport(&mut self) -> Result<&mut IsoTp> {
-        self.transport.as_mut().ok_or(Error::NotConnected)
+    /// The ISO-TP transport for the UDS block flows; a clear refusal on a
+    /// TP2.0 channel (which carries KWP2000, not UDS upload/download).
+    fn isotp(&mut self) -> Result<&mut IsoTp> {
+        self.transport
+            .as_mut()
+            .ok_or(Error::NotConnected)?
+            .isotp("openport2")
     }
 
-    /// Begin an extended diagnostic session so upload/download is accepted.
+    /// The CAN diagnostic transport (ISO-TP or TP2.0) as a trait object.
+    fn diag_transport(&mut self) -> Result<&mut dyn DiagTransport> {
+        Ok(self.transport.as_mut().ok_or(Error::NotConnected)? as &mut dyn DiagTransport)
+    }
+
+    /// The diagnostic layer for the CAN path: an explicit `layer=` option wins
+    /// (parity with the K-line path), otherwise the ecudef's `diag_layer`.
+    fn can_layer(&self) -> DiagLayer {
+        match self
+            .cfg
+            .as_ref()
+            .and_then(|c| c.options.get("layer"))
+            .map(|s| s.trim().to_ascii_lowercase())
+        {
+            Some(l) if l == "kwp2000" || l == "kwp" => DiagLayer::Kwp2000,
+            Some(l) if l == "uds" => DiagLayer::Uds,
+            _ => self.cfg.as_ref().map_or(DiagLayer::Uds, |c| c.diag_layer),
+        }
+    }
+
+    /// Begin a diagnostic session so a memory read/write is accepted, honoring
+    /// the diagnostic layer. Identify (`0x1A`) needs no session; this is used
+    /// best-effort before a block read/write only.
     fn begin_session(&mut self) -> Result<()> {
-        let t = self.transport()?;
-        let mut uds = UdsClient::new(t);
-        // 0x03 = extendedDiagnosticSession. Ignore ECUs that only accept it in
-        // programming mode by surfacing the error to the caller.
-        uds.session(0x03).map(|_| ())
+        match self.can_layer() {
+            // 0x03 = extendedDiagnosticSession.
+            DiagLayer::Uds => UdsClient::new(self.diag_transport()?)
+                .session(0x03)
+                .map(|_| ()),
+            // KWP2000 startDiagnosticSession. The exact session an EDC16 wants
+            // for a flash read is UNVALIDATED (audit A4); best-effort only.
+            DiagLayer::Kwp2000 => Kwp2000Client::new(self.diag_transport()?)
+                .start_session(0x85)
+                .map(|_| ()),
+        }
     }
 
     /// Run UDS security access (service 0x27) if a seed/key handler is set or
@@ -647,11 +760,24 @@ impl OpenPort2Driver {
     /// ECU with no handler configured, so unlocked sessions keep working.
     fn security_access(&mut self) -> Result<()> {
         let required = security_required(self.cfg.as_ref());
-        let level = seedkey_level(self.cfg.as_ref(), 0x11);
+        let layer = self.can_layer();
+        // KWP2000 defaults to access level 0x01, UDS to 0x11 (matches the
+        // K-line path and the other drivers).
+        let level = seedkey_level(
+            self.cfg.as_ref(),
+            match layer {
+                DiagLayer::Kwp2000 => 0x01,
+                DiagLayer::Uds => 0x11,
+            },
+        );
         // Disjoint field borrows: `seed_key` (shared) and `transport` (unique).
         let sk = self.seed_key.as_deref();
-        let transport = self.transport.as_mut().ok_or(Error::NotConnected)?;
-        uds_security_access(transport, sk, level, required)
+        let transport =
+            self.transport.as_mut().ok_or(Error::NotConnected)? as &mut dyn DiagTransport;
+        match layer {
+            DiagLayer::Uds => uds_security_access(transport, sk, level, required),
+            DiagLayer::Kwp2000 => kwp_security_access(transport, sk, level, required),
+        }
     }
 }
 
@@ -691,6 +817,8 @@ impl Interface for OpenPort2Driver {
             // The cable can drive a pin (`atv`), but the Interface has no
             // programming-voltage call and this driver sends no `atv`.
             programming_voltage: false,
+            // CAN diagnostics can run VW TP2.0 (transport=tp20 / protocol=vwtp20).
+            vwtp20: true,
             ..Default::default()
         }
     }
@@ -731,8 +859,11 @@ impl Interface for OpenPort2Driver {
         self.kline = None;
         self.kline_layer = None;
         if let Some(session) = self.session.take() {
-            if let Ok(mut s) = Rc::try_unwrap(session).map(RefCell::into_inner) {
-                s.close();
+            if let Ok(mutex) = Arc::try_unwrap(session) {
+                mutex
+                    .into_inner()
+                    .unwrap_or_else(|e| e.into_inner())
+                    .close();
             }
         }
         self.cfg = None;
@@ -741,7 +872,10 @@ impl Interface for OpenPort2Driver {
 
     fn battery_millivolts(&mut self) -> Result<Option<u32>> {
         let session = self.session.as_ref().ok_or(Error::NotConnected)?;
-        let mv = session.borrow_mut().battery_mv()?;
+        let mv = session
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .battery_mv()?;
         Ok(Some(mv))
     }
 
@@ -755,7 +889,12 @@ impl Interface for OpenPort2Driver {
         if self.transport.is_none() {
             return Err(Error::NotConnected);
         }
-        read_uds_ecu_id(self.transport()?)
+        // Honor the ecudef's diagnostic layer: KWP2000 (e.g. EDC16) uses the
+        // readEcuIdentification (0x1A) records; UDS uses readDataByIdentifier.
+        match self.can_layer() {
+            DiagLayer::Kwp2000 => read_kwp_ecu_id(self.diag_transport()?),
+            DiagLayer::Uds => read_uds_ecu_id(self.diag_transport()?),
+        }
     }
 
     fn read_memory(
@@ -769,11 +908,20 @@ impl Interface for OpenPort2Driver {
         if self.transport.is_none() {
             return Err(Error::NotConnected);
         }
-        let _ = self.begin_session();
-        // A full read from a locked ECU needs security access too; a no-op when
-        // no handler is set and security is not required.
-        self.security_access()?;
-        uds_read_memory(self.transport()?, region, progress)
+        // Honor the ecudef's diagnostic layer. NOTE: no EDC16-class ECU is known
+        // to expose a plain diagnostic flash read; this drives the service the
+        // layer defines (KWP 0x23 / UDS 0x35) and is UNVALIDATED on a real
+        // EDC16 (audit A4/B1) — the proven-offline milestone is identify.
+        match self.can_layer() {
+            DiagLayer::Kwp2000 => self.can_kwp_read_memory(region, progress),
+            DiagLayer::Uds => {
+                let _ = self.begin_session();
+                // A locked ECU needs security access; a no-op with no handler
+                // and no requirement.
+                self.security_access()?;
+                uds_read_memory(self.isotp()?, region, progress)
+            }
+        }
     }
 
     fn write_memory(
@@ -796,7 +944,9 @@ impl Interface for OpenPort2Driver {
         let _ = self.begin_session();
         // Unlock the ECU (service 0x27) before requestDownload if required.
         self.security_access()?;
-        uds_write_memory(self.transport()?, region, data, progress)
+        // The CAN write path is UDS block transfer over ISO-TP, unchanged by
+        // this pass (a TP2.0 channel is refused here with a clear message).
+        uds_write_memory(self.isotp()?, region, data, progress)
     }
 }
 
@@ -828,6 +978,29 @@ impl OpenPort2Driver {
         let link = self.kline.as_mut().ok_or(Error::NotConnected)?;
         kwp_security_access(link, sk, level, required)?;
         kwp_read_memory(link, region, progress)
+    }
+
+    /// CAN KWP2000 read: readMemoryByAddress (0x23) over the ISO-TP or TP2.0
+    /// transport, after a KWP security access when configured. Mirrors the
+    /// K-line read path for a KWP ECU (e.g. EDC16) reached over CAN.
+    ///
+    /// UNVALIDATED on a real EDC16: no EDC16-class ECU is known to answer a
+    /// plain diagnostic memory read (audit §2/B1). This enables the service; it
+    /// does not prove a car read.
+    fn can_kwp_read_memory(
+        &mut self,
+        region: MemoryRegion,
+        progress: &mut dyn FnMut(Progress),
+    ) -> Result<Vec<u8>> {
+        // Best-effort session start (a flash read may need one; identify does
+        // not). Error ignored: the exact EDC16 session is unvalidated.
+        let _ = self.begin_session();
+        let required = security_required(self.cfg.as_ref());
+        let level = seedkey_level(self.cfg.as_ref(), 0x01);
+        let sk = self.seed_key.as_deref();
+        let t = self.transport.as_mut().ok_or(Error::NotConnected)? as &mut dyn DiagTransport;
+        kwp_security_access(t, sk, level, required)?;
+        kwp_read_memory(t, region, progress)
     }
 }
 
@@ -1182,7 +1355,7 @@ mod seedkey_hook_tests {
     fn diag_exposes_isotp_after_connect() {
         let mut d = OpenPort2Driver::new();
         assert!(d.diag().is_none(), "no transport before open");
-        d.transport = Some(IsoTp::new(Box::new(IdleLink), 0x7E0, 0x7E8));
+        d.transport = Some(CanDiag::IsoTp(IsoTp::new(Box::new(IdleLink), 0x7E0, 0x7E8)));
         assert!(
             d.diag().is_some(),
             "diag() must expose the ISO-TP transport"
@@ -1270,5 +1443,346 @@ mod seedkey_hook_tests {
         cfg.options.insert("seedkey_level".into(), "0x09".into());
         assert!(security_required(Some(&cfg)));
         assert_eq!(seedkey_level(Some(&cfg), 0x11), 0x09);
+    }
+}
+
+// ---------------------------------------------------------------------------
+// KWP2000-over-CAN (audit A1-A3): transport selection + diag_layer branching.
+//
+// These drive the new CAN KWP paths deterministically, with NO hardware:
+//   * KWP-over-ISO-TP, via a scripted `CanLink` that frames ISO-TP by hand
+//     (single-frame requests, single- and multi-frame KWP responses with flow
+//     control), so the exact wire bytes the driver sends/receives are asserted;
+//   * KWP-over-VW-TP2.0, via the core `tp20sim` simulated module and the real
+//     `Tp20Channel` the driver now builds through `CanDiag::open`.
+//
+// What this proves OFFLINE: the driver selects the right transport, branches
+// identify/read on `diag_layer`, and speaks KWP2000 (0x1A / 0x23) over both
+// transports. What it does NOT prove (needs the car, audit A0/A4): that a real
+// EDC16 answers these services, nor the flow-control timing over the clone's
+// USB-CDC latency. The simulated ECU responses are synthetic, not EDC16 dumps.
+// ---------------------------------------------------------------------------
+#[cfg(test)]
+mod can_kwp_tests {
+    use super::*;
+    use opentune_core::protocol::tp20sim::{Tp20Ecu, Tp20EcuConfig, Tp20SimLink};
+    use opentune_core::{DiagLayer, MemoryRegion, Protocol};
+    use std::collections::VecDeque;
+
+    const RX_ID: u32 = 0x7E8;
+
+    /// A synthetic KWP2000 ECU application: identify records and a trivial
+    /// readMemoryByAddress. Values are made up, not an EDC16 capture.
+    fn kwp_app(req: &[u8]) -> Vec<u8> {
+        match req {
+            // startDiagnosticSession echo (begin_session, best-effort).
+            [0x10, s] => vec![0x50, *s],
+            // readEcuIdentification records: [0x5A, option, data...].
+            [0x1A, 0x80] => rec(0x80, b"EDC16U34"),
+            [0x1A, 0x90] => rec(0x90, b"WVWZZZ1KZ6W000001"), // VIN (17) -> multi-frame
+            [0x1A, 0x91] => rec(0x91, b"038906016AQ"),
+            [0x1A, 0x94] => rec(0x94, b"SW4567"),
+            // readMemoryByAddress (3-byte addr, 1-byte len): [0x63, data...].
+            [0x23, a2, a1, a0, n] => {
+                let addr = ((*a2 as u32) << 16) | ((*a1 as u32) << 8) | *a0 as u32;
+                let mut r = vec![0x63];
+                r.extend((0..*n as u32).map(|i| addr.wrapping_add(i) as u8));
+                r
+            }
+            // Everything else: serviceNotSupported (skipped by the identify loop).
+            [sid, ..] => vec![0x7F, *sid, 0x11],
+            [] => vec![0x7F, 0x00, 0x10],
+        }
+    }
+
+    fn rec(option: u8, data: &[u8]) -> Vec<u8> {
+        let mut r = vec![0x5A, option];
+        r.extend_from_slice(data);
+        r
+    }
+
+    /// A scripted ISO-TP KWP2000 ECU as a `CanLink`: it decodes single-frame
+    /// requests, runs [`kwp_app`], and sends the reply as one ISO-TP frame or,
+    /// when longer than 7 bytes, a first frame + flow-control-gated consecutive
+    /// frames. It records every raw frame and decoded request for assertions.
+    struct IsoTpKwpEcu {
+        out: VecDeque<(u32, Vec<u8>)>,
+        held_cf: VecDeque<Vec<u8>>,
+        pub sent: Vec<Vec<u8>>,
+        pub reqs: Vec<Vec<u8>>,
+    }
+
+    impl IsoTpKwpEcu {
+        fn new() -> Self {
+            Self {
+                out: VecDeque::new(),
+                held_cf: VecDeque::new(),
+                sent: Vec::new(),
+                reqs: Vec::new(),
+            }
+        }
+
+        fn queue_response(&mut self, resp: &[u8]) {
+            if resp.len() <= 7 {
+                let mut f = vec![resp.len() as u8];
+                f.extend_from_slice(resp);
+                f.resize(8, 0xAA);
+                self.out.push_back((RX_ID, f));
+                return;
+            }
+            let len = resp.len();
+            let mut ff = vec![0x10 | ((len >> 8) as u8 & 0x0F), (len & 0xFF) as u8];
+            ff.extend_from_slice(&resp[..6]);
+            self.out.push_back((RX_ID, ff));
+            let mut sn = 1u8;
+            let mut i = 6;
+            while i < len {
+                let end = (i + 7).min(len);
+                let mut cf = vec![0x20 | (sn & 0x0F)];
+                cf.extend_from_slice(&resp[i..end]);
+                cf.resize(8, 0xAA);
+                self.held_cf.push_back(cf);
+                sn = sn.wrapping_add(1);
+                i = end;
+            }
+        }
+    }
+
+    impl CanLink for IsoTpKwpEcu {
+        fn send_frame(&mut self, _id: u32, data: &[u8]) -> Result<()> {
+            self.sent.push(data.to_vec());
+            match data.first().map(|b| b & 0xF0) {
+                Some(0x00) => {
+                    let len = (data[0] & 0x0F) as usize;
+                    let req = data[1..1 + len].to_vec();
+                    self.reqs.push(req.clone());
+                    let resp = kwp_app(&req);
+                    self.queue_response(&resp);
+                }
+                // Flow control clear-to-send: release the held consecutive frames.
+                Some(0x30) => {
+                    while let Some(cf) = self.held_cf.pop_front() {
+                        self.out.push_back((RX_ID, cf));
+                    }
+                }
+                _ => {}
+            }
+            Ok(())
+        }
+
+        fn recv_frame(&mut self, timeout_ms: u64) -> Result<(u32, Vec<u8>)> {
+            self.out.pop_front().ok_or(Error::Timeout(timeout_ms))
+        }
+    }
+
+    fn kwp_cfg(diag_layer: DiagLayer) -> ConnectConfig {
+        ConnectConfig {
+            protocol: Protocol::IsoTp,
+            diag_layer,
+            tx_id: 0x7E0,
+            rx_id: RX_ID,
+            ..ConnectConfig::default()
+        }
+    }
+
+    // --- A1: transport selection ------------------------------------------
+
+    #[test]
+    fn settings_accept_vwtp20_and_isotp_and_rawcan() {
+        for p in [Protocol::IsoTp, Protocol::RawCan, Protocol::Vwtp20] {
+            let cfg = ConnectConfig {
+                protocol: p,
+                tx_id: 0x01,
+                rx_id: 0x300,
+                ..ConnectConfig::default()
+            };
+            assert!(Settings::from_cfg(&cfg).is_ok(), "{p:?} must be accepted");
+        }
+        // TP2.0 ids are 11-bit: the 29-bit `extended` flag stays clear.
+        let cfg = ConnectConfig {
+            protocol: Protocol::Vwtp20,
+            tx_id: 0x01,
+            rx_id: 0x300,
+            ..ConnectConfig::default()
+        };
+        assert!(!Settings::from_cfg(&cfg).unwrap().extended);
+        // A non-CAN protocol is still refused here.
+        assert!(Settings::from_cfg(&ConnectConfig {
+            protocol: Protocol::Iso14230Kline,
+            ..ConnectConfig::default()
+        })
+        .is_err());
+    }
+
+    #[test]
+    fn can_layer_follows_diag_layer_and_option_override() {
+        let mut d = OpenPort2Driver::new();
+        d.cfg = Some(kwp_cfg(DiagLayer::Kwp2000));
+        assert_eq!(d.can_layer(), DiagLayer::Kwp2000);
+        d.cfg = Some(kwp_cfg(DiagLayer::Uds));
+        assert_eq!(d.can_layer(), DiagLayer::Uds);
+        // An explicit `layer=` option wins over the ecudef's diag_layer.
+        d.cfg
+            .as_mut()
+            .unwrap()
+            .options
+            .insert("layer".into(), "kwp2000".into());
+        assert_eq!(d.can_layer(), DiagLayer::Kwp2000);
+    }
+
+    // --- A2/A3: KWP identify over ISO-TP ----------------------------------
+
+    #[test]
+    fn kwp_identify_over_isotp_sends_0x1a_and_decodes_records() {
+        let ecu = IsoTpKwpEcu::new();
+        // Share the ECU so we can inspect the frames it saw after the read.
+        let ecu = std::rc::Rc::new(std::cell::RefCell::new(ecu));
+        let mut d = OpenPort2Driver::new();
+        d.transport = Some(CanDiag::IsoTp(IsoTp::new(
+            Box::new(SharedEcu(ecu.clone())),
+            0x7E0,
+            RX_ID,
+        )));
+        d.cfg = Some(kwp_cfg(DiagLayer::Kwp2000));
+
+        let id = d.read_ecu_id().expect("KWP identify over ISO-TP");
+        assert_eq!(id.vin.as_deref(), Some("WVWZZZ1KZ6W000001"));
+        assert_eq!(id.hw_number.as_deref(), Some("038906016AQ"));
+        assert_eq!(id.sw_number.as_deref(), Some("SW4567"));
+        // 0x80 record names the ECU when no 0x97 system-name record answers.
+        assert_eq!(id.ecu_name.as_deref(), Some("EDC16U34"));
+
+        let e = ecu.borrow();
+        // It drove KWP readEcuIdentification across the identify options.
+        assert_eq!(
+            e.reqs,
+            vec![
+                vec![0x1A, 0x80],
+                vec![0x1A, 0x90],
+                vec![0x1A, 0x91],
+                vec![0x1A, 0x94],
+                vec![0x1A, 0x97],
+                vec![0x1A, 0x9B],
+            ]
+        );
+        // The very first frame on the wire is the ISO-TP single frame for
+        // `1A 80`, padded to 8 bytes with 0xAA.
+        assert_eq!(
+            e.sent[0],
+            vec![0x02, 0x1A, 0x80, 0xAA, 0xAA, 0xAA, 0xAA, 0xAA]
+        );
+        // The multi-frame VIN reply made the driver send a flow-control frame.
+        assert!(
+            e.sent.iter().any(|f| f[0] & 0xF0 == 0x30),
+            "driver must send ISO-TP flow control for the multi-frame VIN"
+        );
+    }
+
+    #[test]
+    fn uds_layer_still_uses_readdatabyidentifier_not_kwp() {
+        // With diag_layer=uds the identify loop must speak UDS (0x22), never
+        // KWP (0x1A): proves the branch, not just the KWP side.
+        let ecu = IsoTpKwpEcu::new();
+        let ecu = std::rc::Rc::new(std::cell::RefCell::new(ecu));
+        let mut d = OpenPort2Driver::new();
+        d.transport = Some(CanDiag::IsoTp(IsoTp::new(
+            Box::new(SharedEcu(ecu.clone())),
+            0x7E0,
+            RX_ID,
+        )));
+        d.cfg = Some(kwp_cfg(DiagLayer::Uds));
+        let _ = d.read_ecu_id(); // our ECU NRCs UDS DIDs; we only check the SID.
+        let e = ecu.borrow();
+        assert!(!e.reqs.is_empty());
+        assert!(
+            e.reqs.iter().all(|r| r[0] == 0x22),
+            "UDS layer must send readDataByIdentifier (0x22), got {:02X?}",
+            e.reqs
+        );
+    }
+
+    #[test]
+    fn kwp_read_memory_over_isotp_uses_read_memory_by_address() {
+        let ecu = IsoTpKwpEcu::new();
+        let ecu = std::rc::Rc::new(std::cell::RefCell::new(ecu));
+        let mut d = OpenPort2Driver::new();
+        d.transport = Some(CanDiag::IsoTp(IsoTp::new(
+            Box::new(SharedEcu(ecu.clone())),
+            0x7E0,
+            RX_ID,
+        )));
+        d.cfg = Some(kwp_cfg(DiagLayer::Kwp2000));
+
+        let data = d
+            .read_memory(MemoryRegion::new(0x000100, 0x10), &mut |_| {})
+            .expect("KWP readMemoryByAddress over ISO-TP");
+        let expected: Vec<u8> = (0..0x10u32)
+            .map(|i| 0x100u32.wrapping_add(i) as u8)
+            .collect();
+        assert_eq!(data, expected);
+        let e = ecu.borrow();
+        // A readMemoryByAddress request for the region was issued (0x23).
+        assert!(
+            e.reqs.iter().any(|r| r == &[0x23, 0x00, 0x01, 0x00, 0x10]),
+            "expected readMemoryByAddress 0x23 for 0x000100/0x10, got {:02X?}",
+            e.reqs
+        );
+    }
+
+    // --- A3: KWP identify over VW TP2.0 (core tp20 transport) --------------
+
+    #[test]
+    fn kwp_identify_over_vwtp20_through_canddiag_open() {
+        let ecu = Tp20Ecu::new(
+            Tp20EcuConfig {
+                addr: 0x01,
+                tester_tx_id: 0x740,
+                ..Tp20EcuConfig::default()
+            },
+            Box::new(kwp_app),
+        )
+        .shared();
+
+        // The driver builds a TP2.0 channel exactly as `open_with_port` does,
+        // via the shared CanDiag selector, over the simulated module.
+        let mut cfg = kwp_cfg(DiagLayer::Kwp2000);
+        cfg.options.insert("transport".into(), "tp20".into());
+        cfg.options.insert("tp20_addr".into(), "0x01".into());
+        cfg.options.insert("tp20_keepalive_ms".into(), "0".into());
+        cfg.options.insert("tp20_timeout_ms".into(), "300".into());
+        let transport =
+            CanDiag::open(Box::new(Tp20SimLink::new(ecu.clone())), &cfg).expect("open TP2.0");
+
+        let mut d = OpenPort2Driver::new();
+        d.transport = Some(transport);
+        d.cfg = Some(cfg);
+        assert!(d.diag().is_some(), "diag() exposes the TP2.0 transport");
+
+        let id = d.read_ecu_id().expect("KWP identify over TP2.0");
+        assert_eq!(id.vin.as_deref(), Some("WVWZZZ1KZ6W000001"));
+        assert_eq!(id.hw_number.as_deref(), Some("038906016AQ"));
+        assert_eq!(id.sw_number.as_deref(), Some("SW4567"));
+
+        let g = ecu.lock().unwrap_or_else(|e| e.into_inner());
+        // KWP readEcuIdentification telegrams reached the module over TP2.0.
+        assert!(
+            g.requests.contains(&vec![0x1A, 0x90]),
+            "{:02X?}",
+            g.requests
+        );
+        assert!(g.requests.contains(&vec![0x1A, 0x91]));
+        assert!(g.errors.is_empty(), "TP2.0 protocol errors: {:?}", g.errors);
+    }
+
+    /// Shares an [`IsoTpKwpEcu`] between the test and the ISO-TP link.
+    struct SharedEcu(std::rc::Rc<std::cell::RefCell<IsoTpKwpEcu>>);
+
+    impl CanLink for SharedEcu {
+        fn send_frame(&mut self, id: u32, data: &[u8]) -> Result<()> {
+            self.0.borrow_mut().send_frame(id, data)
+        }
+        fn recv_frame(&mut self, timeout_ms: u64) -> Result<(u32, Vec<u8>)> {
+            self.0.borrow_mut().recv_frame(timeout_ms)
+        }
     }
 }

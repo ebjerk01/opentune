@@ -50,9 +50,8 @@ use crate::{device_error, Session, CMD_TIMEOUT_MS, SETUP_TIMEOUT_MS, TX_REPLY_GR
 use opentune_core::protocol::diag::{is_response_pending, DiagTransport};
 use opentune_core::protocol::readonly;
 use opentune_core::{ConnectConfig, DiagLayer, Error, Protocol, Result};
-use std::cell::RefCell;
 use std::collections::VecDeque;
-use std::rc::Rc;
+use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 /// The only K-line rate the sources report the cable running ISO 14230 at
@@ -1455,14 +1454,17 @@ pub fn split_iso9141_answer(msg: &[u8], checksum_required: bool) -> Result<Optio
 /// [`DiagTransport`] over the OP2's K-line channel: KWP2000 framing, the
 /// read-only allow-list and responsePending handling.
 pub(crate) struct KLineLink {
-    pub session: Rc<RefCell<Session>>,
+    pub session: Arc<Mutex<Session>>,
 }
 
 impl DiagTransport for KLineLink {
     fn request(&mut self, req: &[u8], timeout_ms: u64) -> Result<Vec<u8>> {
         // The guard runs before the session is even borrowed.
         refuse_non_read(req)?;
-        self.session.borrow_mut().kline_request(req, timeout_ms)
+        self.session
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .kline_request(req, timeout_ms)
     }
 }
 
