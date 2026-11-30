@@ -46,7 +46,7 @@
     }
   ],
   "part_number_examples": [],
-  "notes": "Higher-output VAG 2.0 TDI common-rail (EA189) ECU, about 2008-2013. The EDC17 checksum's VAG per-block constant is firmware-specific: OpenTune corrects it with the owner's stock dump as reference. ecupinouts documents a second hardware variant grounded on T94-2 instead of T94-1 - check continuity.",
+  "notes": "Higher-output VAG 2.0 TDI common-rail (EA189) ECU, about 2008-2013. The EDC17 VAG per-block calibration constants are now pinned in OpenTune (two directory layouts at 0x180000/0x1A0000, distinguished by the declared block end), recovered from the owner's Passat CC (CFGB) stock cal reads and cross-checked across VAG stock dumps - so verify/correct work directly; the owner's-stock-dump reference path remains as a fallback for any unlisted layout. ecupinouts documents a second hardware variant grounded on T94-2 instead of T94-1 - check continuity.",
   "connectors": [
     {
       "name": "T94",

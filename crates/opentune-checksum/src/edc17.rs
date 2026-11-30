@@ -45,14 +45,33 @@
 //!
 //! Recovered constants (empirically, identical across every dump of a family):
 //!
-//! | Variant    | block (file offsets)        | K (`crc32`) |
-//! |------------|-----------------------------|-------------|
-//! | EDC17CP14  | `0x040000..=0x07FFFB`       | `0xA18564EC`|
-//! | EDC17CP14  | `0x080000..=0x0FEEFB`       | `0xF497D557`|
-//! | EDC17C08   | `0x100000..=0x11FFFB`       | `0x3092DCA9`|
-//! | EDC17C08   | `0x120000..=0x177DFB`       | `0xBB1BE6EF`|
-//! | EDC17CP11  | `0x020000..=0x0FFFFB`       | `0xD53B4047`|
-//! | EDC17CP42  | `0x300000..=0x3FEFFB`       | `0x1C67AB6A`|
+//! | Variant         | block (file offsets)   | K (`crc32`) | dumps |
+//! |-----------------|------------------------|-------------|-------|
+//! | EDC17CP14 (HK)  | `0x040000..=0x07FFFB`  | `0xA18564EC`| diesel|
+//! | EDC17CP14 (HK)  | `0x080000..=0x0FEEFB`  | `0xF497D557`| diesel|
+//! | EDC17C08        | `0x100000..=0x11FFFB`  | `0x3092DCA9`|       |
+//! | EDC17C08        | `0x120000..=0x177DFB`  | `0xBB1BE6EF`|       |
+//! | EDC17CP11       | `0x020000..=0x0FFFFB`  | `0xD53B4047`|       |
+//! | EDC17CP42       | `0x300000..=0x3FEFFB`  | `0x1C67AB6A`|       |
+//! | EDC17CP14/CFGB  | `0x180000..=0x19FEFF`  | `0xD7A627C3`| 9 VAG |
+//! | EDC17CP14/CFGB  | `0x1A0000..=0x1FFEFF`  | `0xE89C5066`| 9 VAG |
+//! | EDC17CP14/VAG   | `0x180000..=0x19FEFB`  | `0x45A9AAA1`| 7 VAG |
+//! | EDC17CP14/VAG   | `0x1A0000..=0x1FFFFB`  | `0x807FD220`| 7 VAG |
+//! | ME17.9          | `0x000000..=0x007EFF`  | `0x6E23044F`| 108   |
+//! | ME17.9          | `0x008000..=0x012CFF`  | `0x8F90D800`| 108   |
+//! | ME17.9          | `0x014000..=0x017EFB`  | `0xBD799E6A`| 108   |
+//! | ME17.9          | `0x018000..=0x01FEFB`  | `0xCFE21A25`| 108   |
+//! | ME17.9          | `0x01FF00..=0x01FFDF`  | `0x7C23D22A`| 108   |
+//! | ME17.9          | `0x020000..=0x03FEFF`  | `0xD7A627C3`| 108   |
+//! | ME17.9          | `0x040000..=0x0FFEFF`  | `0xB952067B`| 108   |
+//!
+//! The first six rows are Hyundai/Kia diesel CP14/C08, Land Rover CP11/CP42.
+//! The VAG rows are the EA189 2.0 TDI CR CP14 (2 MiB), whose calibration lives
+//! at `0x180000`/`0x1A0000`; the ME17.9 rows are the Hyundai/Kia (+Lada/UAZ)
+//! gasoline ECU (1.5 MiB), whose blocks live low (`0x000000..0x0FFEFF`). The
+//! shared `K` values at different offsets (e.g. `0xD7A627C3`) are simply Bosch
+//! reusing the same target constant; `known_const` keys on (start, end) so they
+//! never collide.
 //!
 //! Validation: on 15 real stock/tuned EDC17 pairs the per-block CRC is identical
 //! between stock and tuned (the tune changes thousands of calibration bytes yet
@@ -70,10 +89,13 @@
 //!   surfaced, never written, not even by `correct_with_reference`;
 //!   [`verify_with_reference`] accepts one only when it is byte-identical to
 //!   the owner's reference image.
-//! * The VAG constant for the owner's Passat CC (CFGB) CP14 is UNKNOWN: no VAG
-//!   EDC17 dump was available. The *algorithm* is identical, but `K` is
-//!   firmware-specific, so a VAG stock dump is needed to pin it (or bootstrap it
-//!   as `crc32(stock_block)` before editing).
+//! * (RESOLVED) The VAG Passat CC (CFGB) CP14 constants are now pinned — see the
+//!   `EDC17CP14/CFGB` rows. They were recovered from the owner's own two stock
+//!   cal reads (SW 1037396433 & 1037397843: the 512 KiB cal partition re-bases
+//!   onto the full-image `0x180000`/`0x1A0000` blocks and its CRCs equal
+//!   `0xD7A627C3` / `0xE89C5066`) and cross-checked against 7 independent VAG
+//!   EA189 stock dumps (Passat/Tiguan/Golf/Scirocco). The sibling Audi layout
+//!   (`EDC17CP14/VAG`) is pinned too.
 //! * EDC17 OBD flashes can be RSA-signed (boot/program area). Those signatures
 //!   are a separate, out-of-scope protection; the CALIBRATION CRCs above are what
 //!   tuning requires and are flashed via boot/bench mode.
@@ -184,6 +206,93 @@ pub const KNOWN_CONSTS: &[KnownConst] = &[
         start: 0x0030_0000,
         end: 0x003F_EFFB,
         k: 0x1C67_AB6A,
+    },
+    // --- VAG EA189 2.0 TDI CR EDC17CP14 (2 MiB, cal at 0x180000/0x1A0000) ----
+    // Two directory layouts coexist, distinguished only by the block END the
+    // firmware declares (`..FEFF` vs `..FEFB`); each holds a different constant.
+    // Because `known_const` keys on the exact (start, end) bounds parsed from
+    // the image's own directory, both can be registered with no ambiguity: the
+    // owner's image matches whichever layout its firmware actually uses.
+    //
+    // Layout A — the owner's Passat CC (CFGB, 03L906022CL) family. Confirmed
+    // against the owner's own two stock cal reads (SW 1037396433 & 1037397843,
+    // block CRCs re-based from the 512 KiB cal partition) AND 7 library VW
+    // stock dumps (Passat/Tiguan/Golf/Scirocco) = 9 independent dumps agreeing.
+    KnownConst {
+        variant: "EDC17CP14/CFGB",
+        start: 0x0018_0000,
+        end: 0x0019_FEFF,
+        k: 0xD7A6_27C3,
+    },
+    KnownConst {
+        variant: "EDC17CP14/CFGB",
+        start: 0x001A_0000,
+        end: 0x001F_FEFF,
+        k: 0xE89C_5066,
+    },
+    // Layout B — the sibling VAG CP14 layout (Audi A4/Q5, incl. 170 hp).
+    // Invariant across 7 library stock dumps; a real A4 (SW 1037396468)
+    // stock/tuned pair changes both blocks yet both CRCs stay on K.
+    KnownConst {
+        variant: "EDC17CP14/VAG",
+        start: 0x0018_0000,
+        end: 0x0019_FEFB,
+        k: 0x45A9_AAA1,
+    },
+    KnownConst {
+        variant: "EDC17CP14/VAG",
+        start: 0x001A_0000,
+        end: 0x001F_FFFB,
+        k: 0x807F_D220,
+    },
+    // --- Bosch ME17.9.x gasoline (Hyundai/Kia Gamma 1.4/1.6; also Lada/UAZ/
+    // Chevrolet ME17.9.7), 1.5 MiB (0x178000) TC176x. SAME FADECAFE/CRC-to-
+    // constant mechanism as EDC17 diesel, but its OWN block ranges (0x000000..
+    // 0x0FFEFF). All seven top-level blocks are invariant across 108 stock
+    // dumps (ME17.9.1x/21 + ME17.9.7); real stock/tuned "Startpower" pairs
+    // change block 0x020000 and the re-forged comp word reproduces the stored
+    // value exactly. Nested map-descriptor sub-blocks are skipped as usual.
+    KnownConst {
+        variant: "ME17.9",
+        start: 0x0000_0000,
+        end: 0x0000_7EFF,
+        k: 0x6E23_044F,
+    },
+    KnownConst {
+        variant: "ME17.9",
+        start: 0x0000_8000,
+        end: 0x0001_2CFF,
+        k: 0x8F90_D800,
+    },
+    KnownConst {
+        variant: "ME17.9",
+        start: 0x0001_4000,
+        end: 0x0001_7EFB,
+        k: 0xBD79_9E6A,
+    },
+    KnownConst {
+        variant: "ME17.9",
+        start: 0x0001_8000,
+        end: 0x0001_FEFB,
+        k: 0xCFE2_1A25,
+    },
+    KnownConst {
+        variant: "ME17.9",
+        start: 0x0001_FF00,
+        end: 0x0001_FFDF,
+        k: 0x7C23_D22A,
+    },
+    KnownConst {
+        variant: "ME17.9",
+        start: 0x0002_0000,
+        end: 0x0003_FEFF,
+        k: 0xD7A6_27C3,
+    },
+    KnownConst {
+        variant: "ME17.9",
+        start: 0x0004_0000,
+        end: 0x000F_FEFF,
+        k: 0xB952_067B,
     },
 ];
 
@@ -906,6 +1015,15 @@ mod tests {
         "cp11_rrsport_397145",
         "cp42_evoque_513068",
         "cp42_freelander_508786",
+        // VAG EA189 CP14: Layout B (Audi A4) real stock/tuned pair, and Layout A
+        // (CFGB/Passat CC family) represented by two independent VW stocks that
+        // must each verify and self-correct against the same pinned constants.
+        "cp14vag_a4_396468",
+        "cp14cfgb_tiguan",
+        // Hyundai/Kia ME17.9.x gasoline: real stock/"Startpower" tuned pairs;
+        // the tune changes known block 0x020000 and re-forging reproduces it.
+        "me1791_solaris14_qs7",
+        "me1791_solaris16_qs6",
     ];
 
     fn load(dir: &str, name: &str, suf: &str) -> Option<Vec<u8>> {
@@ -973,5 +1091,47 @@ mod tests {
         assert!(checked >= 1, "no EDC17 fixtures under OPENTUNE_FIXTURES");
         assert!(cal_blocks >= 1, "no changed calibration blocks exercised");
         eprintln!("EDC17: validated {checked} dumps, {cal_blocks} changed cal blocks");
+    }
+
+    /// Pin the owner's Passat CC (CFGB, EDC17CP14) constants directly against
+    /// the owner's OWN two stock reads. These are 512 KiB calibration-partition
+    /// dumps (no on-image FADECAFE directory), i.e. the top 512 KiB of the 2 MiB
+    /// flash re-based to 0: full-image block `0x180000..=0x19FEFF` lands at cal
+    /// `0x000000..=0x01FEFF`, and `0x1A0000..=0x1FFEFF` at `0x020000..=0x07FEFF`.
+    /// Their CRC-32 must equal the pinned `EDC17CP14/CFGB` constants — the fact
+    /// recovered from the owner's own car. Files (uncommitted):
+    /// `cfgb_passatcc_<sw>_cal.bin`.
+    #[test]
+    #[ignore = "needs private CFGB cal dumps via OPENTUNE_FIXTURES"]
+    fn reference_cfgb_passatcc_cal() {
+        let dir = match std::env::var("OPENTUNE_FIXTURES") {
+            Ok(d) => d,
+            Err(_) => return,
+        };
+        // (cal-rebased range, expected K) for the two CFGB/Layout-A blocks.
+        let want: &[((usize, usize), u32)] = &[
+            ((0x00_0000, 0x01_FEFF), 0xD7A6_27C3),
+            ((0x02_0000, 0x07_FEFF), 0xE89C_5066),
+        ];
+        let mut checked = 0;
+        for sw in ["396433", "397843"] {
+            let p = format!("{dir}/edc17/cfgb_passatcc_{sw}_cal.bin");
+            let Ok(cal) = std::fs::read(&p) else { continue };
+            assert_eq!(cal.len(), 0x8_0000, "{sw}: expected a 512 KiB cal dump");
+            for &((s, e), k) in want {
+                assert_eq!(
+                    crc32(&cal[s..=e]),
+                    k,
+                    "{sw}: CFGB cal block 0x{s:06X}..=0x{e:06X} CRC != pinned K"
+                );
+            }
+            // The pinned constant must be exactly what `known_const` returns for
+            // the corresponding FULL-image block bounds (0x180000 / 0x1A0000).
+            assert_eq!(known_const(0x18_0000, 0x19_FEFF).unwrap().k, 0xD7A6_27C3);
+            assert_eq!(known_const(0x1A_0000, 0x1F_FEFF).unwrap().k, 0xE89C_5066);
+            checked += 1;
+        }
+        assert!(checked >= 1, "no CFGB cal dumps under OPENTUNE_FIXTURES");
+        eprintln!("EDC17: CFGB (Passat CC) constants pinned on {checked} owner cal dumps");
     }
 }
