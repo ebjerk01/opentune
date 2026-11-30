@@ -174,10 +174,12 @@ pub static DIESEL_SIGNATURES: &[DieselSignature] = &[
 /// injected-quantity family is large; more than a handful is just noise).
 const MAX_MATCHES: usize = 6;
 
-/// `true` when `a` and `b` are within a factor of two of each other.
+/// `true` when `a` and `b` are within a factor of two of each other, exclusive
+/// of exactly 2x: a shape half (or double) a signature's size is "too far" to
+/// be called that map, so e.g. an 8x6 grid does not match a 12x16 rail shape.
 fn within_2x(a: u32, b: u32) -> bool {
     let (lo, hi) = (a.min(b), a.max(b));
-    lo > 0 && hi <= lo * 2
+    lo > 0 && hi < lo * 2
 }
 
 /// Whether a `rows x cols` candidate is shape-compatible with a signature.

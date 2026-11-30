@@ -780,6 +780,7 @@ mod tests {
             },
             all_ecus: all,
             json: true,
+            cvn_ref: None,
         }
     }
 

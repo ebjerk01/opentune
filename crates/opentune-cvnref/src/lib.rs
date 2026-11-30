@@ -117,7 +117,7 @@ fn verdict_over(entries: &[StockEntry], calid: &str, cvn: &str) -> Verdict {
         .collect();
     if known.is_empty() {
         Verdict::Unknown
-    } else if !want.is_empty() && known.iter().any(|c| *c == want) {
+    } else if !want.is_empty() && known.contains(&want) {
         Verdict::Stock
     } else {
         Verdict::Modified { known_stock: known }
