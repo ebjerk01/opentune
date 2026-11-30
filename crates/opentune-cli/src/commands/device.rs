@@ -1,9 +1,10 @@
 //! Commands that talk to an ECU through a registry driver (`--driver`),
 //! plus the backup-vault listing their reads and flashes archive into.
-use crate::cli::ConnectArgs;
+use crate::cli::{ConnectArgs, UdsAction};
 use crate::context::CliContext;
 use crate::util::{noprogress, parse_num};
 use anyhow::{anyhow, Context, Result};
+use opentune_core::protocol::UdsClient;
 use opentune_core::MemoryRegion;
 use std::path::PathBuf;
 
@@ -271,6 +272,119 @@ pub fn identify(
         }
     }
     drv.close()?;
+    Ok(())
+}
+
+/// `uds <action>`: generic UDS services over the adapter.
+pub fn uds(ctx: &CliContext, action: UdsAction) -> Result<()> {
+    match action {
+        UdsAction::ReadDid {
+            conn,
+            dids,
+            timeout_ms,
+            json,
+        } => uds_read_did(ctx, conn, &dids, timeout_ms, json),
+    }
+}
+
+/// Parse a DID argument: hex, with or without a `0x` prefix (`F190`, `0xF190`).
+fn parse_did(s: &str) -> Result<u16> {
+    let t = s.trim();
+    let hex = t
+        .strip_prefix("0x")
+        .or_else(|| t.strip_prefix("0X"))
+        .unwrap_or(t);
+    u16::from_str_radix(hex, 16).map_err(|_| anyhow!("invalid DID '{s}' (expected hex, e.g. F190)"))
+}
+
+/// Render bytes as a printable-ASCII string, non-printable bytes as `.`.
+fn ascii_render(raw: &[u8]) -> String {
+    raw.iter()
+        .map(|&b| {
+            if (0x20..=0x7E).contains(&b) {
+                b as char
+            } else {
+                '.'
+            }
+        })
+        .collect()
+}
+
+/// `uds read-did <DID>…`: read arbitrary ReadDataByIdentifier (0x22) DIDs over
+/// the adapter and print each one's raw bytes + ASCII. Read-only. Reuses the
+/// adapter-open pattern of `identify` ([`CliContext::open_connect`], so
+/// `--tx-id`/`--rx-id` pick the module) and the core [`UdsClient`].
+fn uds_read_did(
+    ctx: &CliContext,
+    conn: ConnectArgs,
+    dids: &[String],
+    timeout_ms: u64,
+    json: bool,
+) -> Result<()> {
+    // Parse every DID before opening anything, so a typo fails cleanly.
+    let parsed: Vec<u16> = dids.iter().map(|s| parse_did(s)).collect::<Result<_>>()?;
+
+    let mut drv = ctx.open_connect(&conn)?;
+    let transport = drv.diag().ok_or_else(|| {
+        anyhow!(
+            "driver '{}' does not expose a diagnostic transport (try --driver vcar)",
+            conn.driver
+        )
+    })?;
+    let mut uds = UdsClient::new(transport);
+    uds.timeout_ms = timeout_ms;
+
+    // (did, Ok(bytes) | Err(reason)).
+    let mut results: Vec<(u16, std::result::Result<Vec<u8>, String>)> =
+        Vec::with_capacity(parsed.len());
+    for did in parsed {
+        let r = uds.read_data_by_id(did).map_err(|e| e.to_string());
+        results.push((did, r));
+    }
+    let _ = drv.close();
+
+    if json {
+        let items: Vec<serde_json::Value> = results
+            .iter()
+            .map(|(did, r)| match r {
+                Ok(bytes) => serde_json::json!({
+                    "did": format!("0x{did:04X}"),
+                    "ok": true,
+                    "raw": bytes.iter().map(|b| format!("{b:02X}")).collect::<String>(),
+                    "ascii": ascii_render(bytes),
+                }),
+                Err(e) => serde_json::json!({
+                    "did": format!("0x{did:04X}"),
+                    "ok": false,
+                    "error": e,
+                }),
+            })
+            .collect();
+        println!(
+            "{}",
+            serde_json::to_string_pretty(&serde_json::Value::Array(items))
+                .context("serialise DID results")?
+        );
+        return Ok(());
+    }
+
+    for (did, r) in &results {
+        match r {
+            Ok(bytes) => {
+                let hex: String = bytes
+                    .iter()
+                    .map(|b| format!("{b:02X} "))
+                    .collect::<String>();
+                println!(
+                    "DID 0x{did:04X}: {} byte(s)  {}  \"{}\"",
+                    bytes.len(),
+                    hex.trim_end(),
+                    ascii_render(bytes)
+                );
+            }
+            Err(e) => println!("DID 0x{did:04X}: {e}"),
+        }
+    }
     Ok(())
 }
 
