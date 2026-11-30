@@ -20,6 +20,12 @@ section (alpha/bench builds) until they are vehicle-tested.
   the sibling TP2.0 definitions do. `bosch-edc17cp14` adds the Passat CC
   hardware part number `03L907309N` to its recognised part list (it was "no
   exact ecudefs match" on-car).
+- **TP2.0 / KWP refusals now name the NRC, not just its hex.** The K-line
+  startDiagnosticSession and StartCommunication refusals (`j2534-openport`)
+  and the extended-diagnostic-session refusal (`opentune-hub`) route the
+  negative-response code through `opentune-core::protocol::diag::nrc_name`, so
+  a refusal reads `serviceNotSupported (NRC 0x11)` instead of a bare
+  `NRC 0x11`. Message text only; behaviour is unchanged.
 - **VAG measuring-block formula `0x21` now uses the ratio rule `100*b/a` %**
   (`opentune-core::protocol::vagmeas`). It previously used the product rule
   `0.01*a*b`, which is wrong for the general case. Both GPL sources use the

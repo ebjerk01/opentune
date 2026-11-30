@@ -342,7 +342,8 @@ pub fn enter_extended_session(diag: &mut dyn RawDiag) -> Result<(), String> {
     match resp.as_slice() {
         [0x50, 0x03, ..] => Ok(()),
         [0x7F, 0x10, nrc, ..] => Err(format!(
-            "module refused the extended diagnostic session (10 03): NRC 0x{nrc:02X}"
+            "module refused the extended diagnostic session (10 03): {} (NRC 0x{nrc:02X})",
+            opentune_core::protocol::nrc_name(*nrc)
         )),
         other => Err(format!(
             "unexpected reply to extended session (10 03): {other:02X?}"
