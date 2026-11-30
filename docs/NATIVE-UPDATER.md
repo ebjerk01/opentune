@@ -61,15 +61,16 @@ sole, auto-updating ("Latest") frontend with a single, deliberate switch:
    and the `publish` job attaches it (`OpenTune-native-<version>-x86_64.AppImage`
    + `.sig`) as a downloadable, signature-verifiable release asset.
 
-What is **deliberately NOT done** (the flip, owner-gated on on-car validation):
-the native AppImage is attached **after** `latest.json` is written and is kept
-out of the directory `make-latest-json.py` scans, so it is **not** an updater
-target. Installed desktop (Tauri) apps still update to the Tauri AppImage; the
-native asset is there for manual download, signature checks and the eventual
-flip. **The flip** = make `linux-x86_64-appimage` in `latest.json` point at the
-native AppImage instead of the Tauri one (a small `make-latest-json.py` change)
-AND move "Latest" to a release that carries it. Do this only once native is at
-parity **and** car-validated (see `opentune-consolidation-plan`).
+**The flip is done (Linux), as of v0.8.0.** The `publish` job runs
+`make-latest-json.py --native-frontend`, so `latest.json`'s
+`linux-x86_64-appimage` (and default `linux-x86_64`) point at the **native**
+AppImage; the desktop (Tauri) AppImage is left a plain downloadable asset. On a
+full release, installed apps auto-update their Linux frontend from Tauri to
+native. The native app's car-facing panels stay tier-gated (Bench/alpha) until
+vehicle-tested, so regular users get the tested offline tooling. **Windows and
+macOS targets are unchanged** — the native self-updater is Linux/AppImage only.
+`--native-frontend` is default-off, so dropping it reverts the Linux target to
+the Tauri AppImage.
 
 No signing-key change is needed or recommended: reuse
 `TAURI_SIGNING_PRIVATE_KEY` and the existing public key for both frontends.

@@ -11,7 +11,16 @@ section (alpha/bench builds) until they are vehicle-tested.
 
 ## [Unreleased]
 
+## [0.8.0] - 2026-11-30
+
 ### Added
+- **Updater flipped to the native app (Linux).** On a full release,
+  `latest.json`'s Linux AppImage target is now the native (egui) app, so
+  installed apps auto-update their Linux frontend from the Tauri desktop to
+  native (the desktop AppImage still ships as a downloadable asset). The native
+  app's car-facing panels stay tier-gated until vehicle-tested, so regular users
+  get the tested offline tooling. Windows/macOS updater targets are unchanged
+  (the native self-updater is Linux/AppImage only).
 - **Crate restructure** — the ~55 single-purpose crates consolidated into ~37
   domain crates (aftermarket, telemetry, data, flashing, definitions, diag,
   containers, security, drivetrain). Internal reorganisation; no behaviour
