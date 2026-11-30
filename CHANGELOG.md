@@ -12,6 +12,17 @@ section (alpha/bench builds) until they are vehicle-tested.
 ## [Unreleased]
 
 ### Added
+- **DQ250 02E DSG: transmission fluid-temperature measuring-group label**
+  (`ctrldefs/vag-dq250-02e.json`). `opentune dsg groups` now decodes KWP `0x21`
+  **group 019 cell 0** to a named "Transmission fluid temperature" (degC)
+  instead of an unconfirmed raw cell. The meaning is from the Ross-Tech VCDS
+  wiki 02E page (documented, re-expressed in our own words; no proprietary
+  VCDS/ODIS label file). This is the only 02E measuring group/cell with a
+  licence-compatible public source: every other group stays **unconfirmed**. An
+  owner's on-car sweep decodes to plausible values (a ~14.5 V supply cell,
+  clutch-solenoid currents, torque-shaped cells, an ASCII mechatronic version
+  string) but no public source documents which group/cell is which, so no label
+  is guessed from a value.
 - **`opentune autoscan --json` / `--verbose`.** The auto-scan previously
   printed only a per-module DTC *count*; the codes were unreachable from the
   CLI. `--json` now emits the full `VehicleScan` as pretty JSON (every DTC
