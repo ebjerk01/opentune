@@ -177,9 +177,20 @@ fn ctrldef_channel_matches_the_engine() {
     assert_eq!(tp.rx_id, Some(TP20_TESTER_RX_ID));
     assert_eq!(tp.session, Some(KWP_SESSION));
     assert_eq!(tp.identification.as_deref(), Some("1A9B"));
-    // Measuring-group meanings are parked: none may be in the definition
-    // until a real capture backs them (then update this test with them).
-    assert!(GroupLabels::from_ctrldef(&def).is_empty());
+    // One measuring-group meaning is defined from a public source (the
+    // Ross-Tech VCDS wiki): group 019 cell 0 = transmission fluid temperature.
+    // Everything else stays unconfirmed - no public source documents the 02E
+    // KWP 0x21 group/cell layout, and a plausible value is not proof of a label.
+    let labels = GroupLabels::from_ctrldef(&def);
+    assert_eq!(labels.len(), 1);
+    let fluid = labels.get(19, 0).expect("group 019 cell 0 label");
+    assert_eq!(fluid.name, "Transmission fluid temperature");
+    assert_eq!(fluid.unit, "\u{B0}C");
+    assert_eq!(fluid.source, "vag-dq250-02e");
+    assert!(
+        labels.get(5, 2).is_none() && labels.get(6, 1).is_none(),
+        "captured groups (supply voltage, clutch currents) are left unlabeled"
+    );
 
     // The hook: a definition's kwp_measuring_block entry labels its cell.
     let mut v: serde_json::Value =

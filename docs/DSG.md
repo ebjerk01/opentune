@@ -130,30 +130,46 @@ that read is tried once more; the group's `notes` say so. A plain refusal
 | Identification | `1A 9B` | part number (12 chars), software version (4), 10 binary bytes (hex, **not decoded**), component text | VAG record layout from the public OpenHaldex-C6 Gen4 capture; not yet seen from an 02E |
 | | `1A 91`, `1A 97` | hardware number, system name (ASCII) | ISO 14230-3 option numbers; whether the 02E answers them is unknown |
 | Trouble codes | `18 02 FF 00` | 16-bit code = VAG 5-digit fault number; status bits 6..5 storage state (not stored / stored-not-present / pending / present), bit 7 warning lamp, bit 4 readiness; bits 3..0 raw | KWP2000 status layout as rnd-ash/ecu_diagnostics decodes it (see [`PRIOR-ART.md`](PRIOR-ART.md)); community confidence |
-| Measuring groups | `21 <n>` | 3-byte cells `(formula, a, b)`, scaled with the shared VAG formula table (`opentune_core::protocol::vagmeas`, the six formulas OpenHaldex-C6 checked on a Gen4); any other formula stays raw | formulas community confidence; **meanings: none** |
+| Measuring groups | `21 <n>` | 3-byte cells `(formula, a, b)`, scaled with the shared VAG formula table (`opentune_core::protocol::vagmeas`, the six formulas OpenHaldex-C6 checked on a Gen4); any other formula stays raw | formulas community confidence; **meanings: group 019 (fluid temperature) only** |
 
 Each identification option is optional: a refused one is listed and the
 others still decode. The coding value is **not** extracted — where it sits in
 the `0x9B` record is not publicly documented, so the extra bytes are shown
 raw.
 
-### Measuring groups: meanings are parked
+### Measuring groups: one documented meaning, the rest parked
 
-Which DQ250 group carries clutch pressures, temperatures or gear state is
-deliberately **not** encoded: there is no licence-compatible public source and
-no capture from a real 02E yet, and the owner parked the question until one
-exists. Every cell is therefore reported as `group`, 0-based `cell`, formula,
-`a`, `b`, the formula-scaled value (or raw) and state **`unconfirmed`**.
+One measuring-group meaning is encoded, and only one, because only one has a
+licence-compatible public source: the **Ross-Tech VCDS wiki** 02E page names
+**group 019** as the transmission fluid (ATF / hydraulic oil) temperature
+("Fluid Temperature 30...100 °C, see Measuring Blocks, Group 019"). That is a
+documented meaning (re-expressed, no proprietary label file), so
+`vag-dq250-02e.json` labels group 019 cell 0 and `opentune dsg groups` shows it
+with state `from-definition`. The meaning is documented but not cross-checked
+against a real 02E read - group 019 was not in the owner's 2026-11-30 sweep,
+which truncated at group 13.
 
-The hook for adding meanings later is data, not code: a `kwp_measuring_block`
+**Everything else stays `unconfirmed`.** The owner's on-car sweep
+(groups 1-13, 30-32, 80-81, 90-93) decodes to plausible physical values with
+the shared formula table - a ~14.5 V supply cell in group 5, ~0.2-1.0 A
+solenoid-current cells in groups 6/7/30-32, torque-shaped cells in groups
+11/12, an ASCII mechatronic version string ("TFK-030 ...") in group 80 - but
+**no licence-compatible public source documents which 02E KWP `0x21` group/cell
+carries which of these**, and a plausible value is not proof of a label. The
+only detailed group maps found are community posts whose encoding (signed
+16-bit `0.01 bar` pressures) is the UDS / ODIS "advanced measuring values"
+readout of newer units, not this unit's 3-byte KWP cells, so they do not apply.
+Each such cell is therefore reported as `group`, 0-based `cell`, formula, `a`,
+`b`, the formula-scaled value (or raw) and state **`unconfirmed`**.
+
+The hook for adding more meanings is data, not code: another `kwp_measuring_block`
 entry in `live[]` of [`ctrldefs/vag-dq250-02e.json`](../ctrldefs/vag-dq250-02e.json)
 (format in [`CONTROLLER-DEFS.md`](CONTROLLER-DEFS.md#live)) labels that
-`(group, cell)`, which `opentune dsg groups` then shows with state
-`from-definition` and the definition id. `--ctrldefs <dir>` points at another
-definition directory (e.g. a private one built from your own capture). Its
-`live[]` is empty today, and a test keeps it empty until a capture backs an
-entry. `--count`/`--interval-ms` repeat the read (the TP2.0 keep-alive holds
-the channel between samples) to record a capture with `--json`.
+`(group, cell)` - **add one only with a public source for the meaning.**
+`--ctrldefs <dir>` points at another definition directory (e.g. a private one
+built from your own capture). `--count`/`--interval-ms` repeat the read (the
+TP2.0 keep-alive holds the channel between samples) to record a capture with
+`--json`.
 
 ### Validation
 
@@ -224,6 +240,9 @@ decoded for DSG yet.
   formulas (from a Haldex Gen4; reused for the 02E read, unconfirmed there).
 - [rnd-ash/ecu_diagnostics](https://github.com/rnd-ash/ecu_diagnostics) — the
   KWP2000 DTC status-byte layout (storage state, warning lamp, readiness).
+- [Ross-Tech VCDS wiki — 6-Speed DSG (02E)](https://wiki.ross-tech.com/wiki/index.php/6-Speed_Direct_Shift_Gearbox_(DSG/02E))
+  (facts, re-expressed) — measuring block group 019 = transmission fluid
+  temperature. No proprietary label file (VCDS/ODIS `.clb`/`.lbl`) was copied.
 - [dspl1236/vag-tcu-tools](https://github.com/dspl1236/vag-tcu-tools) (MIT) —
   DQ381 CRC-32 (earlier work), FRF method `0x11` for DQ200/DQ250/DL382.
 - The 02E layout, checksum and maps: OpenTune's own analysis of real reads.
