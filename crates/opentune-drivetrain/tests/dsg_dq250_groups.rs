@@ -8,15 +8,17 @@
 //! * the shared VAG formula table decodes the real cells to the right physical
 //!   values (supply voltage, solenoid currents, torque-shaped cells, a raw
 //!   ASCII version string), and
-//! * those captured cells stay **`unconfirmed`**: no licence-compatible public
-//!   source documents which 02E KWP `0x21` group/cell carries which value, and
-//!   a plausible decoded value is not proof of a label.
+//! * the measuring-block meanings from Skoda SSP 094 (pp.23-27) attach to the
+//!   cells the SSP documents, while groups the SSP does not cover (e.g. 6 and
+//!   30) stay **`unconfirmed`** - a plausible decoded value is not proof of a
+//!   label. Several captured decodes corroborate the SSP labels: group 11
+//!   cell 1 decodes to -600 Nm, the SSP's nominal-K1-torque range endpoint.
 //!
-//! The one meaning the definition *does* carry - group 019 cell 0, the
-//! transmission fluid temperature, from the Ross-Tech VCDS wiki - is checked
-//! separately with a representative record built from the shared `0x1A`
-//! temperature formula, because group 019 was not in the captured sweep (it
-//! truncated at group 13).
+//! Group 019 cell 0 (transmission fluid temperature) remains the Ross-Tech VCDS
+//! wiki anchor and is checked separately with a representative record built from
+//! the shared `0x1A` temperature formula, because group 019 was not in the
+//! captured sweep (it truncated at group 13). The SSP labels are
+//! documentation-sourced, not hardware-validated.
 use opentune_drivetrain::ctrldef::ControllerDef;
 use opentune_drivetrain::dsg::{decode_group, GroupLabels, MeaningState};
 use std::path::Path;
@@ -89,14 +91,31 @@ fn captured_cells_decode_but_stay_unconfirmed() {
     assert_eq!(g80.cells[0].formula, 0x5F);
     assert_eq!(g80.cells[0].value, None);
 
-    // Every captured cell above is left unconfirmed and carries no meaning:
-    // the definition names none of these groups.
-    for g in [&g5, &g6, &g11, &g30, &g80] {
+    // With the SSP 094 labels in the definition, the captured groups split:
+    // group 11 is fully documented (its cell 1 = nominal K1 torque matches the
+    // captured -600 Nm), group 5 cell 1 (starter enable) and group 80 cell 0
+    // (identification string) are documented, while groups 6 and 30 - which the
+    // SSP does not cover - stay fully unconfirmed. The decoded physical values
+    // above are unchanged; only the attached meanings are.
+    assert_eq!(g11.cells[1].state, MeaningState::FromDefinition);
+    assert_eq!(
+        g11.cells[1].meaning.as_ref().unwrap().name,
+        "Nominal torque of clutch K1"
+    );
+    assert_eq!(g5.cells[1].state, MeaningState::FromDefinition);
+    assert!(
+        [&g5.cells[0], &g5.cells[2], &g5.cells[3]]
+            .iter()
+            .all(|c| c.state == MeaningState::Unconfirmed),
+        "group 5 supply-voltage cells stay unconfirmed (SSP documents only cell 1)"
+    );
+    assert_eq!(g80.cells[0].state, MeaningState::FromDefinition);
+    for g in [&g6, &g30] {
         assert!(
             g.cells
                 .iter()
                 .all(|c| c.state == MeaningState::Unconfirmed && c.meaning.is_none()),
-            "group {} should be fully unconfirmed",
+            "group {} is not covered by the SSP and stays unconfirmed",
             g.group
         );
     }
@@ -121,8 +140,62 @@ fn group_019_cell_0_is_labelled_fluid_temperature() {
     assert_eq!(m.unit, "\u{B0}C");
     assert_eq!(m.source, "vag-dq250-02e");
 
-    // Any other cell of group 019 is still unconfirmed - only cell 0 is sourced.
-    let g2 = decode_group(19, &rec("1A00501A0055"), &labels);
-    assert_eq!(g2.cells[1].state, MeaningState::Unconfirmed);
-    assert!(g2.cells[1].meaning.is_none());
+    // Group 019 cells 1-2 are now labelled from SSP 094 (control-unit and
+    // multi-plate clutch oil temperature); cell 3 is not documented by the SSP
+    // and stays unconfirmed.
+    let g2 = decode_group(19, &rec("1A00501A00551A00501A0050"), &labels);
+    assert_eq!(g2.cells[1].state, MeaningState::FromDefinition);
+    assert_eq!(
+        g2.cells[1].meaning.as_ref().unwrap().name,
+        "Control unit temperature (G510)"
+    );
+    assert_eq!(g2.cells[3].state, MeaningState::Unconfirmed);
+    assert!(g2.cells[3].meaning.is_none());
+}
+
+#[test]
+fn ssp094_group_labels_attach_and_stay_honest() {
+    let labels = labels();
+
+    // Representative SSP-sourced labels with their units.
+    assert_eq!(
+        labels.get(11, 3).unwrap().name,
+        "Actual clutch 1 pressure (G193)"
+    );
+    assert_eq!(labels.get(11, 3).unwrap().unit, "bar");
+    assert_eq!(labels.get(12, 3).unwrap().unit, "bar");
+    assert_eq!(labels.get(1, 3).unwrap().unit, "km/h");
+    assert_eq!(labels.get(16, 0).unwrap().unit, "mm");
+
+    // Fault snapshots are named as at-fault (not live) and the two banks differ.
+    assert_eq!(
+        labels.get(105, 0).unwrap().name,
+        "Clutch K1 pressure (last fault)"
+    );
+    assert_eq!(
+        labels.get(107, 0).unwrap().name,
+        "Clutch K1 pressure (2nd-last fault)"
+    );
+    assert!(labels.get(90, 0).unwrap().notes.contains("snapshot"));
+
+    // Anti-mislabel: 093.3 is the main-pressure valve CURRENT (A), not pressure.
+    assert_eq!(
+        labels.get(93, 2).unwrap().name,
+        "Main-pressure valve current N217 (last fault)"
+    );
+    assert_eq!(labels.get(93, 2).unwrap().unit, "A");
+    // Raw fork-actuator snapshots carry no unit.
+    assert!(labels.get(92, 0).unwrap().unit.is_empty());
+    // Oil-temperature time bins: unit deliberately left unstated; the max is degC.
+    assert!(labels.get(140, 0).unwrap().unit.is_empty());
+    assert_eq!(labels.get(141, 2).unwrap().unit, "\u{B0}C");
+
+    // Deliberately NOT labelled: group-level-only identification blocks
+    // (81/82/84) and undocumented live cells (group 5 voltage, group 19 cell 3).
+    for (g, c) in [(81u8, 0u8), (82, 0), (84, 0), (5, 2), (19, 3)] {
+        assert!(
+            labels.get(g, c).is_none(),
+            "group {g} cell {c} must stay unlabeled"
+        );
+    }
 }

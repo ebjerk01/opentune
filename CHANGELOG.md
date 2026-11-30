@@ -31,6 +31,16 @@ section (alpha/bench builds) until they are vehicle-tested.
   OpenTune hardware capture; group 1 stays the only real-capture anchor.
   Ferron's "group 003" is not shown in the PDF and was not added; groups
   011/012 have no public per-cell breakdown and stay unlabeled.
+- **DQ250 (02E DSG) measuring-block group labels from Škoda SSP 094** — the 02E
+  KWP `0x21` group/cell meanings documented in the factory Self-Study Programme
+  (pp. 23-27, every row PDF-verified): ~30 groups of live values (speeds, clutch
+  torques/currents/pressures, selector-fork travel, temperatures, gear state),
+  identification/counter/history blocks (54, 64, 80, 109, 140, 141) and the two
+  fault-environment snapshots (90-93/104/105/110 and 94-97/106/107/111), added
+  to `ctrldefs/vag-dq250-02e.json` (97 cells). Documentation-sourced, not
+  hardware-validated; group 019 cell 0 keeps its Ross-Tech provenance. Rows the
+  SSP does not print (group-level-only ID blocks 81/82/84, K1/K2 slip, a
+  separate line pressure) are deliberately left `unconfirmed`.
 - **Crate restructure** — the ~55 single-purpose crates consolidated into ~37
   domain crates (aftermarket, telemetry, data, flashing, definitions, diag,
   containers, security, drivetrain). Internal reorganisation; no behaviour
