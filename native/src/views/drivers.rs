@@ -794,6 +794,82 @@ fn report(ui: &mut Ui, t: &Tokens, args: &ProbeArgs, r: &Result<ProbeReport, Str
     });
 }
 
+/// Operating systems a driver-install note is written for.
+#[derive(Clone, Copy)]
+enum Os {
+    Linux,
+    Windows,
+    Mac,
+}
+impl Os {
+    fn label(self) -> &'static str {
+        match self {
+            Os::Linux => "Linux",
+            Os::Windows => "Windows",
+            Os::Mac => "macOS",
+        }
+    }
+}
+
+/// One per-OS driver-install note for an adapter.
+struct OsInstall {
+    os: Os,
+    note: &'static str,
+    cmd: Option<&'static str>,
+}
+
+/// How to install / set up the host driver for a registry id, per OS. Mirrors
+/// the "Adapter Matrix" guide page and `docs/CHEAP-INTERFACES.md`; serial
+/// adapters on Linux are in-kernel (nothing to install), so only the cases that
+/// need a step have one.
+fn os_install(id: &str) -> &'static [OsInstall] {
+    use Os::*;
+    match id {
+        "openport2" => &[
+            OsInstall { os: Linux, note: "Enumerates as /dev/ttyACM0 (in-kernel CDC-ACM) - no driver. Join dialout for access.", cmd: Some("sudo usermod -aG dialout $USER") },
+            OsInstall { os: Windows, note: "The clone enumerates as a generic USB Serial Device (COMx) - no driver. A genuine Tactrix needs Tactrix's own driver.", cmd: None },
+            OsInstall { os: Mac, note: "CDC-ACM as /dev/cu.usbmodem* - no driver.", cmd: None },
+        ],
+        "socketcan" => &[
+            OsInstall { os: Linux, note: "Linux-only. Bring the CAN interface up, then point OpenTune at it.", cmd: Some("sudo ip link set can0 up type can bitrate 500000") },
+        ],
+        "slcan" => &[
+            OsInstall { os: Linux, note: "A CANable/CANtact on slcan firmware is a plain CDC serial port - no slcand bridge.", cmd: Some("opentune identify --driver slcan --port /dev/ttyACM0 --opt bitrate=500000") },
+            OsInstall { os: Windows, note: "Appears as a COM port (CDC serial) - no driver.", cmd: None },
+            OsInstall { os: Mac, note: "CDC serial, /dev/cu.usbmodem* - no driver.", cmd: None },
+        ],
+        "gsusb" => &[
+            OsInstall { os: Linux, note: "candleLight firmware binds the in-kernel gs_usb driver natively - no setup.", cmd: None },
+            OsInstall { os: Windows, note: "Bind the generic WinUSB driver with Zadig (zadig.akeo.ie) before the driver can claim it.", cmd: None },
+            OsInstall { os: Mac, note: "No gs_usb on macOS - use an slcan CANable instead.", cmd: None },
+        ],
+        "j2534" => &[
+            OsInstall { os: Windows, note: "Windows-only. Install the VCI's own PassThru driver package; OpenTune loads the registered DLL. CAN-FD/DoIP only on newer VCIs.", cmd: None },
+            OsInstall { os: Linux, note: "No official Linux J2534 - use socketcan / gsusb / slcan instead.", cmd: None },
+        ],
+        "elm327obd" | "elm327" => &[
+            OsInstall { os: Linux, note: "CH340 binds ch341, FTDI binds ftdi_sio - both in-kernel.", cmd: None },
+            OsInstall { os: Windows, note: "Install the chip's VCP driver (CH340 or FTDI) for a COM port.", cmd: None },
+            OsInstall { os: Mac, note: "FTDI works out of the box; CH340 needs its macOS VCP driver.", cmd: None },
+        ],
+        "elm327net" => &[
+            OsInstall { os: Linux, note: "WiFi dongles serve a TCP socket (e.g. 192.168.0.10:35000); Bluetooth ones pair as an RFCOMM serial device. No kernel driver.", cmd: None },
+        ],
+        "kkl" => &[
+            OsInstall { os: Linux, note: "A dumb FTDI/CH340 + K-line shifter - binds ftdi_sio or ch341. OpenTune does the init itself.", cmd: None },
+            OsInstall { os: Windows, note: "Install the FTDI or CH340 VCP driver. Prefer a genuine FTDI (counterfeit-FTDI cables have been bricked by vendor updates).", cmd: None },
+            OsInstall { os: Mac, note: "FTDI out of the box; CH340 needs its VCP driver.", cmd: None },
+        ],
+        "isotp-ble" => &[
+            OsInstall { os: Linux, note: "Needs the driver crate's btleplug build feature; BLE via BlueZ. ISO-TP on four fixed id pairs only.", cmd: None },
+        ],
+        "doip" => &[
+            OsInstall { os: Linux, note: "No device driver - an Ethernet / activation-line connection to the vehicle's DoIP entity.", cmd: None },
+        ],
+        _ => &[],
+    }
+}
+
 /// Card columns for a content width (cards are at least `MIN_CARD` wide).
 const MIN_CARD: f32 = 300.0;
 fn columns(width: f32, gap: f32) -> usize {
@@ -872,6 +948,34 @@ fn card(ui: &mut Ui, t: &Tokens, w: f32, id: &str, name: &str, d: Option<&Driver
                         .small()
                         .color(t.fg_faint),
                 );
+            }
+            let steps = os_install(id);
+            if !steps.is_empty() {
+                egui::CollapsingHeader::new(RichText::new("Driver install").color(t.accent))
+                    .id_salt(("driver-install", id))
+                    .show(ui, |ui| {
+                        ui.spacing_mut().item_spacing.y = 3.0;
+                        for s in steps {
+                            ui.label(
+                                RichText::new(s.os.label())
+                                    .font(font(UI_MEDIUM, 11.0))
+                                    .color(t.fg_faint),
+                            );
+                            ui.add(
+                                Label::new(RichText::new(s.note).small().color(t.fg_dim)).wrap(),
+                            );
+                            if let Some(cmd) = s.cmd {
+                                ui.add(
+                                    Label::new(
+                                        RichText::new(cmd)
+                                            .font(font(MONO_MEDIUM, 11.0))
+                                            .color(t.fg),
+                                    )
+                                    .wrap(),
+                                );
+                            }
+                        }
+                    });
             }
         });
     pick
