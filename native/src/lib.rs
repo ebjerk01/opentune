@@ -9,6 +9,7 @@
 mod adapters;
 mod app;
 mod bench;
+mod carsel;
 mod hex;
 pub mod host;
 mod hublink;

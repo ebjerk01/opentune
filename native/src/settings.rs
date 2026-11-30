@@ -45,6 +45,15 @@ pub struct AdapterSettings {
     pub baud: u32,
 }
 
+/// The vehicle / ECU the user picked as "my car" (the top bar's vehicle
+/// select). Persisted the same way as [`AdapterSettings`].
+#[derive(Clone, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default)]
+pub struct VehicleSettings {
+    /// Id of a unit in the `database/units` catalog (empty = none selected).
+    pub unit_id: String,
+}
+
 /// Pane splits of the Flash dump view, as fractions of the available space.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
 #[serde(default)]
@@ -83,6 +92,8 @@ pub struct Settings {
     /// Send diagnostics (off; the public app has no upload target).
     pub telemetry: bool,
     pub adapter: AdapterSettings,
+    /// The user's "My vehicle" selection (global, like the adapter).
+    pub vehicle: VehicleSettings,
     pub panes: Panes,
     /// Last opened dump and definition, reopened on start.
     pub last_file: Option<String>,
@@ -97,6 +108,7 @@ impl Default for Settings {
             bsl_baud: 38400,
             telemetry: false,
             adapter: AdapterSettings::default(),
+            vehicle: VehicleSettings::default(),
             panes: Panes::default(),
             last_file: None,
             last_def: None,
