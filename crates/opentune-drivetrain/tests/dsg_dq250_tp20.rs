@@ -180,10 +180,11 @@ fn ctrldef_channel_matches_the_engine() {
     assert_eq!(tp.session, Some(KWP_SESSION));
     assert_eq!(tp.identification.as_deref(), Some("1A9B"));
     // Group 019 cell 0 (transmission fluid temperature) is the Ross-Tech VCDS
-    // wiki anchor; the rest of the measuring-block meanings come from Skoda
-    // SSP 094 (pp.23-27). Cells the SSP does not print stay unlabeled.
+    // wiki anchor; the SSP 094 labels (pp.23-27) and the lower-provenance
+    // community-02e tier (48 cells for the groups the SSP does not break down)
+    // make up the rest. Cells no public source covers stay unlabeled.
     let labels = GroupLabels::from_ctrldef(&def);
-    assert_eq!(labels.len(), 98);
+    assert_eq!(labels.len(), 146);
     let fluid = labels.get(19, 0).expect("group 019 cell 0 label");
     assert_eq!(fluid.name, "Transmission fluid temperature");
     assert_eq!(fluid.unit, "\u{B0}C");
@@ -201,12 +202,22 @@ fn ctrldef_channel_matches_the_engine() {
         labels.get(140, 0).expect("140.1").unit.is_empty(),
         "oil-temp time unit left unstated"
     );
-    // Cells the SSP does not document stay unlabeled: the group 5 supply-voltage
-    // cells and all of group 6 (clutch currents) from the owner's capture, and
-    // group 19 cell 3.
+    // Cells undocumented by the SSP but seen in the owner's capture (group 5
+    // supply voltage, all of group 6, group 19 cell 3) are now the
+    // lower-provenance community-02e tier, carrying its marker.
+    for (g, c) in [(5u8, 2u8), (6, 1), (19, 3)] {
+        assert!(
+            labels
+                .get(g, c)
+                .is_some_and(|m| m.notes.contains("community-02e tier")),
+            "group {g} cell {c} is a community-02e label"
+        );
+    }
+    // A group no public source covers (30) and a vacant cell (041.2) stay
+    // unlabeled.
     assert!(
-        labels.get(5, 2).is_none() && labels.get(6, 1).is_none() && labels.get(19, 3).is_none(),
-        "undocumented captured cells stay unlabeled"
+        labels.get(30, 0).is_none() && labels.get(41, 2).is_none(),
+        "cells no source covers stay unlabeled"
     );
 
     // The hook: a definition's kwp_measuring_block entry labels its cell.
