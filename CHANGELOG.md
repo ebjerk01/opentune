@@ -24,6 +24,30 @@ section (alpha/bench builds) until they are vehicle-tested.
   values are unchanged; no other formula byte is affected.
 
 ### Added
+- **Mercedes-Benz W210 / W211 diesel ECU identification profiles.** OpenTune
+  now recognises these ECUs by Bosch and Mercedes part number (identify-first;
+  no read/flash claims beyond honest capability flags):
+  - **W211 Bosch EDC16C2 (CR3)** - new identification `ecudef`
+    `bosch-edc16c2-mercedes-ident` and database unit `bosch-edc16c2-mercedes`
+    for OM646.961 (E220 CDI), OM647.961 (E270 CDI) and OM648.961 (E320 CDI),
+    with the documented Bosch<->Mercedes assembly pairs, the CR3.11/3.12/3.23
+    labels, processor MPC5xx (MPC556/563 - exact device disputed) and external
+    flash AM29BL802CB (~1 MiB). **identify = yes; checksum = unverified**
+    (left null - the edc16 verifier is validated only on BMW EDC16C35 / Kia
+    EDC16C39, so Mercedes CR3 needs an owner dump); **read** documented over
+    K-line KWP2000 (cal) and bench/BDM (full), **not implemented in-tool**;
+    **map-tune not implemented**.
+  - **W210 Bosch EDC15C6** - the existing `bosch-edc15c6` definition now
+    carries the W210 OM611/612/613 CDI part numbers (E200/E220/E270/E320 CDI)
+    and software `1037351207`, so W210 units are matched by part number;
+    checksum stays the existing `edc15c6` Mercedes engine (edc15.rs).
+  - **Early OM611 EDC15C0/C5** - new SEPARATE identification `ecudef`
+    `bosch-edc15c0-mercedes-ident` (C0/C5 are aliases for the early 512 KiB /
+    AM29F400BT CR1 platform). **checksum deliberately left null** - the
+    edc15c6 1 MiB checksum is not auto-extended to these 512 KiB images.
+
+  Part numbers are restated from public Bosch / parts-catalogue sources; no
+  commercial-tool data is used.
 - **Shared VAG `1A 9B` identification parser**
   (`opentune-core::protocol::vagident`). `parse_vag_9b()` decodes the generic
   VAG `readEcuIdentification 0x9B` long-identification record into structured

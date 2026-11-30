@@ -1,0 +1,45 @@
+{
+  "id": "bosch-edc16c2-mercedes-ident",
+  "name": "Bosch EDC16C2 (Mercedes W211 CDI, CR3 - identification)",
+  "maker": "Bosch",
+  "provenance": {
+    "sources": [
+      "Bosch public ECU replacement catalog (bosch-repair-service.com): EDC16C2 Bosch order number to Mercedes 'vehicle manufacturer' part-number cross-reference for Mercedes W211 E200/E220/E270/E320 CDI, restated as facts",
+      "public parts, repair and ECU-identification listings (eps-elektronik.com, worldecu.com, b-parts.com, ecudiag.es, centralinemotore.com, ecufile.net): engine code, software number and on-board components (processor flash, external flash, serial EEPROM), restated as facts; no commercial-tool data used",
+      "Mercedes-Benz WIS service document GF07.16-P-0001IC (public mirror): OM647/OM648 are the common-rail 'CDI 3' generation",
+      "AMD/Spansion Am29BL802C data sheet: 512 K x 16 (1 MiB) external flash, bottom-boot (CB) sector map",
+      "NXP/Freescale MPC561/563 reference manual: the PowerPC MPC5xx core family and its background-debug-mode (BDM) development port",
+      "ISO 14230 (KWP2000 over K-line) public family facts"
+    ],
+    "license": "GPL-3.0-or-later",
+    "evidence": "implemented"
+  },
+  "family": "EDC16",
+  "notes": "IDENTIFICATION ONLY. Mercedes-Benz W211 diesels use the Bosch EDC16C2, the Mercedes common-rail 'CR3' generation: OM646.961 (E220 CDI; the E200 CDI shares the 2.2 OM646), OM647.961 (E270 CDI) and OM648.961 (E320 CDI, 3.2 inline-six; the 3.0 OM642 E280/E320 is a DIFFERENT ECU, EDC16CP31, not this profile). Capability flags: identify = yes, by Bosch order number, Mercedes part number or CR3 software number. checksum = UNVERIFIED, left null on purpose: OpenTune's edc16 verifier is validated only on BMW EDC16C35 and Kia EDC16C39 (MPC562) images, so Mercedes CR3 coverage is unconfirmed - run it offline on an owner-authorised CR3 original before trusting it; do not claim coverage here. read = documented over K-line KWP2000 (a calibration region of roughly 512 KB) and in full on the bench via the MPC5xx background-debug mode; OpenTune implements NEITHER - no read or flash routine ships for this ECU. map-tune = not implemented (no maps). Hardware: processor is an MPC5xx (reported as MPC556 or MPC563; the exact device is DISPUTED between sources and left unknown), external program flash an AMD/Spansion AM29BL802CB (512 K x 16 = about 1 MiB), plus an ST 95160 (or 95320 on some E320 assemblies) serial EEPROM. Individual units carry finer Mercedes labels CR3.11 / CR3.12 / CR3.23. Diagnostics are KWP2000 (ISO 14230) on the W211 CDI3 K-line; later production moved engine diagnostics to CAN. The tx_id (K-line ECU address), flash_size and regions are EDC16/EDC15-family placeholders - confirm per software variant before any read.",
+  "protocol": "iso14230_kline",
+  "diag_layer": "kwp2000",
+  "bitrate": 10400,
+  "tx_id": 18,
+  "rx_id": 0,
+  "flash_size": 1048576,
+  "regions": [
+    {
+      "name": "full",
+      "region": { "address": 0, "length": 1048576 },
+      "writable": false
+    }
+  ],
+  "checksum": null,
+  "seedkey": null,
+  "full_read": "bench_boot",
+  "identify": {
+    "part_numbers": [
+      "0281010829", "0281011011", "0281011071", "0281011072", "0281011250",
+      "0281011328", "0281011332", "0281011346", "0281011350", "0281011698", "0281011924",
+      "A6461530279", "A6461530879", "A6461531579", "A6461502279", "A6461534179",
+      "A6471530579", "A6471530779",
+      "A6481530679", "A6481531479", "A6481500179"
+    ],
+    "sw_numbers": ["1037366551", "1037366547", "1037366544", "1037369410"]
+  }
+}

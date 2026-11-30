@@ -7,7 +7,8 @@
       "own reference stock/tuned reads (not committed): maps diff-derived and structure-checked - see docs/MAP-LIBRARY.md",
       "clean-room checksum derivation on own reads - see docs/BOSCH-CHECKSUM.md",
       "ISO 14230-4 (KWP2000 over K-line) public family facts",
-      "own-unit K-line identify (1A 86) + own-dump analysis: five-baud wake at 0x12 (key bytes EF 8F), W4 window, keyless identify, both request length forms accepted - see docs/DRIVERS.md section 3l"
+      "own-unit K-line identify (1A 86) + own-dump analysis: five-baud wake at 0x12 (key bytes EF 8F), W4 window, keyless identify, both request length forms accepted - see docs/DRIVERS.md section 3l",
+      "W210 OM611/612/613 CDI Bosch<->Mercedes part-number and CR2.11/EDC15C6-4.11/EDC15C6-4.15 cross-references restated as facts from the Bosch public ECU catalog and public parts/repair listings (worldecu.com, b-parts.com, ecudiag.es, centralinemotore.com, ecufile.net); the E320 CDI software 1037351207 is the same software OpenTune's own C49 checksum regression already covers"
     ],
     "license": "GPL-3.0-or-later",
     "evidence": "real-image-tested"
@@ -421,8 +422,11 @@
     }
   ],
   "identify": {
-    "part_numbers": [],
-    "sw_numbers": ["1037351686", "1037351637", "1037351736", "1037351737", "1037351289"]
+    "part_numbers": [
+      "0281010041", "0281010855", "0281010544", "0281010068",
+      "A0245452832", "A6111532979", "A6121534079", "A6131530279", "A0255455632"
+    ],
+    "sw_numbers": ["1037351686", "1037351637", "1037351736", "1037351737", "1037351289", "1037351207"]
   },
   "checksum": "edc15c6",
   "seedkey": null,
