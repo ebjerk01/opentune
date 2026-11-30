@@ -55,6 +55,12 @@ a fresh clone builds the APK without a separate wrapper-bootstrap step. The
 wrapper jar was materialised with `gradle wrapper --gradle-version 8.9`; to move
 to a newer Gradle, re-run that with the new version and commit the result.
 
+**JDK: build with a JDK 17–21.** CI uses Temurin 17, and AGP 8.5.2 / Gradle 8.9
+run on 17–21. A newer JDK (e.g. **25**) is **rejected** — the build fails fast
+with a bare version string as the error (`What went wrong: 25.0.5.1`). If your
+default `java` is newer, point Gradle at a 17–21 JDK, e.g.
+`JAVA_HOME=/usr/lib/jvm/java-21-openjdk-amd64 ./gradlew assembleDebug`.
+
 ## Build status (honest)
 
 - `crates/opentune-ffi` **compiles, tests and generates Kotlin bindings** on a
