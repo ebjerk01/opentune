@@ -1,0 +1,124 @@
+{
+  "id": "bosch-edc16c34-psa",
+  "kind": "ecu",
+  "maker": "Bosch",
+  "family": "EDC16",
+  "name": "Bosch EDC16C34 (PSA Peugeot / Citroen HDi)",
+  "aliases": [
+    "EDC16C34",
+    "EDC16 C34"
+  ],
+  "cpu": "Freescale MPC56x family",
+  "flash_kib": null,
+  "eeprom": null,
+  "bus": [
+    "can",
+    "kline"
+  ],
+  "protocols": [
+    "kwp2000",
+    "uds"
+  ],
+  "read_methods": {
+    "obd": "unknown",
+    "bench": false,
+    "boot": false,
+    "notes": "Bosch EDC16C34 is a PSA (Peugeot/Citroen) HDi EDC16 variant on the DV4/DV6 (1.4/1.6 HDi) and DW10/DW12 (2.0/2.2 HDi) engines; public retailer and OpenTune catalog listings tie it to the 206/307/407 and C4/Berlingo. OpenTune's catalog places the EDC16/EDC17 HDi cars on CAN diagnostic address 0x7E0 (UDS/KWP2000 over ISO-TP); some entries report KWP (K-line) for this ECU. No public source cited here gives a connector pinout, a complete-read-over-OBD capability, or a board-level boot route for this variant, so the pinout, OBD read/write and boot are all left unknown. The checksum is the brand-independent EDC16 (MPC56x) algorithm."
+  },
+  "checksum": "edc16",
+  "ecudef": null,
+  "vehicles": [
+    {
+      "make": "Peugeot",
+      "model": "206",
+      "engine": "1.4 HDi (DV4)",
+      "years": "2004-2009"
+    },
+    {
+      "make": "Peugeot",
+      "model": "307",
+      "engine": "1.6 HDi (DV6)",
+      "years": "2004-2008"
+    },
+    {
+      "make": "Peugeot",
+      "model": "407",
+      "engine": "1.6 / 2.0 HDi (DV6 / DW10)",
+      "years": "2004-2010"
+    },
+    {
+      "make": "Citroen",
+      "model": "C4",
+      "engine": "1.6 HDi (DV6)",
+      "years": "2004-2010"
+    },
+    {
+      "make": "Citroen",
+      "model": "Berlingo / Peugeot Partner",
+      "engine": "1.6 HDi (DV6)",
+      "years": "2005-2011"
+    }
+  ],
+  "part_number_examples": [
+    "0281010707",
+    "0281013332",
+    "0281011225",
+    "0281013869"
+  ],
+  "notes": "PSA (Peugeot/Citroen) 1.4-2.0 HDi diesel ECU (EDC16C34). No public connector pinout is cited here, so no wiring diagram is produced for this unit; the access profile records the diagnostic channel only. PSA/Bosch numbers (e.g. the 0281xxxxxx Bosch HW and 96xxxxxxxx PSA part) encode supplier/supersession, not the engine. OpenTune's catalog treats the EDC15C2 -> EDC16C34 -> EDC17 mapping as a candidate set, not a resolved part match. OpenTune's edc16 checksum is the EDC16 (MPC56x) family algorithm; validate per software variant before trusting a correction.",
+  "connectors": [],
+  "bench": null,
+  "pinout_confidence": null,
+  "safety_note": null,
+  "sources": [
+    {
+      "title": "OpenTune vehicle catalog: PSA diesel (engine-to-ECU candidate mapping, EDC16C34, CAN 0x7E0)",
+      "url": "https://github.com/ebjerk01/opentune/blob/main/catalog/manual/manual-psa-diesel.json"
+    },
+    {
+      "title": "autotech24.eu: Citroen/Peugeot Bosch EDC16C34 ECU (1.6 HDi DV6, C4/307/407 application and part cross-reference)",
+      "url": "https://www.autotech24.eu/ecu-citroen-peugeot-bosch-edc16c34-0281013332-9664257580/"
+    }
+  ],
+  "access": {
+    "obd": {
+      "mode": "unknown",
+      "protocol": "OpenTune's catalog places the EDC16/EDC17 HDi cars on CAN diagnostic address 0x7E0 (UDS / KWP2000 over ISO-TP); some public entries report KWP (K-line) for the EDC16C34, and early EDC15C2 HDi cars are K-line only.",
+      "notes": "The catalog establishes the diagnostic channel but does not state whether a complete flash read, or programming, is available over OBD for this variant, so the read/write capability is left unknown rather than guessed. OpenTune ships no OEM key.",
+      "confidence": "community",
+      "sources": [
+        0
+      ]
+    },
+    "bench": {
+      "possible": "unknown",
+      "how": "No public source cited here gives the connector pinout (power, ground, K-line or CAN pins) for this unit, so a bench connection cannot be specified. The unit uses a Bosch EDC16-family connector.",
+      "confidence": "unverified",
+      "sources": [
+        0
+      ]
+    },
+    "boot": {
+      "possible": "unknown",
+      "entry": "unknown",
+      "mcu_mode": null,
+      "points": [],
+      "reset_timing": null,
+      "reachable": "unknown",
+      "notes": "No cited public source documents a board-level boot or serial-programming route for this unit. The Freescale MPC56x core has a background-debug (BDM) development port, but its board access (pad locations, reset timing) is not established by a public source here.",
+      "confidence": "unverified",
+      "sources": [
+        0
+      ]
+    },
+    "security": {
+      "diag_read": "unknown",
+      "flash_write": "unknown",
+      "notes": "No cited public source states the access requirement for a complete diagnostic read or for programming this variant. OpenTune ships no OEM key.",
+      "confidence": "unverified",
+      "sources": [
+        0
+      ]
+    }
+  }
+}

@@ -1,0 +1,219 @@
+{
+  "id": "bosch-edc16c39-fiat",
+  "kind": "ecu",
+  "maker": "Bosch",
+  "family": "EDC16",
+  "name": "Bosch EDC16C39 (Alfa Romeo / Fiat / Lancia 1.9-2.4 JTD)",
+  "aliases": [
+    "EDC16C39",
+    "EDC16 C39"
+  ],
+  "cpu": "Freescale MPC56x family",
+  "flash_kib": null,
+  "eeprom": null,
+  "bus": [
+    "can",
+    "kline"
+  ],
+  "protocols": [
+    "kwp2000",
+    "uds"
+  ],
+  "read_methods": {
+    "obd": "unknown",
+    "bench": true,
+    "boot": false,
+    "notes": "OpenTune's public catalog maps the Fiat/Alfa/Lancia 1.9-2.4 JTD (Multijet) to a candidate Bosch EDC16C39 set (between the earlier EDC15C7 and later EDC17C49/C69) on CAN diagnostic address 0x7E0 (UDS/KWP2000 over ISO-TP). The ecupinouts bench drawing for EDC16C39 gives +12 V, ground and K-line on the Bosch 154-pin (60+94) connector, plus two GPT programming-mode lines. No cited public source here establishes a complete flash read over OBD or a board-level boot route, so both are left unknown; a full original read may need a bench or boot tool. The checksum is the brand-independent EDC16 (MPC56x) algorithm."
+  },
+  "checksum": "edc16",
+  "ecudef": null,
+  "vehicles": [
+    {
+      "make": "Alfa Romeo",
+      "model": "147",
+      "engine": "1.9 JTDm (8v/16v)",
+      "years": "2005-2010"
+    },
+    {
+      "make": "Alfa Romeo",
+      "model": "156",
+      "engine": "1.9 JTD / JTDm",
+      "years": "2003-2006"
+    },
+    {
+      "make": "Alfa Romeo",
+      "model": "159",
+      "engine": "1.9 / 2.4 JTDm",
+      "years": "2005-2011"
+    },
+    {
+      "make": "Fiat",
+      "model": "Croma (194)",
+      "engine": "1.9 / 2.4 Multijet",
+      "years": "2005-2010"
+    },
+    {
+      "make": "Fiat",
+      "model": "Stilo",
+      "engine": "1.9 JTD / Multijet",
+      "years": "2003-2007"
+    },
+    {
+      "make": "Lancia",
+      "model": "Lybra / Thesis",
+      "engine": "1.9 / 2.4 Multijet",
+      "years": "2003-2009"
+    }
+  ],
+  "part_number_examples": [
+    "0281010986",
+    "0281011425",
+    "0281012858",
+    "0281012144",
+    "0281012150"
+  ],
+  "notes": "Fiat/Alfa/Lancia 1.9-2.4 JTD (Multijet) diesel ECU. This is the same Bosch EDC16C39 unit and 154-pin connector the GM/Opel 1.9 CDTI cars use (the engine is the Fiat/GM joint diesel; see bosch-edc16c39-opel). Fiat/Marelli-era ECU part numbers encode supplier/supersession, not the engine. OpenTune's catalog treats the engine-to-ECU mapping as a candidate set across EDC15C7 -> EDC16C39 -> EDC17, not a resolved part match. OpenTune's edc16 checksum is the EDC16 (MPC56x) family algorithm; validate per software variant before trusting a correction.",
+  "connectors": [
+    {
+      "name": "T94",
+      "description": "94-pin vehicle-side block of the Bosch 154-pin (60 + 94) EDC16 connector",
+      "pins": [
+        {
+          "pin": "1",
+          "function": "+12 V supply (both +12 V pins tied together for bench power)",
+          "signal": "12v_perm",
+          "note": "The source does not split permanent (KL30) from ignition (KL15); both +12 V pins are fed +12 V on the bench.",
+          "confidence": "community",
+          "sources": [
+            0
+          ]
+        },
+        {
+          "pin": "28",
+          "function": "+12 V supply (tie to pin 1 for bench power)",
+          "signal": "12v_perm",
+          "note": "The source does not split permanent (KL30) from ignition (KL15); both +12 V pins are fed +12 V on the bench.",
+          "confidence": "community",
+          "sources": [
+            0
+          ]
+        },
+        {
+          "pin": "2",
+          "function": "Ground",
+          "signal": "gnd",
+          "confidence": "community",
+          "sources": [
+            0
+          ]
+        },
+        {
+          "pin": "25",
+          "function": "K-line",
+          "signal": "kline",
+          "confidence": "community",
+          "sources": [
+            0
+          ]
+        }
+      ]
+    },
+    {
+      "name": "T60",
+      "description": "60-pin engine-side block",
+      "pins": [
+        {
+          "pin": "50",
+          "function": "GPT1 programming-mode line (bench tools)",
+          "signal": "other",
+          "note": "Only needed by bench tools that drive the GPT/PWD signals to enter programming mode; never connect +12 V here.",
+          "confidence": "community",
+          "sources": [
+            0
+          ]
+        },
+        {
+          "pin": "12",
+          "function": "GPT2 programming-mode line (bench tools)",
+          "signal": "other",
+          "note": "Only needed by bench tools that drive the GPT/PWD signals to enter programming mode; never connect +12 V here.",
+          "confidence": "community",
+          "sources": [
+            0
+          ]
+        }
+      ]
+    }
+  ],
+  "bench": {
+    "power": [
+      "T94-1",
+      "T94-28"
+    ],
+    "ground": [
+      "T94-2"
+    ],
+    "ign": [],
+    "can_h": [],
+    "can_l": [],
+    "kline": [
+      "T94-25"
+    ],
+    "boot": [],
+    "notes": "Per the ecupinouts EDC16C39 bench drawing: feed +12 V to both T94-1 and T94-28 (tied together), ground on T94-2, K-line diagnostics on T94-25. Tools that use the GPT programming lines also drive T60-50 (GPT1) and T60-12 (GPT2). The source does not identify CAN pins or split KL30/KL15.",
+    "resistor_notes": "K-line bench connection; no CAN termination is needed for it."
+  },
+  "pinout_confidence": "community",
+  "safety_note": "Bench safety: use a current-limited bench supply (12-13.8 V, start with a low current limit) and a fuse in the +12 V lead; connect ground first. Confirm every pin with a multimeter on YOUR unit before applying power - ground pins should show continuity to each other (and usually the housing), and hardware revisions can differ from the sources. Never put +12 V on the GPT programming lines (T60-50/T60-12) - that can destroy the unit.",
+  "sources": [
+    {
+      "title": "ecupinouts.com: Bosch EDC16C39 bench pinout (Bosch 154-pin, +12 V / ground / K-line / GPT1 / GPT2)",
+      "url": "https://ecupinouts.com/en/bosch-edc16c39/"
+    },
+    {
+      "title": "OpenTune vehicle catalog: Fiat diesel (engine-to-ECU candidate mapping, CAN 0x7E0)",
+      "url": "https://github.com/ebjerk01/opentune/blob/main/catalog/manual/manual-fiat-diesel.json"
+    }
+  ],
+  "access": {
+    "obd": {
+      "mode": "unknown",
+      "protocol": "OpenTune's catalog places the EDC16/EDC17 JTD cars on CAN diagnostic address 0x7E0 (UDS / KWP2000 over ISO-TP); early EDC15C7 1.9 JTD cars are K-line only (no 0x7E0).",
+      "notes": "The catalog establishes the diagnostic channel (CAN 0x7E0) but does not state whether a complete flash read, or programming, is available over OBD for this variant, so the read/write capability is left unknown rather than guessed. OpenTune ships no OEM key.",
+      "confidence": "community",
+      "sources": [
+        1
+      ]
+    },
+    "bench": {
+      "possible": true,
+      "how": "At the closed-case Bosch 154-pin connector: +12 V to T94-1 and T94-28 (tied together), ground to T94-2, K-line diagnostics on T94-25. Bench programming tools additionally drive the GPT lines on T60-50 and T60-12. The source gives no CAN pins.",
+      "confidence": "community",
+      "sources": [
+        0
+      ]
+    },
+    "boot": {
+      "possible": "unknown",
+      "entry": "unknown",
+      "mcu_mode": null,
+      "points": [],
+      "reset_timing": null,
+      "reachable": "unknown",
+      "notes": "No cited public source documents a board-level boot or serial-programming route for this unit. The Freescale MPC56x core has a background-debug (BDM) development port, but its board access (pad locations, reset timing) is not established by a public source here.",
+      "confidence": "unverified",
+      "sources": [
+        0
+      ]
+    },
+    "security": {
+      "diag_read": "unknown",
+      "flash_write": "unknown",
+      "notes": "No cited public source states the access requirement for a complete diagnostic read or for programming this variant. OpenTune ships no OEM key.",
+      "confidence": "unverified",
+      "sources": [
+        1
+      ]
+    }
+  }
+}
