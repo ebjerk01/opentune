@@ -101,6 +101,11 @@ pub struct TopBar {
     channel: crate::host::BuildChannel,
     /// Id of the view on screen (the help button opens its panel help).
     view_id: Option<String>,
+    /// The unit catalog for the "My vehicle" picker, loaded once lazily.
+    vehicles: Option<opentune_data::db::Database>,
+    vehicles_tried: bool,
+    /// Search text in the vehicle picker popup.
+    vehicle_search: String,
 }
 
 /// DoIP discovery in Adapter settings.
@@ -132,6 +137,9 @@ impl TopBar {
             doip: Default::default(),
             channel,
             view_id: None,
+            vehicles: None,
+            vehicles_tried: false,
+            vehicle_search: String::new(),
         }
     }
 
@@ -150,6 +158,10 @@ impl TopBar {
         let ctx = ui.ctx().clone();
         self.whatsnew.startup(&branding.app_id);
         self.poll(settings);
+        if !self.vehicles_tried {
+            self.vehicles = crate::carsel::load_catalog();
+            self.vehicles_tried = true;
+        }
         let link = self.link.snapshot();
         // Any change of driver / port (select, auto-detect, settings window)
         // drops a live link that no longer matches it.
@@ -187,6 +199,8 @@ impl TopBar {
                     self.cable_select(ui, t, settings, &link);
                     self.link_button(ui, t, settings, &link);
                     self.detect_button(ui, t, settings, &link);
+                    theme::vsep(ui, t, 26.0);
+                    self.vehicle_select(ui, t, settings);
                     theme::vsep(ui, t, 26.0);
                     self.battery_stat(ui, t, &link);
                     self.link_stat(ui, t, &link);
@@ -511,6 +525,115 @@ impl TopBar {
             if let Some(p) = p {
                 settings.adapter.port = p;
             }
+        }
+    }
+
+    /// The global "My vehicle" picker: a chip like the cable select that opens
+    /// a searchable list of the unit catalog plus a capability card for the
+    /// chosen car. The choice persists in `settings.vehicle`, the same
+    /// mechanism (eframe storage) that stores the adapter selection.
+    fn vehicle_select(&mut self, ui: &mut Ui, t: &Tokens, settings: &mut Settings) {
+        let selected = self
+            .vehicles
+            .as_ref()
+            .and_then(|db| db.unit(&settings.vehicle.unit_id));
+        let tint = if selected.is_some() { t.ok } else { t.fg_faint };
+        let label = selected
+            .map(|u| ellipsize(&u.name, 22))
+            .unwrap_or_else(|| "No vehicle".to_string());
+
+        let mut prepared = egui::Frame::new()
+            .fill(t.surface2)
+            .stroke(Stroke::new(1.0, t.border))
+            .corner_radius(CornerRadius::same(RADIUS_SM))
+            .inner_margin(Margin::symmetric(11, 7))
+            .begin(ui);
+        {
+            let ui = &mut prepared.content_ui;
+            ui.spacing_mut().item_spacing.x = 8.0;
+            ui.label(RichText::new(icons::CAR_PROFILE).size(15.0).color(tint));
+            ui.label(RichText::new(label).font(font(UI_STRONG, 13.0)).color(t.fg));
+            ui.label(
+                RichText::new(icons::CARET_DOWN)
+                    .size(13.0)
+                    .color(t.fg_faint),
+            );
+        }
+        let rect = prepared.allocate_space(ui).rect;
+        let resp = ui
+            .interact(
+                rect,
+                ui.make_persistent_id("vehicle-select"),
+                Sense::click(),
+            )
+            .on_hover_cursor(CursorIcon::PointingHand);
+        if resp.hovered() {
+            prepared.frame.fill = t.surface3;
+        }
+        prepared.paint(ui);
+        let resp = resp.on_hover_text(match selected {
+            Some(u) => format!("My vehicle: {}", u.name),
+            None => "Pick your vehicle / ECU — OpenTune shows what it supports".to_string(),
+        });
+
+        let mut pick: Option<String> = None;
+        let mut clear = false;
+        egui::Popup::menu(&resp).width(360.0).show(|ui| {
+            let Some(db) = self.vehicles.as_ref() else {
+                ui.label(RichText::new("The unit catalog could not be loaded.").color(t.fg_faint));
+                return;
+            };
+            // A capability card for the current pick, derived from its profile.
+            if let Some(u) = db.unit(&settings.vehicle.unit_id) {
+                crate::carsel::capability_card(ui, t, u);
+                ui.add_space(8.0);
+            }
+            ui.horizontal(|ui| {
+                ui.spacing_mut().item_spacing.x = 6.0;
+                ui.label(RichText::new(icons::MAGNIFYING_GLASS).color(t.fg_faint));
+                ui.add(
+                    egui::TextEdit::singleline(&mut self.vehicle_search)
+                        .hint_text("Search brand, model, engine, ECU…")
+                        .desired_width(f32::INFINITY),
+                );
+            });
+            menu_heading(ui, t, "My vehicle");
+            if ui
+                .selectable_label(settings.vehicle.unit_id.is_empty(), "No vehicle")
+                .clicked()
+            {
+                clear = true;
+            }
+            let q = self.vehicle_search.trim();
+            egui::ScrollArea::vertical()
+                .max_height(260.0)
+                .show(ui, |ui| {
+                    let mut any = false;
+                    for e in db.entries() {
+                        let u = &e.unit;
+                        if !u.matches(q) {
+                            continue;
+                        }
+                        any = true;
+                        let sel = settings.vehicle.unit_id == u.id;
+                        if ui
+                            .selectable_label(sel, format!("{}  ·  {}", u.name, u.maker))
+                            .on_hover_text(crate::carsel::fitment_summary(u))
+                            .clicked()
+                        {
+                            pick = Some(u.id.clone());
+                        }
+                    }
+                    if !any {
+                        ui.label(RichText::new("No unit matches the search.").color(t.fg_faint));
+                    }
+                });
+        });
+        if clear {
+            settings.vehicle.unit_id.clear();
+        }
+        if let Some(id) = pick {
+            settings.vehicle.unit_id = id;
         }
     }
 
@@ -1051,6 +1174,16 @@ fn short_port(p: &str) -> &str {
 }
 
 /// The select's 8 px status dot with a 3 px halo.
+/// Truncate a label to `max` chars with an ellipsis (vehicle chip width).
+fn ellipsize(s: &str, max: usize) -> String {
+    if s.chars().count() <= max {
+        return s.to_string();
+    }
+    let mut out: String = s.chars().take(max.saturating_sub(1)).collect();
+    out.push('…');
+    out
+}
+
 fn small_dot(ui: &mut Ui, color: Color32, halo: Color32) {
     let (r, _) = ui.allocate_exact_size(Vec2::splat(14.0), Sense::hover());
     ui.painter().circle_filled(r.center(), 7.0, halo);
