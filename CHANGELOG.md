@@ -12,6 +12,18 @@ section (alpha/bench builds) until they are vehicle-tested.
 ## [Unreleased]
 
 ### Added
+- **`opentune autoscan --json` / `--verbose`.** The auto-scan previously
+  printed only a per-module DTC *count*; the codes were unreachable from the
+  CLI. `--json` now emits the full `VehicleScan` as pretty JSON (every DTC
+  code, status byte and decoded description, plus each module's identity DIDs);
+  `--verbose` lists each code and identity DID under its module in text mode.
+  Offline-testable via `--driver vcar` (the virtual car) or `--driver mock
+  --store`.
+- **`opentune uds read-did <DID>…`.** A generic UDS ReadDataByIdentifier
+  (0x22) reader: reads arbitrary DIDs over the adapter and prints each one's
+  raw bytes and ASCII rendering (`--json` for machine output). Reuses the core
+  `UdsClient` and the `identify` adapter-open path; `--tx-id`/`--rx-id` pick
+  the module (default 7E0/7E8, the engine ECU). Read-only.
 - **BMW PSdZData SWE checksum verification and file-container SWEs**
   (`opentune-container::bmw`, verify-only). Classic segments: `<CHECKSUM>`
   CRC-16/ARC over the stored bytes, the whole-SWE `Checksum` (CRC-16/ARC or

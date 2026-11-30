@@ -417,6 +417,15 @@ pub enum Command {
         /// Per-request UDS timeout, milliseconds.
         #[arg(long, default_value_t = 1000)]
         timeout_ms: u64,
+        /// Print the full scan result as pretty JSON (every DTC code, status
+        /// and description, plus each module's identity DIDs), instead of the
+        /// text summary.
+        #[arg(long)]
+        json: bool,
+        /// Text mode: list every DTC (code, description, status) and identity
+        /// DID under each module, not just the per-module counts.
+        #[arg(long)]
+        verbose: bool,
     },
     /// Plan or run a service-function script (DPF regen, service reset, …).
     ///
@@ -545,6 +554,14 @@ pub enum Command {
         /// One or more UDS requests as hex (e.g. `22F190`), handled in order.
         #[arg(required = true, value_name = "HEX")]
         requests: Vec<String>,
+    },
+    /// Generic UDS services over the adapter: read arbitrary
+    /// ReadDataByIdentifier (0x22) DIDs and print raw bytes + ASCII. Read-only.
+    /// `--tx-id`/`--rx-id` pick the module (default 7E0/7E8, the engine ECU);
+    /// `--driver vcar` reads the offline virtual car with no hardware.
+    Uds {
+        #[command(subcommand)]
+        action: UdsAction,
     },
     /// BorgWarner Haldex AWD: decode Haldex CAN frames in a log, read a Gen4
     /// controller (read-only), OpenHaldex status and mode.
@@ -931,6 +948,27 @@ pub struct CodingConn {
     /// Per-request UDS timeout, milliseconds.
     #[arg(long, default_value_t = 1000)]
     pub timeout_ms: u64,
+}
+
+/// `opentune uds <action>`: generic UDS services over the adapter.
+#[derive(Subcommand)]
+pub enum UdsAction {
+    /// Read one or more ReadDataByIdentifier (0x22) DIDs and print each DID's
+    /// raw bytes and ASCII rendering. Read-only.
+    ReadDid {
+        #[command(flatten)]
+        conn: ConnectArgs,
+        /// DIDs to read, hex (`F190`, `0xF190`); at least one, repeatable.
+        #[arg(value_name = "DID", required = true)]
+        dids: Vec<String>,
+        /// Per-request UDS timeout, milliseconds (the P2 client budget).
+        #[arg(long, default_value_t = 1000)]
+        timeout_ms: u64,
+        /// Print the result as JSON (one object per DID: did, ok, raw hex,
+        /// ascii, error) instead of the text table.
+        #[arg(long)]
+        json: bool,
+    },
 }
 
 #[derive(Subcommand)]
