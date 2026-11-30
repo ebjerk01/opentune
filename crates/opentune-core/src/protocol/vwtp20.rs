@@ -368,6 +368,18 @@ impl<L: CanLink + ?Sized> VwTp20<L> {
     /// Step 1 — broadcast channel setup to CAN id 0x200 and read back the ECU's
     /// assigned transmit id.
     fn setup_channel(&mut self, timeout_ms: u64) -> Result<()> {
+        // A fresh channel can be refused while the module is still releasing a
+        // previous one - e.g. when an earlier request tore this channel down
+        // (see `request`) and the next request re-opens it before the module
+        // has freed the slot. `0xD8` "no free resources" and `0xD7`
+        // "temporarily unavailable" are therefore transient: retry the setup a
+        // few times with a short backoff. A permanent refusal (`0xD6`
+        // application not supported) or any other negative response fails at
+        // once. This mirrors the recovery a first setup already gets and is
+        // what lets a multi-request read (identify + DTCs + several groups)
+        // survive one request tearing the channel down.
+        const MAX_SETUP_ATTEMPTS: u32 = 4;
+        const RETRY_BACKOFF_MS: u64 = 200;
         // [ecu_id, 0xC0, 0x00, 0x10, rx_lo, rx_hi(&0x0F), app_protocol]
         let req = [
             self.ecu_id,
@@ -378,53 +390,65 @@ impl<L: CanLink + ?Sized> VwTp20<L> {
             ((self.rx_id >> 8) & 0x0F) as u8,
             self.app_protocol,
         ];
-        self.link.send_frame(BROADCAST_ID, &req)?;
-
         let resp_id = BROADCAST_ID + self.ecu_id as u32;
-        let deadline = Deadline::new(timeout_ms);
-        let data = match self.recv_on_until(resp_id, &deadline) {
-            Ok(d) => d,
-            Err(Error::Timeout(_)) => {
+        for attempt in 1..=MAX_SETUP_ATTEMPTS {
+            self.link.send_frame(BROADCAST_ID, &req)?;
+            let deadline = Deadline::new(timeout_ms);
+            let data = match self.recv_on_until(resp_id, &deadline) {
+                Ok(d) => d,
+                Err(Error::Timeout(_)) => {
+                    return Err(Error::Protocol(format!(
+                        "TP2.0 channel setup (step 1 of 2): logical address 0x{:02X} did not \
+                             answer on CAN id 0x{resp_id:03X} within {timeout_ms} ms (setup request \
+                             sent on 0x{BROADCAST_ID:03X}, asking the module to transmit on \
+                             0x{:03X}). Check the module address, ignition, that the adapter sits on \
+                             a bus the module is reachable from, and the bitrate",
+                        self.ecu_id, self.rx_id
+                    )))
+                }
+                Err(e) => return Err(e),
+            };
+            if data.len() < 7 {
                 return Err(Error::Protocol(format!(
-                    "TP2.0 channel setup (step 1 of 2): logical address 0x{:02X} did not \
-                         answer on CAN id 0x{resp_id:03X} within {timeout_ms} ms (setup request \
-                         sent on 0x{BROADCAST_ID:03X}, asking the module to transmit on \
-                         0x{:03X}). Check the module address, ignition, that the adapter sits on \
-                         a bus the module is reachable from, and the bitrate",
-                    self.ecu_id, self.rx_id
-                )))
+                    "TP2.0 channel setup: short response on 0x{resp_id:03X} ({} bytes)",
+                    data.len()
+                )));
             }
-            Err(e) => return Err(e),
-        };
-        if data.len() < 7 {
+            let why = match data[1] {
+                op::SETUP_RESP => {
+                    // tx id assigned by the ECU: data[4] low byte, data[5] low nibble high byte.
+                    let tx = (((data[5] & 0x0F) as u32) << 8) | data[4] as u32;
+                    if tx == self.rx_id || (BROADCAST_ID..=BROADCAST_ID + 0xFF).contains(&tx) {
+                        return Err(Error::Protocol(format!(
+                            "TP2.0 channel setup: logical address 0x{:02X} assigned an unusable \
+                             transmit id 0x{tx:03X}",
+                            self.ecu_id
+                        )));
+                    }
+                    self.tx_id = tx;
+                    return Ok(());
+                }
+                // Transient resource refusals: back off and set up again.
+                0xD7 | 0xD8 if attempt < MAX_SETUP_ATTEMPTS => {
+                    std::thread::sleep(std::time::Duration::from_millis(RETRY_BACKOFF_MS));
+                    continue;
+                }
+                0xD6 => "application not supported".to_string(),
+                0xD7 => "application temporarily unavailable".to_string(),
+                0xD8 => "no free resources".to_string(),
+                other => format!("negative response 0x{other:02X}"),
+            };
+            let tail = if attempt > 1 {
+                format!(" (still refused after {attempt} setup attempts)")
+            } else {
+                String::new()
+            };
             return Err(Error::Protocol(format!(
-                "TP2.0 channel setup: short response on 0x{resp_id:03X} ({} bytes)",
-                data.len()
+                "TP2.0 setup rejected by logical address 0x{:02X} (on 0x{resp_id:03X}): {why}{tail}",
+                self.ecu_id
             )));
         }
-        let why = match data[1] {
-            op::SETUP_RESP => {
-                // tx id assigned by the ECU: data[4] low byte, data[5] low nibble high byte.
-                let tx = (((data[5] & 0x0F) as u32) << 8) | data[4] as u32;
-                if tx == self.rx_id || (BROADCAST_ID..=BROADCAST_ID + 0xFF).contains(&tx) {
-                    return Err(Error::Protocol(format!(
-                        "TP2.0 channel setup: logical address 0x{:02X} assigned an unusable \
-                         transmit id 0x{tx:03X}",
-                        self.ecu_id
-                    )));
-                }
-                self.tx_id = tx;
-                return Ok(());
-            }
-            0xD6 => "application not supported".to_string(),
-            0xD7 => "application temporarily unavailable".to_string(),
-            0xD8 => "no free resources".to_string(),
-            other => format!("negative response 0x{other:02X}"),
-        };
-        Err(Error::Protocol(format!(
-            "TP2.0 setup rejected by logical address 0x{:02X} (on 0x{resp_id:03X}): {why}",
-            self.ecu_id
-        )))
+        unreachable!("the setup loop returns within MAX_SETUP_ATTEMPTS")
     }
 
     /// Our `A0`/`A1` parameter frame body (block size, T1, T3).
@@ -1180,6 +1204,25 @@ mod tests {
         let (ecu, _sent) = FakeEcu::new(vec![reject]);
         let mut tp = VwTp20::new(Box::new(ecu), ECU, RX);
         assert!(matches!(tp.open(100), Err(Error::Protocol(_))));
+    }
+
+    #[test]
+    fn transient_setup_rejection_is_retried() {
+        // The module first refuses with 0xD8 "no free resources" (it is still
+        // releasing a previous channel), then accepts. The setup must retry and
+        // the request must go through, so one torn-down channel does not poison
+        // the rest of a multi-request read.
+        let reject = (
+            SETUP_RESP_ID,
+            vec![ECU, 0xD8, 0x00, 0x10, 0x00, 0x00, PROTOCOL_DIAGNOSTIC],
+        );
+        let ack = (RX, vec![op::ACK | 1]);
+        // Only response frame, so sequence 0 (no `pending` precedes it).
+        let real = (RX, vec![op::DATA_LAST, 0x00, 0x02, 0x50, 0x01]);
+        let (ecu, _sent) = FakeEcu::new(vec![reject, setup_resp(), param_resp(0x0F), ack, real]);
+        let mut tp = VwTp20::new(Box::new(ecu), ECU, RX);
+        let out = tp.request(&[0x10, 0x01], 100).unwrap();
+        assert_eq!(out, vec![0x50, 0x01]);
     }
 
     #[test]
