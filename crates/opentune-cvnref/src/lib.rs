@@ -64,7 +64,10 @@ pub enum Verdict {
 /// upper-case the rest. (`"0x 1a2b 3c4d"` → `"1A2B3C4D"`.)
 pub fn normalize_cvn(cvn: &str) -> String {
     let t = cvn.trim();
-    let t = t.strip_prefix("0x").or_else(|| t.strip_prefix("0X")).unwrap_or(t);
+    let t = t
+        .strip_prefix("0x")
+        .or_else(|| t.strip_prefix("0X"))
+        .unwrap_or(t);
     t.chars()
         .filter(|c| !c.is_ascii_whitespace())
         .map(|c| c.to_ascii_uppercase())
@@ -117,9 +120,7 @@ fn verdict_over(entries: &[StockEntry], calid: &str, cvn: &str) -> Verdict {
     } else if !want.is_empty() && known.iter().any(|c| *c == want) {
         Verdict::Stock
     } else {
-        Verdict::Modified {
-            known_stock: known,
-        }
+        Verdict::Modified { known_stock: known }
     }
 }
 
@@ -229,9 +230,7 @@ CALID-D\t\tno cvn
 
     #[test]
     fn verdict_three_states() {
-        let entries = parse_tsv(
-            "CAL1\tAABBCCDD\tx\nCAL1\t11223344\ty\nCAL2\tDEADBEEF\tz\n",
-        );
+        let entries = parse_tsv("CAL1\tAABBCCDD\tx\nCAL1\t11223344\ty\nCAL2\tDEADBEEF\tz\n");
         // Match against either recorded stock CVN for CAL1 (case/space-insensitive).
         assert_eq!(verdict_over(&entries, "CAL1", "AABBCCDD"), Verdict::Stock);
         assert_eq!(verdict_over(&entries, "CAL1", "0x11223344"), Verdict::Stock);
@@ -244,7 +243,10 @@ CALID-D\t\tno cvn
             v => panic!("expected modified, got {v:?}"),
         }
         // Unknown CALID -> unknown (never "stock").
-        assert_eq!(verdict_over(&entries, "CAL-NOPE", "AABBCCDD"), Verdict::Unknown);
+        assert_eq!(
+            verdict_over(&entries, "CAL-NOPE", "AABBCCDD"),
+            Verdict::Unknown
+        );
         // Empty CVN against a known CALID is not a stock match.
         assert!(matches!(
             verdict_over(&entries, "CAL1", ""),

@@ -422,7 +422,10 @@ fn print_inspection(i: &Inspection) {
             );
             if let Some(CvnStatus::Modified { known_stock }) = info.cvn_status.get(k) {
                 if !known_stock.is_empty() {
-                    println!("               known-stock CVN(s): {}", known_stock.join(", "));
+                    println!(
+                        "               known-stock CVN(s): {}",
+                        known_stock.join(", ")
+                    );
                 }
             }
         }

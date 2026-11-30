@@ -1196,6 +1196,10 @@ dependencies = [
 ]
 
 [[package]]
+name = "opentune-cvnref"
+version = "0.1.0"
+
+[[package]]
 name = "opentune-data"
 version = "1.0.0-beta.1"
 dependencies = [
@@ -1393,10 +1397,6 @@ dependencies = [
  "serde",
  "serde_json",
 ]
-
-[[package]]
-name = "opentune-cvnref"
-version = "0.1.0"
 
 [[package]]
 name = "opentune-dtc"
