@@ -75,6 +75,7 @@ Rules that trip people up:
 - **`checksum`** must be an id `opentune-checksum` knows: `crc32-tail`, `edc15c6`,
   `edc16`, `edc17`, `pcr21`, `me7`, `dq250`, `dq250-02e`, `dq381`, `tcu-ccitt`, `zf8hp`, `haldex`,
   `simos-crc`, `subaru-tcu-m32r`, `subaru-tcu-sh7055`, `subaru-tcu-mh8104`, `ecm3`, `egs52`, `egs53`,
+  `egs52-dd`, `egs53-dd`,
   `ms4x` (aliases `ms41`, `ms42`, `ms43`) (run
   `opentune checksum algos` for the current list). Unknown-checksum ECUs use `null`.
 - **Addresses are byte offsets into the image the apps load** (the full read),
