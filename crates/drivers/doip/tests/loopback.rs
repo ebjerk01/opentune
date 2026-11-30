@@ -330,6 +330,7 @@ fn autoscan_engine_one_module_per_target() {
     let module = |name: &str, addr: u16| ModuleAddr {
         name: name.into(),
         addr: addr as u8,
+        tp20_addr: None,
         req_id: u32::from(addr),
         resp_id: u32::from(addr),
         protocol: Protocol::Uds,

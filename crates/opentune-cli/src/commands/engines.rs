@@ -438,18 +438,42 @@ pub fn run_autoscan(
     let modules = VehicleModules::from_json(&text)
         .map_err(|e| anyhow!("parse module map {}: {e}", modules_path.display()))?;
 
-    // Bind the adapter to each module's own request/response ids before
-    // probing it (as the desktop does): one binding would send every module's
-    // requests to the one ECU it is bound to.
+    // Bind the adapter to each module's own addressing before probing it (as
+    // the desktop does): one binding would send every module's requests to the
+    // one ECU it is bound to. A UDS/OBD module binds the adapter to its
+    // request/response CAN ids; a KWP (VW TP2.0) module instead opens a TP2.0
+    // channel to its logical address (the driver builds it on `open`), over
+    // which the scan speaks KWP2000 — the same config shape opentune-dsg uses.
     let mut results = Vec::with_capacity(modules.modules.len());
     for m in &modules.modules {
         let mut drv = reg
             .make(driver)
             .ok_or_else(|| anyhow!("unknown driver '{driver}'"))?;
-        let mut cfg = ConnectConfig {
-            tx_id: m.req_id,
-            rx_id: m.resp_id,
-            ..ConnectConfig::default()
+        let mut cfg = match m.protocol {
+            opentune_diag::autoscan::Protocol::Kwp => {
+                let addr = m.tp20_addr.ok_or_else(|| {
+                    anyhow!(
+                        "module '{}' is protocol kwp but declares no tp20_addr",
+                        m.name
+                    )
+                })?;
+                let mut c = ConnectConfig {
+                    protocol: opentune_core::Protocol::Vwtp20,
+                    diag_layer: opentune_core::DiagLayer::Kwp2000,
+                    tx_id: u32::from(addr),
+                    rx_id: 0x300,
+                    ..ConnectConfig::default()
+                };
+                c.options.insert("transport".into(), "tp20".into());
+                c.options
+                    .insert("tp20_addr".into(), format!("0x{addr:02X}"));
+                c
+            }
+            _ => ConnectConfig {
+                tx_id: m.req_id,
+                rx_id: m.resp_id,
+                ..ConnectConfig::default()
+            },
         };
         if let Some(store) = store {
             cfg.options
