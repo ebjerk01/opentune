@@ -36,6 +36,7 @@
 use opentune_core::protocol::diag::DiagTransport;
 use opentune_core::protocol::kwp2000::Kwp2000Client;
 use opentune_core::protocol::tp20channel::{transport_kind, CanTransportKind};
+use opentune_core::protocol::vagident;
 use opentune_core::{ConnectConfig, DiagLayer, Protocol};
 use serde::Serialize;
 
@@ -151,8 +152,17 @@ pub struct Identity {
     pub sw_version: String,
     /// Component text, e.g. `Haldex 4Motion`.
     pub component: String,
-    /// The bytes between the version and the component text, hex.
+    /// The bytes between the version and the component text, hex (the `0x03`
+    /// marker, coding and workshop block together).
     pub extra_hex: String,
+    /// Coding bytes (hex) from the generic VAG-9B layout
+    /// ([`vagident::parse_vag_9b`]); empty when the record is too short. The
+    /// 9B coding/workshop split is **generic VAG, unverified for real Gen4**
+    /// (no public Gen4 `1A 9B` trace) — see that module's honesty note.
+    pub coding_hex: String,
+    /// Workshop / importer-equipment bytes (hex) from the generic VAG-9B
+    /// layout; empty when the record is too short. Same unverified caveat.
+    pub workshop_hex: String,
     /// Generation suggested by the part number.
     pub generation: GenerationHint,
     /// The whole record, hex (for reports).
@@ -181,17 +191,27 @@ fn hex(b: &[u8]) -> String {
 /// in the public capture: part number (12 ASCII, space padded), software
 /// version (4 ASCII), 10 binary bytes, component text (20 ASCII). A shorter
 /// record keeps whatever fields it has.
+///
+/// The structured `coding` / `workshop` split of those 10 binary bytes comes
+/// from the shared generic VAG-9B parser ([`vagident::parse_vag_9b`]), which
+/// is reusable by other VAG KWP modules. That split is the **generic VAG-9B
+/// layout, unverified for a real Gen4 reply** — see the module honesty note;
+/// it is surfaced for characterisation, not treated as a confirmed mapping.
 pub fn parse_identity(rec: &[u8]) -> Identity {
     let part_number = ascii(rec.get(..12.min(rec.len())).unwrap_or_default());
     let sw_version = ascii(rec.get(12..16).unwrap_or_default());
     let extra = rec.get(16..26.min(rec.len().max(16))).unwrap_or_default();
     let component = ascii(rec.get(26..).unwrap_or_default());
+    // Shared generic VAG-9B view (coding/workshop); `None` for a short record.
+    let vag = vagident::parse_vag_9b(rec);
     Identity {
         generation: classify_part(&part_number),
         part_number,
         sw_version,
         component,
         extra_hex: hex(extra),
+        coding_hex: vag.as_ref().map(|v| hex(&v.coding)).unwrap_or_default(),
+        workshop_hex: vag.as_ref().map(|v| hex(&v.workshop)).unwrap_or_default(),
         raw_hex: hex(rec),
     }
 }
@@ -525,11 +545,17 @@ mod tests {
         assert_eq!(id.sw_version, "0041");
         assert_eq!(id.component, "Haldex 4Motion");
         assert_eq!(id.extra_hex, "03000005000000000000");
+        // Generic VAG-9B split of those 10 bytes: marker 0x03, coding (3),
+        // workshop (6). Unverified for a real Gen4 reply (characterisation).
+        assert_eq!(id.coding_hex, "000005");
+        assert_eq!(id.workshop_hex, "000000000000");
         assert_eq!(id.generation, GenerationHint::Gen4);
-        // Short record: keeps what it has, no panic.
+        // Short record: keeps what it has, no panic; the structured 9B split
+        // is absent (empty) because the record is below the fixed length.
         let short = parse_identity(b"0AY90");
         assert_eq!(short.part_number, "0AY90");
         assert!(short.sw_version.is_empty() && short.component.is_empty());
+        assert!(short.coding_hex.is_empty() && short.workshop_hex.is_empty());
     }
 
     fn unhex(s: &str) -> Vec<u8> {

@@ -29,8 +29,9 @@
 //! the cell order matches ours. Formula bytes where the two sources disagree
 //! (`0x14, 0x22, 0x27, 0x31, 0x33`) are deliberately left out, as are the
 //! text/binary formulas (`0x08/0x10/0x11/0x25/0x36`) that are not physical
-//! scalars (reported raw). `0x21` is unchanged here: its product-vs-ratio
-//! discrepancy with these sources is under separate review.
+//! scalars (reported raw). `0x21` uses the **ratio rule** `100*b/a %` (both
+//! GPL sources agree, and a discriminating real capture confirms it — see the
+//! `0x21` arm below), not the product `0.01*a*b` it once carried.
 
 /// Scale a measuring-block cell: `Some((value, unit))` for a known formula,
 /// `None` (report raw) for any other.
@@ -49,7 +50,13 @@ pub fn scale(formula: u8, a: u8, b: u8) -> Option<(f64, &'static str)> {
         0x17 => (a * b / 256.0, "%"),
         0x18 => (0.001 * a * b, "A"),
         0x1A => (b - a, "°C"),
-        0x21 => (0.01 * a * b, "%"),
+        // 0x21: ratio rule `100*b/a` %, with a zero guard (`a==0` -> `100*b`).
+        // Both GPL sources use the ratio, not the product `0.01*a*b`:
+        // jazdw/vag-blocks (GPL-3.0) and domnulvlad/KLineKWP1281Lib (GPL-3.0).
+        // A discriminating real capture confirms it: Blafusel, ECU
+        // 030-906-032E, a=133 b=133 reads 100% (ratio), not 176.9% (product).
+        // https://www.blafusel.de/obd/obd2_kw1281.html
+        0x21 => (if a == 0.0 { 100.0 * b } else { 100.0 * b / a }, "%"),
         0x23 => (a * b / 100.0, "L/h"),
         0x37 => (a * b / 200.0, "s"),
         0x5E => (0.1 * a * (b - 128.0), "Nm"),
@@ -111,6 +118,15 @@ mod tests {
         assert_eq!(scale(0x17, 128, 128), Some((64.0, "%"))); // a*b/256
         assert_eq!(scale(0x23, 50, 20), Some((10.0, "L/h"))); // a*b/100
         assert_eq!(scale(0x37, 100, 20), Some((10.0, "s"))); // a*b/200
+
+        // 0x21 ratio rule `100*b/a` %: the Blafusel 030-906-032E capture
+        // (a=133, b=133) reads 100%, not the old product's 176.9%.
+        assert_eq!(scale(0x21, 133, 133), Some((100.0, "%")));
+        // Zero guard: a==0 -> 100*b (no division by zero).
+        assert_eq!(scale(0x21, 0, 5), Some((500.0, "%")));
+        // At a=100 the ratio equals the old product (100*b/100 == 0.01*100*b),
+        // so OpenHaldex-C6's Gen4 cells stay unchanged.
+        assert_eq!(scale(0x21, 100, 40), Some((40.0, "%")));
         for f in 0..=255u8 {
             assert_eq!(scale(f, 1, 2).is_some(), KNOWN_FORMULAS.contains(&f));
         }
