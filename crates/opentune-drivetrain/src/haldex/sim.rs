@@ -1,14 +1,19 @@
 //! Simulated Haldex units for tests and the CLI's `--sim` mode. Synthetic data
 //! only: the identity, values and codes below are made up, not read from a
 //! real unit.
-use crate::haldex::gen4::{TP20_LOGICAL_ADDRESS, TP20_SETUP_ID, TP20_SETUP_RESPONSE_ID};
+use crate::haldex::gen4::{
+    TP20_LOGICAL_ADDRESS, TP20_SETUP_ID, TP20_SETUP_RESPONSE_ID, TP20_TESTER_RX_ID,
+};
 use crate::haldex::openhaldex::{Mode, DID_LOCK, DID_MODE, DID_SLIP};
 use opentune_core::protocol::diag::DiagTransport;
 use opentune_core::protocol::isotp::CanLink;
+use opentune_core::protocol::tp20channel::{Tp20Channel, Tp20Options};
+use opentune_core::protocol::tp20sim::{Tp20Ecu, Tp20EcuConfig, Tp20SimLink};
 use opentune_core::{Error, RawDiag, Result};
 use std::cell::RefCell;
 use std::collections::{BTreeMap, VecDeque};
 use std::rc::Rc;
+use std::sync::{Arc, Mutex};
 
 /// A simulated Gen4 controller speaking KWP2000 (the application layer that
 /// rides on the TP2.0 channel). Records every request it saw.
@@ -211,6 +216,86 @@ impl CanLink for SimGen4Link {
     fn recv_frame(&mut self, timeout_ms: u64) -> Result<(u32, Vec<u8>)> {
         self.out.pop_front().ok_or(Error::Timeout(timeout_ms))
     }
+}
+
+/// The ECU side of a core VW TP2.0 channel at the Haldex address (`0x0A`)
+/// around `unit`: the [`Tp20Ecu`] simulator, configured by `cfg` apart from
+/// the address and the id it assigns the tester. Mirrors the DSG `sim_bus`, so
+/// the Gen4 read can be driven over the real `Tp20Channel` stack (setup, ACK
+/// windows, keep-alive, teardown, fault injection) with no hardware.
+pub fn sim_bus(unit: Arc<Mutex<SimGen4>>, cfg: Tp20EcuConfig) -> Arc<Mutex<Tp20Ecu>> {
+    Tp20Ecu::new(
+        Tp20EcuConfig {
+            addr: TP20_LOGICAL_ADDRESS,
+            tester_tx_id: SIM_TESTER_TX_ID,
+            ..cfg
+        },
+        Box::new(move |req| {
+            unit.lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .request(req, 0)
+                .unwrap_or_else(|_| vec![0x7F, req.first().copied().unwrap_or(0), 0x10])
+        }),
+    )
+    .shared()
+}
+
+/// Open the core [`Tp20Channel`] (setup, parameters, background keep-alive) to
+/// a simulated Haldex bus.
+pub fn open_sim_channel(ecu: Arc<Mutex<Tp20Ecu>>, keepalive_ms: u64) -> Result<Tp20Channel> {
+    let mut o = Tp20Options::new(TP20_LOGICAL_ADDRESS);
+    o.rx_id = TP20_TESTER_RX_ID;
+    o.keepalive_ms = keepalive_ms;
+    o.timeout_ms = 200;
+    Tp20Channel::open(Box::new(Tp20SimLink::new(ecu)), &o)
+}
+
+/// A [`CanLink`] in front of [`Tp20SimLink`] that closes the simulated unit's
+/// KWP session whenever the tester sets up a channel (a frame on
+/// [`TP20_SETUP_ID`]), as a real module does: a re-opened channel starts in
+/// the default session, so the reader must restart it to keep reading.
+pub struct SessionResetLink {
+    inner: Tp20SimLink,
+    unit: Arc<Mutex<SimGen4>>,
+}
+
+impl SessionResetLink {
+    /// Wrap the link onto `ecu`, closing `unit`'s session on every setup.
+    pub fn new(ecu: Arc<Mutex<Tp20Ecu>>, unit: Arc<Mutex<SimGen4>>) -> Self {
+        Self {
+            inner: Tp20SimLink::new(ecu),
+            unit,
+        }
+    }
+}
+
+impl CanLink for SessionResetLink {
+    fn send_frame(&mut self, id: u32, data: &[u8]) -> Result<()> {
+        if id == TP20_SETUP_ID {
+            self.unit
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .session_open = false;
+        }
+        self.inner.send_frame(id, data)
+    }
+    fn recv_frame(&mut self, timeout_ms: u64) -> Result<(u32, Vec<u8>)> {
+        self.inner.recv_frame(timeout_ms)
+    }
+}
+
+/// [`open_sim_channel`] through a [`SessionResetLink`]: every channel set up
+/// (the first and each automatic re-open) closes `unit`'s KWP session.
+pub fn open_sim_channel_resetting(
+    ecu: Arc<Mutex<Tp20Ecu>>,
+    unit: Arc<Mutex<SimGen4>>,
+    keepalive_ms: u64,
+) -> Result<Tp20Channel> {
+    let mut o = Tp20Options::new(TP20_LOGICAL_ADDRESS);
+    o.rx_id = TP20_TESTER_RX_ID;
+    o.keepalive_ms = keepalive_ms;
+    o.timeout_ms = 200;
+    Tp20Channel::open(Box::new(SessionResetLink::new(ecu, unit)), &o)
 }
 
 /// A simulated OpenHaldex answering its supplier DIDs on `0x70F`/`0x779`,

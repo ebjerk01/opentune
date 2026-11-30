@@ -46,6 +46,17 @@ pub const TP20_LOGICAL_ADDRESS: u8 = 0x0A;
 pub const TP20_SETUP_ID: u32 = 0x200;
 /// CAN id the controller answers the channel setup on (`0x200 + 0x0A`).
 pub const TP20_SETUP_RESPONSE_ID: u32 = 0x200 + TP20_LOGICAL_ADDRESS as u32;
+/// VAG/KWP **diagnostic address** of the AWD controller — what VCDS and other
+/// scan tools call "Address 22 — AWD" (`0x22`). This is a *different layer*
+/// from [`TP20_LOGICAL_ADDRESS`] (`0x0A`): `0x22` is the diagnostic-application
+/// module number VAG assigns the AWD unit, while `0x0A` is the VW TP2.0
+/// transport address used to open the channel to it. On PQ cars the two
+/// namespaces are independent — there is no arithmetic relation between `0x22`
+/// and `0x0A` — and the TP2.0 path never carries `0x22` on the wire: once the
+/// channel to `0x0A` is open, the KWP requests ride inside it with no address
+/// byte. Kept for documentation / cross-reference with scan-tool addressing;
+/// it is **not** sent by this engine. See `docs/HALDEX.md`.
+pub const VAG_DIAGNOSTIC_ADDRESS: u8 = 0x22;
 /// CAN id the tester asks the controller to send data on (as in the public
 /// capture; any free id works).
 pub const TP20_TESTER_RX_ID: u32 = 0x300;
@@ -347,8 +358,15 @@ pub struct Gen4ReadOptions {
     pub groups: Vec<u8>,
     /// Read stored trouble codes.
     pub read_dtcs: bool,
-    /// Per-request timeout.
+    /// Per-request timeout for the short reads (session, DTCs, groups).
     pub timeout_ms: u64,
+    /// Per-request timeout for the identification read. The `1A 9B` reply is
+    /// the one large multi-frame telegram (part number + version + component
+    /// text, ~45 bytes = several TP2.0 frames with block ACKs), so on a real
+    /// adapter it needs noticeably longer than the short single-frame group
+    /// reads: the on-car identify timed out at 2000 ms while group reads on the
+    /// same channel answered. The effective value is at least [`Self::timeout_ms`].
+    pub id_timeout_ms: u64,
 }
 
 impl Default for Gen4ReadOptions {
@@ -357,6 +375,7 @@ impl Default for Gen4ReadOptions {
             groups: DEFAULT_GROUPS.to_vec(),
             read_dtcs: true,
             timeout_ms: 2000,
+            id_timeout_ms: 5000,
         }
     }
 }
@@ -372,6 +391,11 @@ pub struct Gen4Report {
     pub dtcs: Option<Vec<Dtc>>,
     pub dtc_error: Option<String>,
     pub groups: Vec<Group>,
+    /// How many times a read failed like a lost session / channel and the
+    /// reader restarted the KWP session on the (re-opened) channel and tried
+    /// once more. 0 on a clean read; `>0` means the one channel was recovered
+    /// mid-session rather than a fresh channel being opened per operation.
+    pub reestablished: u32,
 }
 
 impl Gen4Report {
@@ -381,43 +405,126 @@ impl Gen4Report {
     }
 }
 
-/// Run one read-only pass over `transport`, which must already be a VW TP2.0
-/// channel to logical address [`TP20_LOGICAL_ADDRESS`] (or a simulator).
-pub fn read_gen4(transport: &mut dyn DiagTransport, opts: &Gen4ReadOptions) -> Gen4Report {
-    let mut kwp = Kwp2000Client::new(transport);
-    kwp.timeout_ms = opts.timeout_ms;
-    let mut r = Gen4Report {
-        session_error: kwp.start_session(KWP_SESSION).err().map(|e| e.to_string()),
-        ..Default::default()
-    };
-    match kwp.read_ecu_id(ID_OPTION) {
-        // The client strips the SID; the record starts after the echoed option.
-        Ok(resp) if resp.first() == Some(&ID_OPTION) => {
-            r.identity = Some(parse_identity(&resp[1..]));
-        }
-        Ok(resp) => {
-            r.identity_error = Some(format!("unexpected identification reply {}", hex(&resp)))
-        }
-        Err(e) => r.identity_error = Some(e.to_string()),
+/// Whether a failed read looks like the KWP session (or the TP2.0 channel
+/// under it) was lost, rather than a plain refusal of that one request.
+///
+/// A VW TP2.0 channel is torn down after any failed exchange (an ACK that
+/// never came, a reply timeout, a module `A8`); the **next** request sets up a
+/// fresh channel, and the module's KWP session does not survive that. The
+/// Haldex holds only one channel, so when an operation fails and the reader
+/// simply moves on, the next operation's silent re-setup is what the on-car
+/// unit refuses with "no free resources". Treating the failure as a session
+/// loss — restart the session on the re-opened channel and retry once — keeps
+/// the whole read on one channel, exactly as the DSG reader does
+/// (`opentune_drivetrain::dsg::is_session_loss`).
+///
+/// A negative response in `0x7E..=0x80` (service / session not active) is a
+/// session loss, and so is any other error (timeout, protocol, config, a
+/// torn-down channel). A plain KWP refusal (`0x31`, `0x22`, a leaked `0x78`, …)
+/// is **not**: the session is fine, that one request is simply not available.
+pub fn is_session_loss(e: &opentune_core::Error) -> bool {
+    match e {
+        opentune_core::Error::NegativeResponse { code, .. } => matches!(code, 0x7E..=0x80),
+        _ => true,
     }
-    if opts.read_dtcs {
-        match kwp.read_dtcs_by_status(0x02, 0xFF00) {
-            Ok(list) => {
-                r.dtcs = Some(
-                    list.into_iter()
-                        .map(|d| Dtc {
-                            code: d.code,
-                            vag_number: d.code as u32,
-                            status: d.status,
-                        })
-                        .collect(),
-                )
+}
+
+/// A read-only KWP2000 session on **one** open TP2.0 channel to the Haldex
+/// Gen4 controller. Mirrors `opentune_drivetrain::dsg::Dq250Reader`: it starts
+/// the session once and reuses the one channel for identification, trouble
+/// codes and every measuring group, and on a session-loss symptom
+/// ([`is_session_loss`]) it restarts the session on the (re-opened) channel and
+/// retries the read once. Only the four read services (`0x10`, `0x1A`, `0x18`,
+/// `0x21`) are ever sent.
+pub struct Gen4Reader<'a> {
+    kwp: Kwp2000Client<'a>,
+    session: Option<u8>,
+    /// Timeout for the short reads (session, DTCs, groups).
+    timeout_ms: u64,
+    /// Longer timeout for the multi-frame identification reply.
+    id_timeout_ms: u64,
+    /// `None` = session started (or not requested); `Some(err)` = it failed.
+    /// The reads still run: some units answer them in the default session.
+    pub session_error: Option<String>,
+    /// Reads retried after restarting the session on a re-opened channel.
+    pub reestablished: u32,
+}
+
+impl<'a> Gen4Reader<'a> {
+    /// Start `session` (normally [`KWP_SESSION`]; `None` skips it) on
+    /// `transport`, which must already be a VW TP2.0 channel to
+    /// [`TP20_LOGICAL_ADDRESS`] (or a simulator). `id_timeout_ms` is clamped up
+    /// to at least `timeout_ms`.
+    pub fn start(
+        transport: &'a mut dyn DiagTransport,
+        session: Option<u8>,
+        timeout_ms: u64,
+        id_timeout_ms: u64,
+    ) -> Self {
+        let mut kwp = Kwp2000Client::new(transport);
+        kwp.timeout_ms = timeout_ms;
+        let session_error = session.and_then(|s| kwp.start_session(s).err().map(|e| e.to_string()));
+        Self {
+            kwp,
+            session,
+            timeout_ms,
+            id_timeout_ms: id_timeout_ms.max(timeout_ms),
+            session_error,
+            reestablished: 0,
+        }
+    }
+
+    /// Run one read; on a session-loss symptom restart the session (when one
+    /// was requested) and run it once more. Reads only, so the retry is safe.
+    fn read<T>(
+        &mut self,
+        f: impl Fn(&mut Kwp2000Client<'a>) -> opentune_core::Result<T>,
+    ) -> opentune_core::Result<T> {
+        match f(&mut self.kwp) {
+            Err(e) if is_session_loss(&e) => {
+                self.reestablished += 1;
+                if let Some(s) = self.session {
+                    self.session_error = self.kwp.start_session(s).err().map(|e| e.to_string());
+                }
+                f(&mut self.kwp)
             }
-            Err(e) => r.dtc_error = Some(e.to_string()),
+            r => r,
         }
     }
-    for &g in &opts.groups {
-        r.groups.push(match kwp.read_local_id(g) {
+
+    /// Read and parse the identification record (`1A 9B`), using the longer
+    /// identification timeout for its multi-frame reply.
+    pub fn identify(&mut self) -> Result<Identity, String> {
+        self.kwp.timeout_ms = self.id_timeout_ms;
+        let out = self.read(|k| k.read_ecu_id(ID_OPTION));
+        self.kwp.timeout_ms = self.timeout_ms;
+        match out {
+            // The client strips the SID; the record starts after the echoed option.
+            Ok(resp) if resp.first() == Some(&ID_OPTION) => Ok(parse_identity(&resp[1..])),
+            Ok(resp) => Err(format!("unexpected identification reply {}", hex(&resp))),
+            Err(e) => Err(e.to_string()),
+        }
+    }
+
+    /// Stored trouble codes (`18 02 FF 00`).
+    pub fn dtcs(&mut self) -> Result<Vec<Dtc>, String> {
+        self.read(|k| k.read_dtcs_by_status(0x02, 0xFF00))
+            .map(|list| {
+                list.into_iter()
+                    .map(|d| Dtc {
+                        code: d.code,
+                        vag_number: d.code as u32,
+                        status: d.status,
+                    })
+                    .collect()
+            })
+            .map_err(|e| e.to_string())
+    }
+
+    /// One measuring group; a refusal (or a cut-off answer) is recorded in
+    /// [`Group::error`].
+    pub fn group(&mut self, g: u8) -> Group {
+        match self.read(|k| k.read_local_id(g)) {
             // The echo with not even one cell after it is a cut-off answer,
             // not an empty group (same rule as opentune-dsg).
             Ok(rec) if rec.len() < 3 => Group {
@@ -436,8 +543,44 @@ pub fn read_gen4(transport: &mut dyn DiagTransport, opts: &Gen4ReadOptions) -> G
                 raw_hex: String::new(),
                 error: Some(e.to_string()),
             },
-        });
+        }
     }
+}
+
+/// Run one read-only pass over `transport`, which must already be a VW TP2.0
+/// channel to logical address [`TP20_LOGICAL_ADDRESS`] (or a simulator).
+///
+/// Opens the KWP session once and reuses that one channel for identification,
+/// trouble codes and every group, recovering the session if the channel breaks
+/// mid-read (see [`Gen4Reader`]) — it never opens a channel per operation.
+pub fn read_gen4(transport: &mut dyn DiagTransport, opts: &Gen4ReadOptions) -> Gen4Report {
+    let mut reader = Gen4Reader::start(
+        transport,
+        Some(KWP_SESSION),
+        opts.timeout_ms,
+        opts.id_timeout_ms,
+    );
+    let mut r = Gen4Report {
+        session_error: reader.session_error.clone(),
+        ..Default::default()
+    };
+    match reader.identify() {
+        Ok(id) => r.identity = Some(id),
+        Err(e) => r.identity_error = Some(e),
+    }
+    if opts.read_dtcs {
+        match reader.dtcs() {
+            Ok(list) => r.dtcs = Some(list),
+            Err(e) => r.dtc_error = Some(e),
+        }
+    }
+    for &g in &opts.groups {
+        r.groups.push(reader.group(g));
+    }
+    // The session may have been restarted during the reads: report the final
+    // state and how many times that happened.
+    r.session_error = reader.session_error.clone();
+    r.reestablished = reader.reestablished;
     r
 }
 
@@ -470,6 +613,7 @@ mod tests {
                 groups: vec![7],
                 read_dtcs: false,
                 timeout_ms: 100,
+                id_timeout_ms: 100,
             };
             let r = read_gen4(&mut t, &opts);
             let g = &r.groups[0];
@@ -491,6 +635,7 @@ mod tests {
             groups: vec![1],
             read_dtcs: false,
             timeout_ms: 100,
+            id_timeout_ms: 100,
         };
         let r = read_gen4(&mut t, &opts);
         assert!(r.groups[0].error.is_none() && r.groups[0].values.len() == 1);
@@ -522,6 +667,19 @@ mod tests {
         let mut iso = ConnectConfig::default();
         iso.options.insert("transport".into(), "isotp".into());
         assert!(gen4_connect_config(iso).is_err());
+    }
+
+    #[test]
+    fn tp20_target_and_vag_diagnostic_address_are_different_layers() {
+        // The working, on-car-proven value: the VW TP2.0 channel-setup target.
+        assert_eq!(TP20_LOGICAL_ADDRESS, 0x0A);
+        assert_eq!(TP20_SETUP_ID, 0x200);
+        assert_eq!(TP20_SETUP_RESPONSE_ID, 0x20A);
+        // VCDS's "Address 22 — AWD" is the VAG *diagnostic* address: a different
+        // namespace, carried by neither the channel setup nor (inside the
+        // channel) the KWP requests. Documentation only, and unrelated to 0x0A.
+        assert_eq!(VAG_DIAGNOSTIC_ADDRESS, 0x22);
+        assert_ne!(TP20_LOGICAL_ADDRESS, VAG_DIAGNOSTIC_ADDRESS);
     }
 
     #[test]

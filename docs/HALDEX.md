@@ -37,8 +37,8 @@ Gen4, `0AY 907 554 F` is a different unit that OpenHaldex treats as Gen5 (PQ).
   identification `0x1A 0x9B`, trouble codes `0x18 02 FF 00`, measuring blocks
   `0x21 <group>`. All of this is visible in the public capture of an
   `0AY 907 554 C` in OpenHaldex-C6 (`documents/vehicle-logs/vw-pq/`), which
-  identifies as `0AY907554C  0041 … Haldex 4Motion`. Scan tools show this module
-  as address word 22 ("AWD"); OpenTune only uses the TP2.0 logical address.
+  identifies as `0AY907554C  0041 … Haldex 4Motion`. See **Addressing** below
+  for why OpenTune targets TP2.0 `0x0A`, not VCDS's "Address 22".
 - **Measuring groups** (OpenHaldex-C6, checked by its authors against a scan
   tool; community confidence): group 1 = oil temperature, clutch plate
   temperature, supply voltage; group 3 = oil pressure, estimated torque,
@@ -64,6 +64,46 @@ Gen4, `0AY 907 554 F` is a different unit that OpenHaldex treats as Gen5 (PQ).
   (terminal 15, ground, K-line, Haldex CAN-H/L) but its README also mentions a
   6-pin `1J0 973 713` for other generations. Treat the pinout as **to be
   checked on the car** before wiring anything (`database/units/haldex-gen4.json`).
+
+### Addressing: TP2.0 `0x0A` vs VCDS "Address 22" (different layers)
+
+VCDS and other VAG scan tools list this unit as **"Address 22 — AWD"** (KWP/UDS
+diagnostic address `0x22`), while OpenTune's TP2.0 path uses logical address
+**`0x0A`**. These are two **different addressing layers**, not a discrepancy:
+
+- **`0x0A`** is the VW **TP2.0 transport** address — the byte in the
+  channel-setup broadcast to `0x200`. The module answers the setup on
+  `0x200 + 0x0A = 0x20A` and hands back the data-channel ids. This is the only
+  address that appears on the wire, and it is confirmed both by the public
+  OpenHaldex-C6 capture (setup to `0x0A`, answer on `0x20A`) and by OpenTune's
+  own on-car session on the Passat CC (group 1/126 read over `0x0A` / `0x20A`).
+- **`0x22`** is the VAG **diagnostic-application** module number (engine `01`,
+  auto trans `02`, ABS `03`, … AWD `22`). It is what the scan tool *labels* the
+  module; it is **not** carried by the TP2.0 channel setup, and once the channel
+  to `0x0A` is open the KWP2000 requests ride inside it with no address byte, so
+  `0x22` never appears on the wire either. The two are independent namespaces
+  with no arithmetic relation.
+
+**Conclusion:** `0x0A` is correct for the TP2.0 target and is left unchanged;
+`0x22` is a different layer (`gen4::VAG_DIAGNOSTIC_ADDRESS`, documentation only,
+not sent). Pinned by
+`gen4::tests::tp20_target_and_vag_diagnostic_address_are_different_layers`.
+
+### Channel lifecycle (one channel per session)
+
+The Gen4 read opens **one** TP2.0 channel and reuses it for identification,
+trouble codes and every measuring group (`gen4::Gen4Reader`, mirroring the DSG
+reader). A VW TP2.0 channel is torn down after any failed exchange and the next
+request would set up a fresh one; a real Haldex holds only one channel and
+refuses that quick re-setup with *"TP2.0 setup rejected by 0x0A on 0x20A: no
+free resources"*. So instead of opening a channel per operation, the reader
+treats a failed read as a lost session (`gen4::is_session_loss`), restarts the
+KWP session on the re-opened channel and retries once (`Gen4Report.reestablished`
+counts it). The multi-frame identification reply (`1A 9B`, ~45 bytes) gets a
+longer per-request timeout (`Gen4ReadOptions::id_timeout_ms`, default 5000 ms /
+CLI `--id-timeout-ms`) than the short single-frame group reads: on-car the
+identification timed out at 2000 ms while group reads on the same channel
+answered. Proven in `tests/haldex_gen4_faults.rs`.
 
 ### What OpenTune does
 
