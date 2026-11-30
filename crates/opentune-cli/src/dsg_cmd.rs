@@ -55,14 +55,15 @@ pub enum DsgAction {
 
 #[derive(clap::Args, Clone)]
 pub struct DsgConn {
-    /// Driver id: a raw-CAN adapter that opens VW TP2.0 (socketcan, slcan,
-    /// gsusb). The ELM327 drivers are refused.
+    /// Driver id: the OpenPort 2.0 (openport2) or a raw-CAN adapter that opens
+    /// VW TP2.0 (socketcan, slcan, gsusb). The ELM327 drivers are refused.
     #[arg(long, required_unless_present = "sim")]
     driver: Option<String>,
     /// Run against the built-in scripted DQ250 responder (synthetic data).
     #[arg(long, conflicts_with = "driver")]
     sim: bool,
-    /// Serial device (slcan) or CAN interface (socketcan, gsusb).
+    /// Serial device (openport2 COM/ttyACM, slcan) or CAN interface (socketcan,
+    /// gsusb).
     #[arg(long, value_name = "PORT")]
     port: Option<String>,
     /// Serial baud of the adapter link.
