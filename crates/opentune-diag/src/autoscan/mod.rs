@@ -261,8 +261,36 @@ pub struct ModuleResult {
     /// Stored diagnostic trouble codes read from the module.
     pub dtcs: Vec<Dtc>,
     /// A non-fatal error encountered while reading a *present* module's identity
-    /// or DTCs. The module still appears in the report; the scan continues.
+    /// or DTCs, **or** the reason a module could not be reached at all (its
+    /// per-module transport / VW TP2.0 channel failed to open). The module
+    /// still appears in the report; the scan continues.
     pub error: Option<String>,
+}
+
+impl ModuleResult {
+    /// A module that could **not be reached**: its per-module transport or VW
+    /// TP2.0 channel failed to open (setup timed out, adapter I/O error, or the
+    /// module entry was misconfigured). Recorded `present = false` with the
+    /// reason in [`error`](Self::error) — distinct from a module that *was*
+    /// reached but did not answer the presence probe (`present = false`, no
+    /// error).
+    ///
+    /// A per-module open failure is **not** fatal to a whole-vehicle scan: the
+    /// driver loop records this and continues to the next module instead of
+    /// aborting. On the first on-car run, probing an absent module (a cluster
+    /// at `0x17`, a gearbox at `0x02` on a manual car) made the whole autoscan
+    /// hard-abort with `open openport2: protocol error: ... TP2.0 channel
+    /// setup ... did not answer`; this is how that is caught at the per-module
+    /// boundary. See [`scan_each`].
+    pub fn unreachable(name: impl Into<String>, reason: impl Into<String>) -> Self {
+        ModuleResult {
+            name: name.into(),
+            present: false,
+            identity: None,
+            dtcs: Vec::new(),
+            error: Some(reason.into()),
+        }
+    }
 }
 
 /// The outcome of a whole-vehicle scan: one [`ModuleResult`] per module probed,
@@ -334,8 +362,14 @@ const KWP_ID_HW_NUMBER: u8 = 0x91;
 const KWP_ID_SYSTEM_NAME: u8 = 0x97;
 /// Identification options read from a KWP module, in order.
 const KWP_ID_OPTIONS: &[u8] = &[KWP_ID_VAG_RECORD, KWP_ID_HW_NUMBER, KWP_ID_SYSTEM_NAME];
-/// `0x18` status selector: all stored codes.
+/// `0x18` status selector: stored / "identified" codes. The documented VAG
+/// form (`18 02 FF 00`) — what a PQ-era VAG module, and a VAG EDC16, expects.
 const KWP_DTC_STATUS_STORED: u8 = 0x02;
+/// `0x18` status selector: **all** codes (statusMask `0x00`). The alternate
+/// documented readDTCByStatus form (`18 00 FF 00`) used as a fallback when an
+/// ECU refuses the `0x02` selector with subFunctionNotSupported — some EDC16
+/// units reject the "identified" selector and want the plain all-codes form.
+const KWP_DTC_STATUS_ALL: u8 = 0x00;
 
 /// DID `0xF190` — VIN (ISO 14229-1 identification DID).
 const DID_VIN: u16 = 0xF190;
@@ -676,19 +710,51 @@ fn read_identity_kwp(diag: &mut dyn RawDiag) -> Result<Identity, String> {
     Ok(identity)
 }
 
-/// KWP2000 path: `18 02 FF 00` readDTCByStatus, response
+/// KWP2000 path: `readDTCByStatus` (`0x18`), response
 /// `58 <count> (dtc_hi dtc_lo status)*`. Unlike a UDS/OBD code, a VAG module's
 /// code is a 2-byte **fault number** (the 5-digit value scan tools print) with
 /// a KWP status byte — OpenTune ships no public table turning it into SAE text,
 /// so it is stored as its number ([`Dtc::vag_number`]) and status, with no SAE
 /// [`System`]. `0x0000` records (padding) are skipped.
+///
+/// The request is the documented VAG form `18 02 FF 00` (statusMask `0x02`
+/// "identified"/stored, group `0xFF00` = all groups). A VAG EDC16 that rejects
+/// that subfunction/format — negative response NRC `0x12`
+/// subFunctionNotSupported, `0x11` serviceNotSupported, or `0x31`
+/// requestOutOfRange — is retried with the alternate documented all-codes form
+/// `18 00 FF 00`. If the ECU refuses that too, DTC read is reported
+/// *unsupported in this format* rather than erroring the module out: the module
+/// still appears in the report (present, with its identity), and the scan
+/// continues. This matches the on-car EDC16 (`03G906021PL`, 1.9 TDI), which
+/// answered KWP identity but returned `negative response 0x12 to service 0x18`
+/// for the stored-codes selector.
 fn read_dtcs_kwp(diag: &mut dyn RawDiag) -> Result<Vec<Dtc>, String> {
-    let resp = diag.request(&[
-        KWP_SID_READ_DTC_BY_STATUS,
-        KWP_DTC_STATUS_STORED,
-        0xFF,
-        0x00,
-    ])?;
+    match read_dtcs_kwp_form(diag, KWP_DTC_STATUS_STORED) {
+        Ok(dtcs) => Ok(dtcs),
+        // The primary VAG form was refused with a format/subfunction NRC: try
+        // the alternate all-codes form before giving up.
+        Err(e) if is_dtc_format_rejection(&e) => {
+            match read_dtcs_kwp_form(diag, KWP_DTC_STATUS_ALL) {
+                Ok(dtcs) => Ok(dtcs),
+                Err(e2) if is_dtc_format_rejection(&e2) => Err(
+                    "DTC read unsupported in this format (readDTCByStatus 18 02 FF 00 \
+                     and 18 00 FF 00 both refused)"
+                        .into(),
+                ),
+                // A different failure on the fallback (e.g. a mis-correlated or
+                // truncated reply) is surfaced as-is.
+                Err(e2) => Err(e2),
+            }
+        }
+        Err(e) => Err(e),
+    }
+}
+
+/// Issue one `readDTCByStatus` form — `18 <status> FF 00` — and decode the
+/// `58 <count> (dtc_hi dtc_lo status)*` response into [`Dtc`]s (see
+/// [`read_dtcs_kwp`] for the fallback logic that chooses `status`).
+fn read_dtcs_kwp_form(diag: &mut dyn RawDiag, status: u8) -> Result<Vec<Dtc>, String> {
+    let resp = diag.request(&[KWP_SID_READ_DTC_BY_STATUS, status, 0xFF, 0x00])?;
     check(KWP_SID_READ_DTC_BY_STATUS, &resp)?;
     // resp[0] = 0x58, resp[1] = count; the records are the 3-byte run after it.
     if resp.len() < 2 {
@@ -713,6 +779,16 @@ fn read_dtcs_kwp(diag: &mut dyn RawDiag) -> Result<Vec<Dtc>, String> {
     Ok(out)
 }
 
+/// Whether a KWP error is a `readDTCByStatus` format/subfunction rejection
+/// worth retrying with the alternate `0x18` form: subFunctionNotSupported
+/// (`0x12`), serviceNotSupported (`0x11`) or requestOutOfRange (`0x31`). These
+/// are produced by [`check`] as `"negative response 0xNN to service 0x18"`.
+fn is_dtc_format_rejection(err: &str) -> bool {
+    err.starts_with("negative response 0x12")
+        || err.starts_with("negative response 0x11")
+        || err.starts_with("negative response 0x31")
+}
+
 // ---------------------------------------------------------------------------
 // Engine
 // ---------------------------------------------------------------------------
@@ -731,6 +807,42 @@ pub fn scan(diag: &mut dyn RawDiag, modules: &VehicleModules) -> VehicleScan {
             .modules
             .iter()
             .map(|module| scan_module(diag, module))
+            .collect(),
+    }
+}
+
+/// Scan a whole vehicle where **each module is reached over its own
+/// transport**, opened on demand — the shape an application needs when the
+/// adapter is re-bound per module (an ELM327's fixed request/receive headers)
+/// or when a KWP module needs its own VW TP2.0 channel set up to its logical
+/// address.
+///
+/// For each module in order, `open_and_scan` is called to open that module's
+/// transport and scan it (typically: open a channel / re-bind the adapter,
+/// build a [`RawDiag`], then return [`scan_module`]'s result). The crucial
+/// property this adds over a bare loop: if `open_and_scan` returns `Err` — a
+/// **TP2.0 channel that never set up**, an adapter I/O error, a misconfigured
+/// module entry — that one module is recorded [`ModuleResult::unreachable`]
+/// with the reason and the scan **continues** to the next module, instead of a
+/// single non-answering module aborting the whole scan. The report still lists
+/// every module.
+///
+/// This is the non-fatal per-module boundary: a closure that opens a transport
+/// and propagates its open error with `?` is enough, and the failure is
+/// contained here. Modules that *do* open are scanned exactly as [`scan`] would
+/// scan them.
+pub fn scan_each<F>(modules: &VehicleModules, mut open_and_scan: F) -> VehicleScan
+where
+    F: FnMut(&ModuleAddr) -> Result<ModuleResult, String>,
+{
+    VehicleScan {
+        modules: modules
+            .modules
+            .iter()
+            .map(|module| {
+                open_and_scan(module)
+                    .unwrap_or_else(|reason| ModuleResult::unreachable(&module.name, reason))
+            })
             .collect(),
     }
 }
@@ -1307,5 +1419,133 @@ mod tests {
         let c = clear_module(&mut absent, &m);
         assert!(!c.cleared && c.error.is_none());
         assert!(!scan_module(&mut absent, &m).present);
+    }
+
+    #[test]
+    fn kwp_dtc_falls_back_to_plain_form_on_subfunction_not_supported() {
+        // An EDC16-style engine on KWP/TP2.0: identity ok, but the documented
+        // VAG DTC form `18 02 FF 00` is refused with NRC 0x12
+        // (subFunctionNotSupported) — the on-car `03G906021PL` symptom. The
+        // engine answers the alternate all-codes form `18 00 FF 00`, so the
+        // fallback must read its codes rather than erroring the module out.
+        let mut m = HashMap::new();
+        m.insert(vec![0x1A, 0x9B], vec![0x7F, 0x1A, 0x12]); // VAG record refused
+        m.insert(vec![0x1A, 0x91], {
+            let mut v = vec![0x5A, 0x91];
+            v.extend_from_slice(b"03G906021PL");
+            v
+        });
+        m.insert(vec![0x1A, 0x97], vec![0x7F, 0x1A, 0x12]); // system name refused
+        // Primary stored-codes form refused; alternate all-codes form answers
+        // one fault (0x3FE0 = 16352, status 0x21).
+        m.insert(vec![0x18, 0x02, 0xFF, 0x00], vec![0x7F, 0x18, 0x12]);
+        m.insert(vec![0x18, 0x00, 0xFF, 0x00], vec![0x58, 0x01, 0x3F, 0xE0, 0x21]);
+        let script = ModuleScript {
+            present: true,
+            responses: m,
+        };
+        let mut diag = ScriptDiag::new(vec![script]);
+        let modules = VehicleModules {
+            vehicle: "edc16".into(),
+            modules: vec![kwp("Engine", 0x01)],
+        };
+        let report = scan(&mut diag, &modules);
+        let eng = &report.modules[0];
+        assert!(eng.present);
+        assert!(
+            eng.error.is_none(),
+            "fallback should read codes cleanly: {:?}",
+            eng.error
+        );
+        assert_eq!(eng.dtcs.len(), 1);
+        assert_eq!(eng.dtcs[0].vag_number, Some(16352));
+        assert_eq!(eng.dtcs[0].code, "16352");
+        assert_eq!(eng.dtcs[0].status, Some(0x21));
+        assert_eq!(eng.dtcs[0].system, None);
+    }
+
+    #[test]
+    fn kwp_dtc_both_forms_refused_is_reported_gently_without_dropping_module() {
+        // Both DTC forms refused (0x12 then 0x11): the module stays present with
+        // its identity, and the error is the gentle "unsupported in this
+        // format" note — not the raw NRC, and never a dropped module.
+        let mut m = HashMap::new();
+        m.insert(vec![0x1A, 0x9B], vec![0x7F, 0x1A, 0x12]);
+        m.insert(vec![0x1A, 0x91], {
+            let mut v = vec![0x5A, 0x91];
+            v.extend_from_slice(b"03G906021PL");
+            v
+        });
+        m.insert(vec![0x1A, 0x97], vec![0x7F, 0x1A, 0x12]);
+        m.insert(vec![0x18, 0x02, 0xFF, 0x00], vec![0x7F, 0x18, 0x12]);
+        m.insert(vec![0x18, 0x00, 0xFF, 0x00], vec![0x7F, 0x18, 0x11]);
+        let script = ModuleScript {
+            present: true,
+            responses: m,
+        };
+        let mut diag = ScriptDiag::new(vec![script]);
+        let modules = VehicleModules {
+            vehicle: "edc16".into(),
+            modules: vec![kwp("Engine", 0x01)],
+        };
+        let report = scan(&mut diag, &modules);
+        let eng = &report.modules[0];
+        assert!(eng.present, "module still present despite unsupported DTC read");
+        assert!(eng.dtcs.is_empty());
+        let err = eng.error.as_ref().expect("gentle dtc error recorded");
+        assert!(
+            err.contains("dtc:") && err.contains("unsupported in this format"),
+            "{err}"
+        );
+        assert!(!err.contains("0x12"), "raw NRC should not leak: {err}");
+        assert!(
+            eng.identity
+                .as_ref()
+                .unwrap()
+                .dids
+                .iter()
+                .any(|d| d.label == "hw_number"),
+            "identity still read"
+        );
+    }
+
+    #[test]
+    fn scan_each_marks_an_unopenable_module_unreachable_and_continues() {
+        // Three modules; the middle one's transport refuses to open (a TP2.0
+        // channel that never set up). scan_each must record it unreachable
+        // (present=false, with the reason) and still scan the others — no hard
+        // abort of the whole scan.
+        let modules = VehicleModules {
+            vehicle: "mixed".into(),
+            modules: vec![uds("Engine", 0x01), kwp("Gearbox", 0x02), uds("ABS", 0x03)],
+        };
+        let report = scan_each(&modules, |m| -> Result<ModuleResult, String> {
+            if m.name == "Gearbox" {
+                return Err("open openport2: protocol error: TP2.0 channel setup to \
+                            logical address 0x02 did not answer within 1000 ms"
+                    .to_string());
+            }
+            // A present module that answers the probe and refuses everything
+            // else with a negative response (no identity, no codes).
+            let mut bound = |req: &[u8]| -> Result<Vec<u8>, String> {
+                match req {
+                    [0x3E, 0x00] => Ok(vec![0x7E, 0x00]),
+                    [0x19, 0x02, _] => Ok(vec![0x59, 0x02, 0xFF]),
+                    _ => Ok(vec![0x7F, req[0], 0x31]),
+                }
+            };
+            Ok(scan_module(&mut bound, m))
+        });
+        assert_eq!(report.modules.len(), 3);
+        assert!(report.modules[0].present, "engine scanned");
+        let gb = &report.modules[1];
+        assert!(!gb.present, "unopenable module is not present");
+        let err = gb.error.as_ref().expect("unreachable reason recorded");
+        assert!(err.contains("did not answer"), "reason carried: {err}");
+        assert!(
+            report.modules[2].present,
+            "ABS still scanned after the middle module failed to open"
+        );
+        assert_eq!(report.present().count(), 2);
     }
 }
