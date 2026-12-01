@@ -36,6 +36,15 @@ fn surface(rows: usize, cols: usize, base: i64) -> Vec<i64> {
 
 const RPM: [i64; 8] = [800, 1000, 1500, 2000, 2500, 3000, 3500, 4500];
 const LOAD: [i64; 6] = [0, 100, 200, 400, 600, 800];
+// Diesel-signature fixtures: longer axes for ~16x16 grids and an ambient
+// (hPa/mbar) pressure axis for the torque-limiter shape.
+const RPM16: [i64; 16] = [
+    700, 900, 1100, 1300, 1500, 1800, 2100, 2400, 2800, 3200, 3600, 4000, 4400, 4800, 5200, 5600,
+];
+const LOAD16: [i64; 16] = [
+    0, 100, 200, 300, 400, 500, 600, 700, 800, 900, 1000, 1100, 1200, 1300, 1400, 1500,
+];
+const PRESSURE6: [i64; 6] = [600, 800, 1000, 1400, 2000, 3000];
 
 /// Lay down `[8][6][rpm][load][8x6 data]` at `off`; returns the data address.
 fn counted_map(img: &mut [u8], off: usize, le: bool) -> usize {
@@ -44,6 +53,77 @@ fn counted_map(img: &mut [u8], off: usize, le: bool) -> usize {
     p = put16(img, p, &LOAD, le);
     put16(img, p, &surface(8, 6, 1200), le);
     p
+}
+
+/// Torque-limiter shape: `[8][6][rpm][pressure][8x6 data]`, BE.
+fn torque_limiter_map(img: &mut [u8], off: usize) -> usize {
+    let mut p = put16(img, off, &[8, 6], false);
+    p = put16(img, p, &RPM, false);
+    p = put16(img, p, &PRESSURE6, false);
+    put16(img, p, &surface(8, 6, 1000), false);
+    p
+}
+
+/// Rail-pressure shape: `[16][16][rpm][IQ][16x16 data]`, BE.
+fn rail_pressure_map(img: &mut [u8], off: usize) -> usize {
+    let mut p = put16(img, off, &[16, 16], false);
+    p = put16(img, p, &RPM16, false);
+    p = put16(img, p, &LOAD16, false);
+    put16(img, p, &surface(16, 16, 2000), false);
+    p
+}
+
+#[test]
+fn diesel_signature_library_labels_known_shapes() {
+    let mut img = noise(0x8000, 42);
+    let tl = torque_limiter_map(&mut img, 0x1000);
+    let rp = rail_pressure_map(&mut img, 0x3000);
+    let found = find_maps(&img, &FindOptions::default());
+
+    // rpm x (ambient) pressure, small grid -> torque limiter (uniquely).
+    let tlc = found
+        .iter()
+        .find(|c| c.address as usize == tl)
+        .expect("torque-limiter map found");
+    assert!(
+        tlc.hints.iter().any(|h| h.contains("EngPrt_trqLimP")),
+        "torque-limiter hints: {:?}",
+        tlc.hints
+    );
+    assert!(tlc
+        .hints
+        .iter()
+        .any(|h| h.contains("HEURISTIC") && h.contains("NOT a verified address")));
+    // The heuristic label reaches the lowered MapDef's notes too.
+    assert!(tlc.to_mapdef().notes.contains("EngPrt_trqLimP"));
+
+    // rpm x injected-quantity, ~16x16 -> the rail/fuelling family (several
+    // candidate labels share this shape; all are offered, none verified).
+    let rpc = found
+        .iter()
+        .find(|c| c.address as usize == rp)
+        .expect("rail-pressure map found");
+    assert!(
+        rpc.hints
+            .iter()
+            .any(|h| h.contains("Rail_pSetPointBase1_MAP")),
+        "rail hints: {:?}",
+        rpc.hints
+    );
+    assert!(rpc.hints.iter().any(|h| h.contains("InjVlv_tiET_MAP")));
+
+    // Shape guards against over-claiming: a small 8x6 rpm x load demo map is
+    // never given a ~16x16 rail-pressure label.
+    let mut demo = noise(0x4000, 7);
+    let d = counted_map(&mut demo, 0x1000, false);
+    let dc = find_maps(&demo, &FindOptions::default())
+        .into_iter()
+        .find(|c| c.address as usize == d)
+        .unwrap();
+    assert!(!dc
+        .hints
+        .iter()
+        .any(|h| h.contains("Rail_pSetPointBase1_MAP")));
 }
 
 #[test]

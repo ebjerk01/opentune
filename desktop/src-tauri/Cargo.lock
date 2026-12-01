@@ -2617,12 +2617,17 @@ dependencies = [
 name = "opentune-core"
 version = "1.0.0-beta.1"
 dependencies = [
+ "opentune-cvnref",
  "opentune-dtc",
  "opentune-vin",
  "serde",
  "serde_json",
  "thiserror 1.0.69",
 ]
+
+[[package]]
+name = "opentune-cvnref"
+version = "0.1.0"
 
 [[package]]
 name = "opentune-data"

@@ -5,7 +5,7 @@
 use anyhow::{anyhow, Result};
 use clap::{Args, Subcommand};
 use opentune_core::obd::inspect::{
-    inspect, obd_ecu_label, DtcEntry, Inspection, MonitorState, Sections, OBD_ECU_IDS,
+    inspect, obd_ecu_label, CvnStatus, DtcEntry, Inspection, MonitorState, Sections, OBD_ECU_IDS,
 };
 use opentune_core::obd::{
     self,
@@ -76,6 +76,12 @@ pub struct InspectArgs {
     /// Emit JSON: an object with one `ecus` entry per module.
     #[arg(long)]
     json: bool,
+    /// Extra CALID→stock-CVN reference file (TSV `CALID<TAB>CVN<TAB>PROVENANCE`,
+    /// the `opentune-cvnref` schema) layered on the built-in table, so the
+    /// stock-vs-modified verdict can use your own verified stock reads
+    /// (`obd info` only).
+    #[arg(long, value_name = "FILE")]
+    cvn_ref: Option<std::path::PathBuf>,
 }
 
 #[derive(Args)]
@@ -229,6 +235,27 @@ fn inspect_ecus(
     if args.all_ecus {
         out.retain(|(_, _, i)| i.responded);
     }
+    // Optional user reference file: re-resolve every CALID/CVN verdict against
+    // the built-in table plus the owner's own verified stock reads.
+    if let Some(path) = &args.cvn_ref {
+        let text = std::fs::read_to_string(path)
+            .map_err(|e| anyhow!("reading --cvn-ref {}: {e}", path.display()))?;
+        let mut reference = opentune_cvnref::Reference::with_builtin();
+        reference.extend_from_tsv(&text);
+        for (_, _, i) in &mut out {
+            if let Some(info) = &mut i.info {
+                info.cvn_status = info
+                    .calids
+                    .iter()
+                    .enumerate()
+                    .map(|(k, calid)| {
+                        let cvn = info.cvns.get(k).map(String::as_str).unwrap_or("");
+                        CvnStatus::from(reference.verdict(calid, cvn))
+                    })
+                    .collect();
+            }
+        }
+    }
     Ok(out)
 }
 
@@ -381,17 +408,41 @@ fn print_inspection(i: &Inspection) {
             println!("Calibration  : -");
         }
         for k in 0..n {
+            let verdict = match info.cvn_status.get(k) {
+                Some(CvnStatus::Stock) => "matches stock",
+                Some(CvnStatus::Modified { .. }) => "DIFFERS -> modified",
+                Some(CvnStatus::Unknown) | None => "no stock reference",
+            };
             println!(
-                "CALID {}      : {:<18} CVN {}",
+                "CALID {}      : {:<18} CVN {:<10}  [{}]",
                 k + 1,
                 info.calids.get(k).map(String::as_str).unwrap_or("-"),
-                info.cvns.get(k).map(String::as_str).unwrap_or("-")
+                info.cvns.get(k).map(String::as_str).unwrap_or("-"),
+                verdict,
             );
+            if let Some(CvnStatus::Modified { known_stock }) = info.cvn_status.get(k) {
+                if !known_stock.is_empty() {
+                    println!(
+                        "               known-stock CVN(s): {}",
+                        known_stock.join(", ")
+                    );
+                }
+            }
         }
         if !info.cvns.is_empty() {
-            println!(
-                "(A CVN that differs from the stock value for its CALID means the calibration was modified.)"
-            );
+            let have_ref = info
+                .cvn_status
+                .iter()
+                .any(|s| !matches!(s, CvnStatus::Unknown));
+            if have_ref {
+                println!(
+                    "(Verdict is against the community CALID->stock-CVN reference; \"no stock reference\" means the CALID is not in it, not that the calibration is stock.)"
+                );
+            } else {
+                println!(
+                    "(No stock reference for these CALIDs, so stock-vs-modified is unknown. A CVN that differs from the stock value for its CALID means the calibration was modified; populate opentune-cvnref or pass --cvn-ref to make the call.)"
+                );
+            }
         }
         for (k, e) in &info.errors {
             println!("{k}: {e}");
@@ -729,6 +780,7 @@ mod tests {
             },
             all_ecus: all,
             json: true,
+            cvn_ref: None,
         }
     }
 

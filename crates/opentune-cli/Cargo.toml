@@ -33,6 +33,7 @@ clap.workspace = true
 anyhow.workspace = true
 serde_json.workspace = true
 opentune-dtc = { path = "../opentune-dtc" }
+opentune-cvnref = { path = "../opentune-cvnref" }
 opentune-definitions = { path = "../opentune-definitions" }
 opentune-data = { path = "../opentune-data" }
 opentune-vin = { path = "../opentune-vin" }

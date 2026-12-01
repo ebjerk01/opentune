@@ -11,6 +11,39 @@ section (alpha/bench builds) until they are vehicle-tested.
 
 ## [Unreleased]
 
+### Added
+- **Stock CALID→CVN reference, so OBD mode-09 reads can call stock vs. modified**
+  (new crate `opentune-cvnref`; wired through `opentune-core::obd::inspect`
+  (`VehicleInfo::cvn_status`, `CvnStatus`) and surfaced by `opentune obd info`).
+  OpenTune already reads a calibration ID (CALID) and calibration verification
+  number (CVN), and prints that *"a CVN that differs from the stock value for
+  its CALID means the calibration was modified"* — but shipped no reference, so
+  on-car (Passat, CALID `03L906018BNQ9977`, CVN `02808FA0`) it could only state
+  the principle, never make the call. The new crate embeds a community/user TSV
+  (`CALID<TAB>CVN<TAB>PROVENANCE`) and resolves a read to a **three-state,
+  honest** verdict: `stock` (CVN matches a recorded known-stock value),
+  `modified` (CALID known, CVN differs — the known-stock CVN(s) are reported) or
+  `unknown` (no reference for this CALID). The reference is user/community data
+  like the VCDS label files: it ships **empty of real-vehicle data** (only the
+  two OpenTune simulator fixtures, clearly marked as not real-vehicle claims),
+  and the loader **never invents a stock CVN** — an absent CALID is `unknown`,
+  never `stock`. `opentune obd info` prints the verdict per CALID/CVN pair and
+  emits it in `--json` (`cvn_status`); `--cvn-ref <FILE>` layers the owner's own
+  verified stock reads on top of the built-in table without a rebuild.
+- **`findmaps` diesel map-shape signature library** (`mapfind::diesel`). The
+  single-image map finder now consults a data-driven table of common Bosch
+  EDC16/EDC17 diesel map shapes (torque limiter `EngPrt_trqLimP_MAP` /
+  `CoEng_trqLimAP_MAP`, driver-wish, torque-to-IQ `CnvSet_trq2qRgn1_MAP`,
+  rail-pressure target/limit `Rail_pSetPointBase1_MAP` / `Rail_pSetPointMax_MAP`,
+  smoke limiter, injection duration `InjVlv_tiET_MAP`, SOI/main timing) keyed on
+  axis roles + typical cell shape + output unit, and tags a detected region with
+  any signature it fits. Names/shapes are **generic, publicly-documented Bosch**
+  conventions used as **heuristic candidate labels only** — every hint is marked
+  `HEURISTIC` / `NOT a verified address`, and shape alone cannot disambiguate the
+  rpm x injected-quantity family (so several candidate labels may be offered for
+  one region). No per-ECU addresses are claimed; add shapes by appending a
+  `DieselSignature` to the table, no code changes needed.
+
 ### Fixed
 - **Haldex Gen4 read now reuses one TP2.0 channel for the whole session**
   (`opentune-drivetrain::haldex::gen4`, `opentune haldex gen4`). On-car the read

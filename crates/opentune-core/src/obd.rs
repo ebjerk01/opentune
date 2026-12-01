@@ -31,8 +31,8 @@ use std::collections::{BTreeMap, BTreeSet};
 pub mod inspect;
 pub use inspect::{
     inspect, read_all_dtcs, read_dtcs, read_freeze_frame, read_readiness, read_vehicle_info,
-    DtcEntry, DtcMode, DtcReport, FreezeFrame, Inspection, Readiness, Sections, VehicleInfo,
-    OBD_ECU_IDS,
+    CvnStatus, DtcEntry, DtcMode, DtcReport, FreezeFrame, Inspection, Readiness, Sections,
+    VehicleInfo, OBD_ECU_IDS,
 };
 
 /// Maximum PIDs in one mode-01 request on CAN (ISO 15765-4).
