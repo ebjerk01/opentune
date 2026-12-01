@@ -33,7 +33,8 @@ pub fn dispatch(ctx: &CliContext, cmd: Command) -> Result<()> {
             len,
             out,
             plan,
-        } => device::read(ctx, conn, addr, len, out, plan),
+            transport,
+        } => device::read(ctx, conn, addr, len, out, plan, transport),
         Command::Diff { a, b } => image::diff_files(a, b),
         Command::Checksum { action } => checksum::run(ctx, action),
         Command::Flash {
@@ -87,9 +88,10 @@ pub fn dispatch(ctx: &CliContext, cmd: Command) -> Result<()> {
         Command::Ecudefs { action } => defs::ecudefs(action),
         Command::Identify {
             conn,
+            transport,
             ecudefs,
             catalog,
-        } => device::identify(ctx, conn, ecudefs, catalog),
+        } => device::identify(ctx, conn, transport, ecudefs, catalog),
         Command::Db { action } => defs::db(action),
         Command::Dtc { code } => reference::dtc(code),
         Command::Vin { vin } => reference::vin(vin),

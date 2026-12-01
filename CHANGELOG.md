@@ -12,6 +12,22 @@ section (alpha/bench builds) until they are vehicle-tested.
 ## [Unreleased]
 
 ### Added
+- **Engine over VW TP2.0 / KWP2000 wired into `identify` / `obd` / `read`**, so a
+  VAG EDC16-era engine (which does not answer UDS/ISO-TP) is reachable without a
+  hand-authored autoscan module map. `identify` gains `--transport
+  auto|uds|tp20-kwp` (default `auto`): it tries UDS/ISO-TP and, on no answer from
+  a TP2.0-capable adapter, falls back to KWP2000 over a VW TP2.0 channel at the
+  engine logical address **0x01** (setup `0x200`/`0x201`, `0x1A`
+  readEcuIdentification), decoding the `0x9B` record to part number / software /
+  component with the shared VAG-9B parser — so on a Golf 1.9 TDI (Bosch EDC16,
+  `03G906021PL`) `opentune identify --driver openport2 --port COM3` now returns
+  the engine identity. New `opentune obd engine` reads identity, stored trouble
+  codes and measuring blocks (`0x21`, scaled via `vagmeas`) over the same
+  channel, with `--sim`. `opentune read --transport tp20-kwp` routes
+  readMemoryByAddress (`0x23`) over the engine TP2.0/KWP channel; a real EDC16
+  refuses this without SecurityAccess and the KWP NRC is surfaced verbatim. Core
+  `opentune_core::protocol::engine_tp20` (reader + connect config + simulator)
+  reuses the existing KWP client and TP2.0 channel; no KWP client is duplicated.
 - **Stock CALID→CVN reference, so OBD mode-09 reads can call stock vs. modified**
   (new crate `opentune-cvnref`; wired through `opentune-core::obd::inspect`
   (`VehicleInfo::cvn_status`, `CvnStatus`) and surfaced by `opentune obd info`).
@@ -45,6 +61,25 @@ section (alpha/bench builds) until they are vehicle-tested.
   `DieselSignature` to the table, no code changes needed.
 
 ### Fixed
+- **Autoscan no longer hard-aborts on an absent module, and reads EDC16 KWP
+  DTCs** (`opentune-diag::autoscan`, `opentune autoscan`), from the first on-car
+  run (Golf, Bosch EDC16, 1.9 TDI; engine `03G906021PL` answered KWP2000 over VW
+  TP2.0 at logical `0x01`). Two findings: (1) probing a module that isn't on the
+  bus (the instrument cluster `0x17`, or the gearbox `0x02` on a manual car)
+  made the *whole* scan abort with `open openport2: protocol error: ... TP2.0
+  channel setup ... logical address 0x02 did not answer within 1000 ms`. A
+  per-module transport/channel open failure is now contained at the per-module
+  boundary (new `autoscan::scan_each` + `ModuleResult::unreachable`): the module
+  is recorded **unreachable** (`present = false`, with the reason) and the scan
+  **continues** to the other modules. (2) The engine's KWP DTC read
+  (readDTCByStatus, `0x18`) got `negative response 0x12 to service 0x18`
+  (subFunctionNotSupported). Autoscan now sends the documented VAG form
+  `18 02 FF 00` (statusMask `0x02`, group `0xFF00`), and on NRC `0x12`/`0x11`/
+  `0x31` falls back to the alternate all-codes form `18 00 FF 00`; if both are
+  refused it reports *"DTC read unsupported in this format"* rather than
+  erroring the module out (the module still appears, present, with its
+  identity). The UDS DTC path is unchanged. New sim tests in
+  `autoscan_sim.rs` + unit tests in `autoscan`.
 - **Haldex Gen4 read now reuses one TP2.0 channel for the whole session**
   (`opentune-drivetrain::haldex::gen4`, `opentune haldex gen4`). On-car the read
   was flaky: group 1/126 read but identification, trouble codes and group 3/125
