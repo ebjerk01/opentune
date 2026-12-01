@@ -362,14 +362,37 @@ const KWP_ID_HW_NUMBER: u8 = 0x91;
 const KWP_ID_SYSTEM_NAME: u8 = 0x97;
 /// Identification options read from a KWP module, in order.
 const KWP_ID_OPTIONS: &[u8] = &[KWP_ID_VAG_RECORD, KWP_ID_HW_NUMBER, KWP_ID_SYSTEM_NAME];
-/// `0x18` status selector: stored / "identified" codes. The documented VAG
-/// form (`18 02 FF 00`) — what a PQ-era VAG module, and a VAG EDC16, expects.
-const KWP_DTC_STATUS_STORED: u8 = 0x02;
-/// `0x18` status selector: **all** codes (statusMask `0x00`). The alternate
-/// documented readDTCByStatus form (`18 00 FF 00`) used as a fallback when an
-/// ECU refuses the `0x02` selector with subFunctionNotSupported — some EDC16
-/// units reject the "identified" selector and want the plain all-codes form.
-const KWP_DTC_STATUS_ALL: u8 = 0x00;
+/// `readDTCByStatus` request forms tried, in order, for a KWP/TP2.0 module —
+/// each the whole `0x18` application payload. A VAG EDC16 that refuses one with
+/// a format/subfunction NRC (`0x12`/`0x11`/`0x31`, see
+/// [`is_dtc_format_rejection`]) is retried with the next form before DTC read is
+/// reported unsupported; a non-format failure on any form stops the chain and
+/// is surfaced as-is.
+///
+/// 1. `18 02 FF 00` — the documented VAG "identified"/stored form, group
+///    `0xFF00` (all groups); what a PQ-era VAG module expects.
+/// 2. `18 00 FF 00` — the alternate all-codes form (statusMask `0x00`); some
+///    EDC16 units reject the `0x02` selector and want this.
+/// 3. `18 02 FF FF` — stored codes, group `0xFFFF`. `TBK/vag-tool` (MIT) sends
+///    exactly these four bytes for its VW TP2.0 fault-memory read; the on-car
+///    `03G906021PL` refused forms 1 and 2 with NRC `0x12` (which ISO/DIS
+///    14230-3 defines as *subfunction unsupported OR invalid format*), so the
+///    group bytes, not SID `0x18`, may be what it rejects.
+/// 4. `18 02` — the short VW form with no group bytes. A first-hand hardware
+///    report has this two-byte request reading faults from VW TP2.0 modules
+///    `08`/`09`/`19`/`61`.
+///
+/// Both new forms are *unverified* on this exact Bosch ECU (no public wire
+/// trace of an accepted `0x18` on engine `0x01`); they are candidates tried
+/// before giving up, not a confirmed default. Sources: `TBK/vag-tool`
+/// `src/kwp2000.rs` (MIT); the VW TP2.0 hardware report on goingelectric.de;
+/// ISO/DIS 14230-3 NRC table. See golf-edc16-research.md §2.
+const KWP_DTC_FORMS: &[&[u8]] = &[
+    &[KWP_SID_READ_DTC_BY_STATUS, 0x02, 0xFF, 0x00],
+    &[KWP_SID_READ_DTC_BY_STATUS, 0x00, 0xFF, 0x00],
+    &[KWP_SID_READ_DTC_BY_STATUS, 0x02, 0xFF, 0xFF],
+    &[KWP_SID_READ_DTC_BY_STATUS, 0x02],
+];
 
 /// DID `0xF190` — VIN (ISO 14229-1 identification DID).
 const DID_VIN: u16 = 0xF190;
@@ -717,44 +740,40 @@ fn read_identity_kwp(diag: &mut dyn RawDiag) -> Result<Identity, String> {
 /// so it is stored as its number ([`Dtc::vag_number`]) and status, with no SAE
 /// [`System`]. `0x0000` records (padding) are skipped.
 ///
-/// The request is the documented VAG form `18 02 FF 00` (statusMask `0x02`
-/// "identified"/stored, group `0xFF00` = all groups). A VAG EDC16 that rejects
-/// that subfunction/format — negative response NRC `0x12`
-/// subFunctionNotSupported, `0x11` serviceNotSupported, or `0x31`
-/// requestOutOfRange — is retried with the alternate documented all-codes form
-/// `18 00 FF 00`. If the ECU refuses that too, DTC read is reported
-/// *unsupported in this format* rather than erroring the module out: the module
-/// still appears in the report (present, with its identity), and the scan
-/// continues. This matches the on-car EDC16 (`03G906021PL`, 1.9 TDI), which
-/// answered KWP identity but returned `negative response 0x12 to service 0x18`
-/// for the stored-codes selector.
+/// The forms are tried in [`KWP_DTC_FORMS`] order — the documented VAG form
+/// `18 02 FF 00`, the alternate all-codes form `18 00 FF 00`, then the two
+/// untried-on-this-ECU candidates `18 02 FF FF` (TBK/vag-tool) and the short
+/// `18 02`. A VAG EDC16 that rejects a form with a format/subfunction NRC
+/// (`0x12` subFunctionNotSupported/invalidFormat, `0x11` serviceNotSupported,
+/// or `0x31` requestOutOfRange) is retried with the next form. If every form is
+/// refused that way, DTC read is reported *unsupported in this format* rather
+/// than erroring the module out: the module still appears in the report
+/// (present, with its identity), and the scan continues. A non-format failure
+/// (mis-correlated or truncated reply, transport error) on any form stops the
+/// chain and is surfaced as-is. This matches the on-car EDC16 (`03G906021PL`,
+/// 1.9 TDI), which answered KWP identity but returned `negative response 0x12
+/// to service 0x18` for the stored-codes selector.
 fn read_dtcs_kwp(diag: &mut dyn RawDiag) -> Result<Vec<Dtc>, String> {
-    match read_dtcs_kwp_form(diag, KWP_DTC_STATUS_STORED) {
-        Ok(dtcs) => Ok(dtcs),
-        // The primary VAG form was refused with a format/subfunction NRC: try
-        // the alternate all-codes form before giving up.
-        Err(e) if is_dtc_format_rejection(&e) => {
-            match read_dtcs_kwp_form(diag, KWP_DTC_STATUS_ALL) {
-                Ok(dtcs) => Ok(dtcs),
-                Err(e2) if is_dtc_format_rejection(&e2) => Err(
-                    "DTC read unsupported in this format (readDTCByStatus 18 02 FF 00 \
-                     and 18 00 FF 00 both refused)"
-                        .into(),
-                ),
-                // A different failure on the fallback (e.g. a mis-correlated or
-                // truncated reply) is surfaced as-is.
-                Err(e2) => Err(e2),
-            }
+    for form in KWP_DTC_FORMS {
+        match read_dtcs_kwp_form(diag, form) {
+            Ok(dtcs) => return Ok(dtcs),
+            // This form was refused with a format/subfunction NRC: try the next.
+            Err(e) if is_dtc_format_rejection(&e) => continue,
+            // A different failure (mis-correlated/truncated reply, transport
+            // error) is surfaced as-is rather than masked by the next form.
+            Err(e) => return Err(e),
         }
-        Err(e) => Err(e),
     }
+    Err("DTC read unsupported in this format (readDTCByStatus 18 02 FF 00, \
+         18 00 FF 00, 18 02 FF FF and 18 02 all refused)"
+        .into())
 }
 
-/// Issue one `readDTCByStatus` form — `18 <status> FF 00` — and decode the
-/// `58 <count> (dtc_hi dtc_lo status)*` response into [`Dtc`]s (see
-/// [`read_dtcs_kwp`] for the fallback logic that chooses `status`).
-fn read_dtcs_kwp_form(diag: &mut dyn RawDiag, status: u8) -> Result<Vec<Dtc>, String> {
-    let resp = diag.request(&[KWP_SID_READ_DTC_BY_STATUS, status, 0xFF, 0x00])?;
+/// Issue one `readDTCByStatus` form (the whole `0x18` application payload) and
+/// decode the `58 <count> (dtc_hi dtc_lo status)*` response into [`Dtc`]s (see
+/// [`read_dtcs_kwp`] for the fallback chain that chooses the form).
+fn read_dtcs_kwp_form(diag: &mut dyn RawDiag, req: &[u8]) -> Result<Vec<Dtc>, String> {
+    let resp = diag.request(req)?;
     check(KWP_SID_READ_DTC_BY_STATUS, &resp)?;
     // resp[0] = 0x58, resp[1] = count; the records are the 3-byte run after it.
     if resp.len() < 2 {
@@ -1468,10 +1487,56 @@ mod tests {
     }
 
     #[test]
-    fn kwp_dtc_both_forms_refused_is_reported_gently_without_dropping_module() {
-        // Both DTC forms refused (0x12 then 0x11): the module stays present with
-        // its identity, and the error is the gentle "unsupported in this
-        // format" note — not the raw NRC, and never a dropped module.
+    fn kwp_dtc_falls_through_to_the_ff_ff_form_when_the_first_two_are_refused() {
+        // The on-car EDC16 symptom extended: both documented forms
+        // (`18 02 FF 00`, `18 00 FF 00`) are refused with NRC 0x12, but the
+        // TBK/vag-tool form `18 02 FF FF` answers. The chain must walk past the
+        // first two format rejections and read the codes from the third form
+        // rather than giving up — and must not need the short `18 02` form.
+        let mut m = HashMap::new();
+        m.insert(vec![0x1A, 0x9B], vec![0x7F, 0x1A, 0x12]); // VAG record refused
+        m.insert(vec![0x1A, 0x91], {
+            let mut v = vec![0x5A, 0x91];
+            v.extend_from_slice(b"03G906021PL");
+            v
+        });
+        m.insert(vec![0x1A, 0x97], vec![0x7F, 0x1A, 0x12]); // system name refused
+        m.insert(vec![0x18, 0x02, 0xFF, 0x00], vec![0x7F, 0x18, 0x12]);
+        m.insert(vec![0x18, 0x00, 0xFF, 0x00], vec![0x7F, 0x18, 0x12]);
+        // Third form answers one fault (0x3FE0 = 16352, status 0x21).
+        m.insert(
+            vec![0x18, 0x02, 0xFF, 0xFF],
+            vec![0x58, 0x01, 0x3F, 0xE0, 0x21],
+        );
+        let script = ModuleScript {
+            present: true,
+            responses: m,
+        };
+        let mut diag = ScriptDiag::new(vec![script]);
+        let modules = VehicleModules {
+            vehicle: "edc16".into(),
+            modules: vec![kwp("Engine", 0x01)],
+        };
+        let report = scan(&mut diag, &modules);
+        let eng = &report.modules[0];
+        assert!(eng.present);
+        assert!(
+            eng.error.is_none(),
+            "18 02 FF FF should read codes cleanly: {:?}",
+            eng.error
+        );
+        assert_eq!(eng.dtcs.len(), 1);
+        assert_eq!(eng.dtcs[0].vag_number, Some(16352));
+        assert_eq!(eng.dtcs[0].code, "16352");
+        assert_eq!(eng.dtcs[0].status, Some(0x21));
+        assert_eq!(eng.dtcs[0].system, None);
+    }
+
+    #[test]
+    fn kwp_dtc_all_forms_refused_is_reported_gently_without_dropping_module() {
+        // Every DTC form in the chain refused (0x12/0x11/0x31): the module stays
+        // present with its identity, and the error is the gentle "unsupported in
+        // this format" note — not the raw NRC, and never a dropped module.
         let mut m = HashMap::new();
         m.insert(vec![0x1A, 0x9B], vec![0x7F, 0x1A, 0x12]);
         m.insert(vec![0x1A, 0x91], {
@@ -1480,8 +1545,11 @@ mod tests {
             v
         });
         m.insert(vec![0x1A, 0x97], vec![0x7F, 0x1A, 0x12]);
+        // Every form in the chain is refused with a format/subfunction NRC.
         m.insert(vec![0x18, 0x02, 0xFF, 0x00], vec![0x7F, 0x18, 0x12]);
         m.insert(vec![0x18, 0x00, 0xFF, 0x00], vec![0x7F, 0x18, 0x11]);
+        m.insert(vec![0x18, 0x02, 0xFF, 0xFF], vec![0x7F, 0x18, 0x12]);
+        m.insert(vec![0x18, 0x02], vec![0x7F, 0x18, 0x31]);
         let script = ModuleScript {
             present: true,
             responses: m,

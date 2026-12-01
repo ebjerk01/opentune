@@ -292,7 +292,18 @@ impl<'a> Kwp2000Client<'a> {
     /// A count that disagrees with the payload length is a protocol error.
     pub fn read_dtcs_by_status(&mut self, status: u8, group: u16) -> Result<Vec<KwpDtc>> {
         let g = group.to_be_bytes();
-        let resp = self.call(&[sid::READ_DTC_BY_STATUS, status, g[0], g[1]])?;
+        self.read_dtcs_request(&[sid::READ_DTC_BY_STATUS, status, g[0], g[1]])
+    }
+
+    /// `readDiagnosticTroubleCodesByStatus` with an explicit `0x18` request
+    /// payload, for the VAG/TP2.0 fault-memory request forms that are not a
+    /// `status`+`group` triple — the short `18 02` (no group bytes) a VW TP2.0
+    /// engine may want, and the `18 02 FF FF` form `TBK/vag-tool` (MIT) sends.
+    /// `req` must start with [`sid::READ_DTC_BY_STATUS`]. Response parsing is
+    /// identical to [`read_dtcs_by_status`](Self::read_dtcs_by_status):
+    /// `58 <count> (hi lo status)*`, count validated against the payload.
+    pub fn read_dtcs_request(&mut self, req: &[u8]) -> Result<Vec<KwpDtc>> {
+        let resp = self.call(req)?;
         let Some((&count, body)) = resp.split_first() else {
             return Err(Error::Protocol("empty readDTCByStatus response".into()));
         };

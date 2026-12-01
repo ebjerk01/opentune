@@ -37,6 +37,28 @@ section (alpha/bench builds) until they are vehicle-tested.
   ~450 mg/stroke). Bytes seen on-car but left raw: `0x27` (sources disagree on
   `/256` vs `/255`), `0x05`/`0x34` (present only in KLineKWP1281Lib, not
   cross-confirmed), and `0x25` (a text-table key, not a scalar).
+- **EDC16 KWP DTC read tries a longer fallback chain.** On-car the Golf EDC16
+  (`03G906021PL`) refused both documented `readDTCByStatus` forms (`18 02 FF 00`
+  and `18 00 FF 00`) with NRC `0x12` (which ISO/DIS 14230-3 defines as
+  *subfunction unsupported OR invalid format*, so the group bytes, not SID
+  `0x18`, may be the problem). The autoscan KWP path and the engine TP2.0 reader
+  now also try `18 02 FF FF` (the four bytes `TBK/vag-tool` (MIT) sends for its
+  VW TP2.0 fault-memory read) and the short `18 02` before reporting DTC read
+  *unsupported in this format*, treating NRC `0x12`/`0x11`/`0x31` as "try the
+  next form". Both new forms are unverified on this exact Bosch ECU. New
+  `opentune-core` KWP helper `read_dtcs_request` sends an explicit `0x18`
+  payload (for the group-less short form).
+- **Real-data engine-TP2.0 regression fixture** from the same on-car Golf run:
+  `engine_tp20::sim` now ships the captured idle measuring blocks (groups 1-20,
+  exact `0x61` bytes) and identity as a scripted `SimEngine`
+  (`golf_idle_engine`), with tests that reading them back over the core TP2.0
+  sim reproduces the observed decoded values (rpm 882, MAP ~1000 mbar, fuel
+  0.8 L/h, 14.44 V).
+- **Public EDC16U34 BKC access profile** (`database/units/bosch-edc16u34-vag.json`):
+  records the hardware-confirmed read path - identify and live measuring blocks
+  over TP2.0/KWP at `0x01` with no security, DTC via `18 02 FF FF`/`18 02` still
+  to validate, and a complete calibration read gated by SecurityAccess (seed/key,
+  none shipped) so a full original read is bench/boot only.
 - **Stock CALID→CVN reference, so OBD mode-09 reads can call stock vs. modified**
   (new crate `opentune-cvnref`; wired through `opentune-core::obd::inspect`
   (`VehicleInfo::cvn_status`, `CvnStatus`) and surfaced by `opentune obd info`).
