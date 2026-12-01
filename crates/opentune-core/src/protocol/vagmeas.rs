@@ -14,9 +14,9 @@
 //! guessed. The formula byte is a VAG-wide convention, but a formula is only
 //! confirmed for a module once a capture from that module agrees.
 //!
-//! The eight formula bytes `0x01, 0x07, 0x12, 0x15, 0x16, 0x17, 0x23, 0x37`
-//! are ported from two GPL-licensed KWP/KW1281 decoders and added only where
-//! **both** tables agree on the expression and unit:
+//! The ten formula bytes `0x01, 0x07, 0x12, 0x15, 0x16, 0x17, 0x22, 0x23,
+//! 0x31, 0x37` are ported from two GPL-licensed KWP/KW1281 decoders and added
+//! only where **both** tables agree on the expression and unit:
 //!
 //! * `jazdw/vag-blocks` (GPL-3.0-or-later), `kwp2000.cpp`,
 //!   `kwp2000::decodeBlockData` — the KWP2000 `0x61` block decoder
@@ -26,12 +26,27 @@
 //!   <https://github.com/domnulvlad/KLineKWP1281Lib/blob/main/src/KLineKWP1281Lib.cpp>
 //!
 //! Both map the first data byte to `a`/`NWb` and the second to `b`/`MWb`, so
-//! the cell order matches ours. Formula bytes where the two sources disagree
-//! (`0x14, 0x22, 0x27, 0x31, 0x33`) are deliberately left out, as are the
-//! text/binary formulas (`0x08/0x10/0x11/0x25/0x36`) that are not physical
-//! scalars (reported raw). `0x21` uses the **ratio rule** `100*b/a %` (both
-//! GPL sources agree, and a discriminating real capture confirms it — see the
-//! `0x21` arm below), not the product `0.01*a*b` it once carried.
+//! the cell order matches ours. `0x22` and `0x31` were added from these two
+//! sources after an EDC16 1.9 TDI capture surfaced them: both decoders give
+//! `0x22 = (b-128)*0.01*a` kW and `0x31 = a*b/40` (vag-blocks `a*b/40`,
+//! KLineKWP1281Lib `a*b*0.025` — identical). For `0x31` both describe air mass
+//! per stroke — vag-blocks labels it `mg/stk`, and KLineKWP1281Lib's literal
+//! `[mg/h]` bracket is a copy-paste slip its own description ("Air mass per
+//! stroke") contradicts, confirmed by the idle capture decoding to a sane
+//! ~450 mg/stroke (nonsensical as mg/h).
+//!
+//! Formula bytes where the two sources genuinely disagree are left out: `0x14`
+//! differs in expression (`a*b/128-1` vs `a*b/128-a`), `0x27` in divisor
+//! (`/256` vs `/255`), `0x33` in unit. So are the text/binary formulas
+//! (`0x08/0x10/0x11/0x25/0x36`) that are not physical scalars (reported raw).
+//! `0x05` (°C) and `0x34` (Nm) appear **only** in KLineKWP1281Lib — vag-blocks's
+//! decoder has no case for them — so they are not cross-confirmed and stay raw,
+//! even though the EDC16 capture would decode `0x05` to a plausible intake
+//! temperature; the capture's `0x34` cells also carry a fixed `a=122` giving an
+//! implausible ~170 Nm at idle, a second reason to leave it raw. `0x21` uses
+//! the **ratio rule** `100*b/a %` (both GPL sources agree, and a discriminating
+//! real capture confirms it — see the `0x21` arm below), not the product
+//! `0.01*a*b` it once carried.
 //!
 //! A few formula bytes carry **ASCII text** rather than a numeric scalar.
 //! `0x5F` is one: its two data bytes are ASCII characters (VAG uses it for
@@ -64,7 +79,18 @@ pub fn scale(formula: u8, a: u8, b: u8) -> Option<(f64, &'static str)> {
         // 030-906-032E, a=133 b=133 reads 100% (ratio), not 176.9% (product).
         // https://www.blafusel.de/obd/obd2_kw1281.html
         0x21 => (if a == 0.0 { 100.0 * b } else { 100.0 * b / a }, "%"),
+        // 0x22: idle/segment correction, `(b-128)*0.01*a` kW. Both GPL sources
+        // agree exactly on expression and unit (jazdw/vag-blocks and
+        // domnulvlad/KLineKWP1281Lib). EDC16 capture (groups 1/4) reads a few
+        // kW, a plausible idle-correction magnitude.
+        0x22 => ((b - 128.0) * 0.01 * a, "kW"),
         0x23 => (a * b / 100.0, "L/h"),
+        // 0x31: air mass per stroke, `a*b/40`. Both GPL sources use the same
+        // expression (vag-blocks `a*b/40`, KLineKWP1281Lib `a*b*0.025`); unit
+        // mg/stroke (vag-blocks `mg/stk`; KLineKWP1281Lib's `[mg/h]` is a
+        // mislabel — see the module comment). EDC16 idle capture: a=200, b=90
+        // -> 450 mg/stroke, sane for a 1.9 TDI at idle.
+        0x31 => (a * b / 40.0, "mg/stroke"),
         0x37 => (a * b / 200.0, "s"),
         0x5E => (0.1 * a * (b - 128.0), "Nm"),
         _ => return None,
@@ -72,8 +98,8 @@ pub fn scale(formula: u8, a: u8, b: u8) -> Option<(f64, &'static str)> {
 }
 
 /// Formula bytes [`scale`] knows.
-pub const KNOWN_FORMULAS: [u8; 14] = [
-    0x01, 0x06, 0x07, 0x0E, 0x12, 0x15, 0x16, 0x17, 0x18, 0x1A, 0x21, 0x23, 0x37, 0x5E,
+pub const KNOWN_FORMULAS: [u8; 16] = [
+    0x01, 0x06, 0x07, 0x0E, 0x12, 0x15, 0x16, 0x17, 0x18, 0x1A, 0x21, 0x22, 0x23, 0x31, 0x37, 0x5E,
 ];
 
 /// One decoded measuring-block cell.
@@ -157,6 +183,10 @@ mod tests {
         assert_eq!(scale(0x17, 128, 128), Some((64.0, "%"))); // a*b/256
         assert_eq!(scale(0x23, 50, 20), Some((10.0, "L/h"))); // a*b/100
         assert_eq!(scale(0x37, 100, 20), Some((10.0, "s"))); // a*b/200
+        // EDC16 1.9 TDI capture additions (both GPL sources agree).
+        assert_eq!(scale(0x22, 100, 138), Some((10.0, "kW"))); // (b-128)*0.01*a
+        // Air mass per stroke: the idle-capture cell a=200, b=90 -> 450.
+        assert_eq!(scale(0x31, 200, 90), Some((450.0, "mg/stroke"))); // a*b/40
 
         // 0x21 ratio rule `100*b/a` %: the Blafusel 030-906-032E capture
         // (a=133, b=133) reads 100%, not the old product's 176.9%.

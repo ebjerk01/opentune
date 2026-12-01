@@ -28,6 +28,15 @@ section (alpha/bench builds) until they are vehicle-tested.
   refuses this without SecurityAccess and the KWP NRC is surfaced verbatim. Core
   `opentune_core::protocol::engine_tp20` (reader + connect config + simulator)
   reuses the existing KWP client and TP2.0 channel; no KWP client is duplicated.
+- **VAG measuring-block decoder learns two more formula bytes from an EDC16
+  1.9 TDI capture** (`opentune-core::protocol::vagmeas`): `0x22`
+  (`(b-128)*0.01*a` kW, idle/segment correction) and `0x31` (`a*b/40`
+  air mass per stroke, mg/stroke). Both are ported from the two GPL decoders
+  (jazdw/vag-blocks and domnulvlad/KLineKWP1281Lib) and added only where both
+  agree on the expression, validated against a real Golf idle sweep (air mass
+  ~450 mg/stroke). Bytes seen on-car but left raw: `0x27` (sources disagree on
+  `/256` vs `/255`), `0x05`/`0x34` (present only in KLineKWP1281Lib, not
+  cross-confirmed), and `0x25` (a text-table key, not a scalar).
 - **Stock CALID→CVN reference, so OBD mode-09 reads can call stock vs. modified**
   (new crate `opentune-cvnref`; wired through `opentune-core::obd::inspect`
   (`VehicleInfo::cvn_status`, `CvnStatus`) and surfaced by `opentune obd info`).
