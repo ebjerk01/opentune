@@ -52,6 +52,12 @@ pub enum Command {
         /// without a dry run.
         #[arg(long)]
         plan: bool,
+        /// Transport to the engine: auto (default), uds, or tp20-kwp. With
+        /// tp20-kwp the read runs over a VW TP2.0 / KWP2000 channel to the
+        /// engine (0x01) via readMemoryByAddress; a real EDC16 refuses it
+        /// without SecurityAccess and the NRC is surfaced.
+        #[arg(long, value_enum, default_value_t = EngineTransport::Auto)]
+        transport: EngineTransport,
     },
     /// Byte-diff two images and summarise changed regions.
     Diff { a: PathBuf, b: PathBuf },
@@ -144,6 +150,11 @@ pub enum Command {
     Identify {
         #[command(flatten)]
         conn: ConnectArgs,
+        /// Transport to the engine: auto (default = UDS then VW TP2.0/KWP2000
+        /// at 0x01), uds, or tp20-kwp. The default identifies an EDC16-era VAG
+        /// engine without a module-map file.
+        #[arg(long, value_enum, default_value_t = EngineTransport::Auto)]
+        transport: EngineTransport,
         /// Directory of ECU definitions to match against.
         #[arg(long, default_value = "ecudefs")]
         ecudefs: PathBuf,
@@ -1204,6 +1215,23 @@ pub enum ChecksumAction {
 /// The driver options shared by `info`, `read`, `flash`, `dump` and
 /// `identify`. An extra command can flatten it into its own arguments and open
 /// the driver with [`CliContext::open_connect`](crate::CliContext::open_connect);
+/// How `identify`/`read` reach the engine ECU. VAG EDC16-era engines answer
+/// KWP2000 over VW TP2.0 at logical address 0x01, not UDS/ISO-TP, so the
+/// default tries UDS then falls back to the TP2.0/KWP engine path.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, Default, clap::ValueEnum)]
+pub enum EngineTransport {
+    /// Try UDS/ISO-TP first; on no answer fall back to VW TP2.0 / KWP2000 at
+    /// the engine address 0x01. The default — works on an EDC16 without a
+    /// hand-authored module-map file.
+    #[default]
+    Auto,
+    /// UDS/ISO-TP only (the historical behaviour).
+    Uds,
+    /// VW TP2.0 / KWP2000 engine path only (logical address 0x01).
+    #[value(name = "tp20-kwp")]
+    Tp20Kwp,
+}
+
 /// [`ConnectArgs::config`] is the `ConnectConfig` it opens with.
 #[derive(clap::Args, Debug, Clone)]
 pub struct ConnectArgs {

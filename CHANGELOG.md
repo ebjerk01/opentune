@@ -12,6 +12,22 @@ section (alpha/bench builds) until they are vehicle-tested.
 ## [Unreleased]
 
 ### Added
+- **Engine over VW TP2.0 / KWP2000 wired into `identify` / `obd` / `read`**, so a
+  VAG EDC16-era engine (which does not answer UDS/ISO-TP) is reachable without a
+  hand-authored autoscan module map. `identify` gains `--transport
+  auto|uds|tp20-kwp` (default `auto`): it tries UDS/ISO-TP and, on no answer from
+  a TP2.0-capable adapter, falls back to KWP2000 over a VW TP2.0 channel at the
+  engine logical address **0x01** (setup `0x200`/`0x201`, `0x1A`
+  readEcuIdentification), decoding the `0x9B` record to part number / software /
+  component with the shared VAG-9B parser — so on a Golf 1.9 TDI (Bosch EDC16,
+  `03G906021PL`) `opentune identify --driver openport2 --port COM3` now returns
+  the engine identity. New `opentune obd engine` reads identity, stored trouble
+  codes and measuring blocks (`0x21`, scaled via `vagmeas`) over the same
+  channel, with `--sim`. `opentune read --transport tp20-kwp` routes
+  readMemoryByAddress (`0x23`) over the engine TP2.0/KWP channel; a real EDC16
+  refuses this without SecurityAccess and the KWP NRC is surfaced verbatim. Core
+  `opentune_core::protocol::engine_tp20` (reader + connect config + simulator)
+  reuses the existing KWP client and TP2.0 channel; no KWP client is duplicated.
 - **Stock CALID→CVN reference, so OBD mode-09 reads can call stock vs. modified**
   (new crate `opentune-cvnref`; wired through `opentune-core::obd::inspect`
   (`VehicleInfo::cvn_status`, `CvnStatus`) and surfaced by `opentune obd info`).

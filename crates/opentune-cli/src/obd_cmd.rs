@@ -2,7 +2,7 @@
 //! [`opentune_core::obd`]; `opentune obd readiness|freeze|info|dtcs`: the
 //! inspection data of [`opentune_core::obd::inspect`]. Driver `obdsim` uses the
 //! built-in simulated vehicle (engine on 7E0, transmission on 7E1).
-use anyhow::{anyhow, Result};
+use anyhow::{anyhow, bail, Result};
 use clap::{Args, Subcommand};
 use opentune_core::obd::inspect::{
     inspect, obd_ecu_label, CvnStatus, DtcEntry, Inspection, MonitorState, Sections, OBD_ECU_IDS,
@@ -63,6 +63,55 @@ pub enum ObdAction {
     Info(InspectArgs),
     /// Stored (mode 03), pending (07) and permanent (0A) DTCs.
     Dtcs(InspectArgs),
+    /// Engine over **VW TP2.0 / KWP2000** (logical address 0x01): identity,
+    /// stored trouble codes and measuring blocks, for VAG EDC16-era engines
+    /// that do not answer ISO15765/UDS. Read-only. `--sim` runs the built-in
+    /// simulated engine.
+    Engine(EngineArgs),
+}
+
+/// `obd engine`: the VW TP2.0 / KWP2000 engine read (address 0x01).
+#[derive(Args)]
+pub struct EngineArgs {
+    /// Driver id: the OpenPort 2.0 (openport2) or a raw-CAN adapter that opens
+    /// VW TP2.0 (socketcan, slcan, gsusb). The ELM327 drivers are refused.
+    #[arg(long, required_unless_present = "sim")]
+    driver: Option<String>,
+    /// Run against the built-in simulated engine (synthetic data).
+    #[arg(long, conflicts_with = "driver")]
+    sim: bool,
+    /// Serial device (openport2) or CAN interface (socketcan, gsusb).
+    #[arg(long, value_name = "PORT")]
+    port: Option<String>,
+    /// Serial baud of the adapter link.
+    #[arg(long, value_name = "BAUD")]
+    baud: Option<String>,
+    /// Vehicle bus (driver option `bus`).
+    #[arg(long, value_name = "BUS")]
+    bus: Option<String>,
+    /// Extra driver option, e.g. `--opt tp20_keepalive_ms=500` (repeatable).
+    /// `transport=tp20` and `tp20_addr=0x01` are implied.
+    #[arg(long = "opt", value_name = "KEY=VALUE")]
+    opts: Vec<String>,
+    /// KWP2000 session started first (default 0x89; `none` skips it).
+    #[arg(long, default_value = "0x89")]
+    session: String,
+    /// Per-request timeout for the short reads (trouble codes, groups).
+    #[arg(long, default_value_t = 2000)]
+    timeout_ms: u64,
+    /// Per-request timeout for the identification read (the large 1A 9B
+    /// telegram needs longer than the short group reads).
+    #[arg(long, default_value_t = 5000)]
+    id_timeout_ms: u64,
+    /// Measuring groups, comma separated (default 1,2,3).
+    #[arg(long)]
+    groups: Option<String>,
+    /// Skip reading stored trouble codes.
+    #[arg(long)]
+    no_dtcs: bool,
+    /// JSON output.
+    #[arg(long)]
+    json: bool,
 }
 
 #[derive(Args)]
@@ -697,6 +746,187 @@ fn run_read(
     Ok(())
 }
 
+fn parse_engine_session(s: &str) -> Result<Option<u8>> {
+    if s.eq_ignore_ascii_case("none") {
+        return Ok(None);
+    }
+    let t = s.trim();
+    let r = match t.strip_prefix("0x").or_else(|| t.strip_prefix("0X")) {
+        Some(h) => u8::from_str_radix(h, 16),
+        None => t.parse::<u8>(),
+    };
+    r.map(Some)
+        .map_err(|_| anyhow!("--session '{s}': not a byte (0x hex or decimal, or 'none')"))
+}
+
+fn parse_engine_groups(s: Option<&str>) -> Result<Vec<u8>> {
+    let Some(s) = s else {
+        return Ok(vec![1, 2, 3]);
+    };
+    s.split(',')
+        .map(str::trim)
+        .filter(|t| !t.is_empty())
+        .map(|t| {
+            t.parse::<u8>()
+                .map_err(|_| anyhow!("invalid measuring group '{t}' (1..=255)"))
+        })
+        .collect()
+}
+
+/// The driver connection for a real engine read: the adapter flags plus the
+/// implied TP2.0 options (`transport=tp20`, `tp20_addr=0x01`).
+fn engine_config(a: &EngineArgs, driver: &str) -> Result<ConnectConfig> {
+    let conn = crate::cli::ConnectArgs {
+        driver: driver.to_string(),
+        file: None,
+        base: "0x0".into(),
+        seedkey: None,
+        port: a.port.clone(),
+        baud: a.baud.clone(),
+        bus: a.bus.clone(),
+        tx_id: None,
+        rx_id: None,
+        opts: a.opts.clone(),
+    };
+    opentune_core::protocol::engine_tp20::engine_connect_config(conn.config()?)
+        .map_err(|e| anyhow!(e))
+}
+
+/// The outcome of one engine read: session note, identity, trouble codes and
+/// measuring groups.
+type EngineOutcome = (
+    Option<String>,
+    opentune_core::protocol::engine_tp20::IdentifyReport,
+    std::result::Result<Vec<opentune_core::protocol::engine_tp20::EngineDtc>, String>,
+    Vec<opentune_core::protocol::engine_tp20::MeasuringGroup>,
+);
+
+/// `obd engine`: identify + trouble codes + measuring blocks over VW TP2.0 /
+/// KWP2000 at the engine address 0x01. Mirrors the DSG/Haldex reads: a real
+/// TP2.0 channel to the unit (or the simulator with `--sim`).
+fn engine(reg: &Registry, a: &EngineArgs) -> Result<()> {
+    use opentune_core::protocol::diag::DiagTransport;
+    use opentune_core::protocol::engine_tp20::{self, sim, EngineReader};
+
+    let session = parse_engine_session(&a.session)?;
+    let groups = parse_engine_groups(a.groups.as_deref())?;
+
+    let run_reader = |t: &mut dyn DiagTransport| -> EngineOutcome {
+        let mut r = EngineReader::start(t, session, a.id_timeout_ms);
+        let rep = r.identify(&engine_tp20::DEFAULT_ID_OPTIONS);
+        r.set_timeout_ms(a.timeout_ms);
+        let dtcs = if a.no_dtcs { Ok(Vec::new()) } else { r.dtcs() };
+        let gs = groups.iter().map(|&g| r.group(g)).collect();
+        (r.session_error, rep, dtcs, gs)
+    };
+
+    let (session_error, rep, dtcs, gs) = if a.sim {
+        let unit = std::sync::Arc::new(std::sync::Mutex::new(sim::SimEngine::default()));
+        let ecu = sim::sim_bus(
+            unit,
+            opentune_core::protocol::tp20sim::Tp20EcuConfig::default(),
+        );
+        let mut ch =
+            sim::open_sim_channel(ecu, 1000).map_err(|e| anyhow!("open simulated channel: {e}"))?;
+        let out = run_reader(&mut ch);
+        ch.close();
+        out
+    } else {
+        let driver = a
+            .driver
+            .as_deref()
+            .ok_or_else(|| anyhow!("--driver or --sim is required"))?;
+        if let Some(why) = engine_tp20::tp20_refusal(driver) {
+            bail!("{why} Use `--sim` to see the read.");
+        }
+        let cfg = engine_config(a, driver)?;
+        let mut drv = reg
+            .make(driver)
+            .ok_or_else(|| anyhow!("unknown driver '{driver}'"))?;
+        if !drv.capabilities().vwtp20 {
+            bail!("driver '{driver}' does not report VW TP2.0 support in this build");
+        }
+        drv.open(&cfg).map_err(|e| anyhow!("open {driver}: {e}"))?;
+        let out = {
+            let t = drv
+                .diag()
+                .ok_or_else(|| anyhow!("driver '{driver}' exposes no diagnostic transport"))?;
+            run_reader(t)
+        };
+        let _ = drv.close();
+        out
+    };
+
+    if a.json {
+        let v = serde_json::json!({
+            "simulated": a.sim,
+            "session_error": session_error,
+            "identify": rep,
+            "dtcs": dtcs.as_ref().ok(),
+            "dtcs_error": dtcs.as_ref().err(),
+            "groups": gs,
+        });
+        println!("{}", serde_json::to_string_pretty(&v)?);
+    } else {
+        if a.sim {
+            println!("(simulated engine responder: synthetic data)");
+        }
+        if let Some(e) = &session_error {
+            println!("session: {e} (continuing)");
+        }
+        if let Some(i) = &rep.identity {
+            println!("part number  {}", i.part_number);
+            println!("software     {}", i.sw_version);
+            println!("component    {}", i.component);
+            if let Some(h) = &i.hardware_number {
+                println!("hardware     {h}");
+            }
+            if let Some(n) = &i.system_name {
+                println!("system name  {n}");
+            }
+            if !i.coding_hex.is_empty() {
+                println!("coding       {} (unverified split)", i.coding_hex);
+            }
+        }
+        for e in &rep.errors {
+            println!("  1A {:02X}: not available ({})", e.option, e.error);
+        }
+        match &dtcs {
+            Ok(d) if d.is_empty() => println!("trouble codes: none stored"),
+            Ok(d) => {
+                println!("trouble codes: {}", d.len());
+                for x in d {
+                    println!("  {:05}  status 0x{:02X}", x.vag_number, x.status);
+                }
+            }
+            Err(e) => println!("trouble codes: read failed: {e}"),
+        }
+        for g in &gs {
+            if let Some(e) = &g.error {
+                println!("group {:3}: {e}", g.group);
+                continue;
+            }
+            println!("group {:3}: {}", g.group, g.raw_hex);
+            if let Some(t) = g.text() {
+                println!("           text: \"{t}\"");
+            }
+            for c in &g.cells {
+                let val = c
+                    .value
+                    .map(|x| format!("{x:.3} {}", c.unit))
+                    .or_else(|| c.text.as_ref().map(|t| format!("\"{t}\"")))
+                    .unwrap_or_else(|| "raw".into());
+                println!("    f=0x{:02X} a={:3} b={:3}  {val}", c.formula, c.a, c.b);
+            }
+        }
+    }
+
+    if !rep.responded() {
+        bail!("the engine did not answer any identification request over VW TP2.0 (0x01)");
+    }
+    Ok(())
+}
+
 pub fn run(reg: &Registry, action: ObdAction) -> Result<()> {
     match action {
         ObdAction::Pids { json } => {
@@ -759,6 +989,7 @@ pub fn run(reg: &Registry, action: ObdAction) -> Result<()> {
         }
         ObdAction::Info(args) => run_inspect(reg, &args, only(|s| s.info = true), 0)?,
         ObdAction::Dtcs(args) => run_inspect(reg, &args, only(|s| s.dtcs = true), 0)?,
+        ObdAction::Engine(a) => engine(reg, &a)?,
     }
     Ok(())
 }
@@ -766,6 +997,40 @@ pub fn run(reg: &Registry, action: ObdAction) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    fn engine_args(groups: &str) -> EngineArgs {
+        EngineArgs {
+            driver: None,
+            sim: true,
+            port: None,
+            baud: None,
+            bus: None,
+            opts: Vec::new(),
+            session: "0x89".into(),
+            timeout_ms: 500,
+            id_timeout_ms: 1000,
+            groups: Some(groups.into()),
+            no_dtcs: false,
+            json: true,
+        }
+    }
+
+    #[test]
+    fn engine_sim_identifies_and_reads_groups() {
+        // The simulated engine at TP2.0 address 0x01 answers identify + a
+        // measuring group over KWP2000 (no hardware, no module-map file).
+        let reg = Registry::new();
+        engine(&reg, &engine_args("1,2")).unwrap();
+    }
+
+    #[test]
+    fn engine_session_and_groups_parse() {
+        assert_eq!(parse_engine_session("0x89").unwrap(), Some(0x89));
+        assert_eq!(parse_engine_session("none").unwrap(), None);
+        assert_eq!(parse_engine_groups(None).unwrap(), vec![1, 2, 3]);
+        assert_eq!(parse_engine_groups(Some("1, 2 ,3")).unwrap(), vec![1, 2, 3]);
+        assert!(parse_engine_groups(Some("x")).is_err());
+    }
 
     fn args(all: bool) -> InspectArgs {
         InspectArgs {
