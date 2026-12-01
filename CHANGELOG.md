@@ -12,6 +12,25 @@ section (alpha/bench builds) until they are vehicle-tested.
 ## [Unreleased]
 
 ### Added
+- **Labelled engine measuring blocks for the 1.9 TDI PD (BKC) + a datalogger
+  definition.** New data-driven engine measuring-block label format
+  (`enginedefs/*.json`, `opentune_core::enginedef`): each entry maps a KWP
+  `0x21` `(group, cell)` to a name + unit hint, keyed by engine part number, the
+  engine counterpart of the drivetrain controller def's `live[]`
+  `kwp_measuring_block` entries. `opentune obd engine` now loads the matching
+  profile (`--enginedefs`, default `enginedefs/`) and prints each decoded cell's
+  label (text and JSON), so a Golf 1.9 TDI (Bosch EDC16U34, `03G906021PL`) shows
+  `cell 0 … 882.0 rpm  Engine speed` instead of a bare formula. Ships
+  `enginedefs/vag-edc16-bkc.json` covering groups 001-013, 015-018, 020-023 and
+  025 (partial); groups 014/019/024 and the research's unknown cells are left
+  unlabeled, not guessed. The labels are **community/documented**
+  (Ross-Tech BKC numbered profile restated, owner VCDS BKC/BXE logs, VW SSP 209)
+  and **cross-checked against a real on-car idle capture** — a tier below the
+  flash-verified ecudef maps, carried in the def's `tier`/`provenance`. A
+  companion RomRaider-style logger definition
+  (`enginedefs/vag-edc16-bkc.logger.json`, consumed by `log --def`) exposes the
+  labelled channels as named live parameters. See
+  `docs/ENGINE-MEASURING-BLOCKS.md`.
 - **Engine over VW TP2.0 / KWP2000 wired into `identify` / `obd` / `read`**, so a
   VAG EDC16-era engine (which does not answer UDS/ISO-TP) is reachable without a
   hand-authored autoscan module map. `identify` gains `--transport
@@ -28,6 +47,37 @@ section (alpha/bench builds) until they are vehicle-tested.
   refuses this without SecurityAccess and the KWP NRC is surfaced verbatim. Core
   `opentune_core::protocol::engine_tp20` (reader + connect config + simulator)
   reuses the existing KWP client and TP2.0 channel; no KWP client is duplicated.
+- **VAG measuring-block decoder learns two more formula bytes from an EDC16
+  1.9 TDI capture** (`opentune-core::protocol::vagmeas`): `0x22`
+  (`(b-128)*0.01*a` kW, idle/segment correction) and `0x31` (`a*b/40`
+  air mass per stroke, mg/stroke). Both are ported from the two GPL decoders
+  (jazdw/vag-blocks and domnulvlad/KLineKWP1281Lib) and added only where both
+  agree on the expression, validated against a real Golf idle sweep (air mass
+  ~450 mg/stroke). Bytes seen on-car but left raw: `0x27` (sources disagree on
+  `/256` vs `/255`), `0x05`/`0x34` (present only in KLineKWP1281Lib, not
+  cross-confirmed), and `0x25` (a text-table key, not a scalar).
+- **EDC16 KWP DTC read tries a longer fallback chain.** On-car the Golf EDC16
+  (`03G906021PL`) refused both documented `readDTCByStatus` forms (`18 02 FF 00`
+  and `18 00 FF 00`) with NRC `0x12` (which ISO/DIS 14230-3 defines as
+  *subfunction unsupported OR invalid format*, so the group bytes, not SID
+  `0x18`, may be the problem). The autoscan KWP path and the engine TP2.0 reader
+  now also try `18 02 FF FF` (the four bytes `TBK/vag-tool` (MIT) sends for its
+  VW TP2.0 fault-memory read) and the short `18 02` before reporting DTC read
+  *unsupported in this format*, treating NRC `0x12`/`0x11`/`0x31` as "try the
+  next form". Both new forms are unverified on this exact Bosch ECU. New
+  `opentune-core` KWP helper `read_dtcs_request` sends an explicit `0x18`
+  payload (for the group-less short form).
+- **Real-data engine-TP2.0 regression fixture** from the same on-car Golf run:
+  `engine_tp20::sim` now ships the captured idle measuring blocks (groups 1-20,
+  exact `0x61` bytes) and identity as a scripted `SimEngine`
+  (`golf_idle_engine`), with tests that reading them back over the core TP2.0
+  sim reproduces the observed decoded values (rpm 882, MAP ~1000 mbar, fuel
+  0.8 L/h, 14.44 V).
+- **Public EDC16U34 BKC access profile** (`database/units/bosch-edc16u34-vag.json`):
+  records the hardware-confirmed read path - identify and live measuring blocks
+  over TP2.0/KWP at `0x01` with no security, DTC via `18 02 FF FF`/`18 02` still
+  to validate, and a complete calibration read gated by SecurityAccess (seed/key,
+  none shipped) so a full original read is bench/boot only.
 - **Stock CALID→CVN reference, so OBD mode-09 reads can call stock vs. modified**
   (new crate `opentune-cvnref`; wired through `opentune-core::obd::inspect`
   (`VehicleInfo::cvn_status`, `CvnStatus`) and surfaced by `opentune obd info`).

@@ -27,6 +27,84 @@ pub fn synthetic_vag_record() -> Vec<u8> {
     r
 }
 
+// ---------------------------------------------------------------------------
+// Real-data regression fixture (on-car capture, 2026-12-01)
+// ---------------------------------------------------------------------------
+//
+// Unlike the synthetic data above, the bytes below were captured from a real
+// car: a Golf 1.9 TDI PD, Bosch EDC16U34, part `03G906021PL` / HW
+// `03G906021AN` / SW `1129`, component `R4 1,9L EDC G000SG`, over VW TP2.0 /
+// KWP2000 at logical address `0x01`, at warm idle (~882-903 rpm). They give the
+// engine-TP2.0 read path a regression test built from observed hardware bytes.
+// Source: golf-idle-groups.json (raw_hex per group) and golf-capture-notes.md.
+
+/// The 0x9B VAG identification record (the bytes after `5A 9B`) captured from
+/// the Golf EDC16: 12-char part number `03G906021PL`, 4-char SW `1129`, the
+/// `0x03` marker, coding `00 00 47`, workshop `01 02 03 04 05 06`, component
+/// text `R4 1,9L EDC G000SG`. Real bytes, not synthetic.
+pub fn golf_idle_vag_record() -> Vec<u8> {
+    hexbytes("303347393036303231504C203131323903000047010203040506523420312C394C20454443204730303053472020")
+}
+
+/// Group records captured on-car at idle: group number -> the 24-byte
+/// measuring-block record (8 cells of formula/a/b) that follows the echoed
+/// `61 <group>`, exactly as the ECU sent it. Real bytes — a regression fixture,
+/// not synthetic. Decoding them with the shared formula table reproduces the
+/// values observed on the car (rpm 882, MAP ~1000 mbar, fuel 0.8 L/h, ...).
+pub const GOLF_IDLE_GROUPS: &[(u8, &str)] = &[
+    (1, "01692A27461A22338E05097725027A250000250000250000"),
+    (2, "01692B21FF00105908050977250000250000250000250000"),
+    (3, "01692A31C83431C85A1765F2250000250000250000250000"),
+    (4, "01692A1B1F9222338E22317B080A0027461B250000050977"),
+    (5, "01692A274641080A30050977250000250000250000250000"),
+    (6, "07640010FF2821FF0010FF8101692B31C85712FF60080A00"),
+    (7, "05097625000005097305097721FF61064CBE250000250000"),
+    (8, "01692B347A32347A79347A77250000250000250000250000"),
+    (9, "01692B5E6400250000347A77250000250000250000250000"),
+    (10, "31C85A12FF6212FF6021FF00250000250000250000250000"),
+    (11, "01692B12FF7512FF601765D0250000250000250000250000"),
+    (12, "10FFB037A101064CBE050977250000250000250000250000"),
+    (13, "33068633066D33067B33069325000025000010FF0610FF80"),
+    (14, "250000250000250000250000250000250000250000250000"),
+    (15, "01692B347A45231404347A32250000250000250000250000"),
+    (16, "21FF5D10FFC0100300064CBF250000250000250000250000"),
+    (17, "10FF0010FF0610FF8010FF80250000250000250000250000"),
+    (18, "080A00080A00080A00080A00250000250000250000250000"),
+    (19, "250000250000250000250000250000250000250000250000"),
+    (20, "01692B347A455E64FF5E6400250000250000250000250000"),
+];
+
+/// A [`SimEngine`] scripted with the real on-car Golf EDC16 capture: the
+/// captured identity ([`golf_idle_vag_record`] at `0x9B`, HW number at `0x91`)
+/// and every [`GOLF_IDLE_GROUPS`] measuring block. A group outside the capture
+/// is refused NRC `0x31`, as the real unit refuses an unimplemented group.
+/// Reading these groups back over the core TP2.0 sim reproduces the values
+/// observed on the car — a regression test anchored to hardware bytes.
+pub fn golf_idle_engine() -> SimEngine {
+    let mut ids = BTreeMap::new();
+    ids.insert(0x9B, golf_idle_vag_record());
+    ids.insert(0x91, b"03G906021AN".to_vec());
+    let mut groups = BTreeMap::new();
+    for (g, rec) in GOLF_IDLE_GROUPS {
+        groups.insert(*g, hexbytes(rec));
+    }
+    SimEngine {
+        ids,
+        groups,
+        ..SimEngine::default()
+    }
+}
+
+/// Decode an even-length ASCII hex string into bytes. Panics on malformed
+/// input — it is only ever called on the fixed fixture literals above.
+fn hexbytes(s: &str) -> Vec<u8> {
+    assert!(s.len() % 2 == 0, "odd-length hex literal: {s}");
+    (0..s.len())
+        .step_by(2)
+        .map(|i| u8::from_str_radix(&s[i..i + 2], 16).expect("valid hex literal"))
+        .collect()
+}
+
 /// The simulated engine. Records every request it saw.
 #[derive(Debug, Clone)]
 pub struct SimEngine {
@@ -35,6 +113,16 @@ pub struct SimEngine {
     pub ids: BTreeMap<u8, Vec<u8>>,
     /// Stored codes `(code, status)`.
     pub dtcs: Vec<(u16, u8)>,
+    /// The `0x18` request payload (after the SID) this engine accepts for a
+    /// fault-memory read; every other `0x18` form is refused with
+    /// [`dtc_reject_nrc`](Self::dtc_reject_nrc). Defaults to the documented VAG
+    /// form `02 FF 00`; set it to `02 FF FF` or the short `02` to model an
+    /// EDC16 that only answers one of the fallback forms.
+    pub dtc_accept_form: Vec<u8>,
+    /// NRC returned for an `0x18` request that is not [`dtc_accept_form`]
+    /// (default `0x12`, subFunctionNotSupportedOrInvalidFormat — the on-car
+    /// EDC16 symptom).
+    pub dtc_reject_nrc: u8,
     /// Measuring groups: group -> record after the echoed group; others are
     /// refused with NRC 0x31.
     pub groups: BTreeMap<u8, Vec<u8>>,
@@ -71,6 +159,8 @@ impl Default for SimEngine {
         Self {
             ids,
             dtcs: Vec::new(),
+            dtc_accept_form: vec![0x02, 0xFF, 0x00],
+            dtc_reject_nrc: 0x12,
             groups,
             memory: BTreeMap::new(),
             memory_nrc: 0x33,
@@ -113,7 +203,7 @@ impl SimEngine {
                 }
                 None => neg(sid, 0x12),
             },
-            (0x18, [0x02, 0xFF, 0x00]) => {
+            (0x18, rest) if rest == self.dtc_accept_form.as_slice() => {
                 let mut r = vec![0x58, self.dtcs.len() as u8];
                 for (c, s) in &self.dtcs {
                     r.extend_from_slice(&c.to_be_bytes());
@@ -121,6 +211,7 @@ impl SimEngine {
                 }
                 r
             }
+            (0x18, _) => neg(sid, self.dtc_reject_nrc),
             (0x21, [g]) => match self.groups.get(g) {
                 Some(rec) => {
                     let mut r = vec![0x61, *g];
@@ -249,6 +340,89 @@ mod tests {
         assert!(g9.error.is_some());
     }
 
+    fn approx(a: f64, b: f64) -> bool {
+        (a - b).abs() < 0.05
+    }
+
+    /// Real-data regression: the on-car Golf EDC16 capture read back over the
+    /// core TP2.0 sim reproduces the identity and the decoded values observed
+    /// on the car (rpm 882, MAP ~1000 mbar, fuel 0.8 L/h, 14.44 V), and each
+    /// group's raw record round-trips the captured bytes unchanged.
+    #[test]
+    fn golf_idle_capture_reproduces_observed_values() {
+        let unit = Arc::new(Mutex::new(golf_idle_engine()));
+        let ecu = sim_bus(unit, Tp20EcuConfig::default());
+        let mut ch = open_sim_channel(ecu, 1000).unwrap();
+        let (id, g1, g7, g10, g15) = {
+            let mut r = EngineReader::start(&mut ch, Some(KWP_SESSION), 2000);
+            let id = r.identify(&DEFAULT_ID_OPTIONS);
+            (id, r.group(1), r.group(7), r.group(10), r.group(15))
+        };
+        ch.close();
+
+        // Identity decodes the captured part / software / component.
+        let ident = id.identity.expect("identity");
+        assert_eq!(ident.part_number, "03G906021PL");
+        assert_eq!(ident.sw_version, "1129");
+        assert_eq!(ident.component, "R4 1,9L EDC G000SG");
+
+        // Group 1 cell 0: engine speed 882 rpm. Raw record round-trips exactly.
+        assert!(g1.error.is_none(), "{:?}", g1.error);
+        assert_eq!(
+            g1.raw_hex,
+            "01692A27461A22338E05097725027A250000250000250000"
+        );
+        assert_eq!(g1.cells[0].unit, "rpm");
+        assert!(
+            approx(g1.cells[0].value.unwrap(), 882.0),
+            "{:?}",
+            g1.cells[0]
+        );
+
+        // Group 7 cell 5: terminal-30 supply 14.44 V.
+        assert_eq!(g7.cells[5].unit, "V");
+        assert!(
+            approx(g7.cells[5].value.unwrap(), 14.44),
+            "{:?}",
+            g7.cells[5]
+        );
+
+        // Group 10 cell 1: barometric/charge pressure ~1000 mbar.
+        assert_eq!(g10.cells[1].unit, "mbar");
+        assert!(
+            approx(g10.cells[1].value.unwrap(), 999.6),
+            "{:?}",
+            g10.cells[1]
+        );
+
+        // Group 15 cell 2: fuel consumption 0.8 L/h.
+        assert_eq!(g15.cells[2].unit, "L/h");
+        assert!(
+            approx(g15.cells[2].value.unwrap(), 0.8),
+            "{:?}",
+            g15.cells[2]
+        );
+    }
+
+    /// Every captured group is served by the fixture and decodes into 8 cells
+    /// without error, round-tripping its captured bytes.
+    #[test]
+    fn every_golf_idle_group_is_served_and_decodes() {
+        let unit = Arc::new(Mutex::new(golf_idle_engine()));
+        let ecu = sim_bus(unit, Tp20EcuConfig::default());
+        let mut ch = open_sim_channel(ecu, 1000).unwrap();
+        let groups: Vec<_> = {
+            let mut r = EngineReader::start(&mut ch, Some(KWP_SESSION), 2000);
+            GOLF_IDLE_GROUPS.iter().map(|(g, _)| r.group(*g)).collect()
+        };
+        ch.close();
+        for (mg, (g, hexstr)) in groups.iter().zip(GOLF_IDLE_GROUPS) {
+            assert!(mg.error.is_none(), "group {g}: {:?}", mg.error);
+            assert_eq!(mg.cells.len(), 8, "group {g} cell count");
+            assert_eq!(&mg.raw_hex, hexstr, "group {g} raw round-trip");
+        }
+    }
+
     /// A `0x23` memory read without SecurityAccess is refused, and the NRC is
     /// surfaced (not hidden) through the error string.
     #[test]
@@ -283,5 +457,69 @@ mod tests {
         };
         ch.close();
         assert_eq!(res.unwrap(), vec![0, 1, 2, 3, 4, 5, 6, 7]);
+    }
+
+    /// The engine DTC read walks the fallback chain: an EDC16 that refuses the
+    /// two documented forms with NRC 0x12 but answers the TBK/vag-tool form
+    /// `18 02 FF FF` still yields its stored codes.
+    #[test]
+    fn dtc_read_falls_through_to_the_ff_ff_form() {
+        let eng = SimEngine {
+            dtc_accept_form: vec![0x02, 0xFF, 0xFF],
+            dtcs: vec![(0x3FE0, 0x21)],
+            ..SimEngine::default()
+        };
+        let ecu = sim_bus(Arc::new(Mutex::new(eng)), Tp20EcuConfig::default());
+        let mut ch = open_sim_channel(ecu, 1000).unwrap();
+        let res = {
+            let mut r = EngineReader::start(&mut ch, Some(KWP_SESSION), 2000);
+            r.dtcs()
+        };
+        ch.close();
+        let dtcs = res.expect("chain should read codes from 18 02 FF FF");
+        assert_eq!(dtcs.len(), 1);
+        assert_eq!(dtcs[0].vag_number, 16352);
+        assert_eq!(dtcs[0].status, 0x21);
+    }
+
+    /// The short VW form `18 02` is the last link in the chain: an engine that
+    /// answers only it still reads.
+    #[test]
+    fn dtc_read_reaches_the_short_form() {
+        let eng = SimEngine {
+            dtc_accept_form: vec![0x02],
+            dtcs: vec![(0x0001, 0x24)],
+            ..SimEngine::default()
+        };
+        let ecu = sim_bus(Arc::new(Mutex::new(eng)), Tp20EcuConfig::default());
+        let mut ch = open_sim_channel(ecu, 1000).unwrap();
+        let res = {
+            let mut r = EngineReader::start(&mut ch, Some(KWP_SESSION), 2000);
+            r.dtcs()
+        };
+        ch.close();
+        let dtcs = res.expect("short 18 02 form should read");
+        assert_eq!(dtcs.len(), 1);
+        assert_eq!(dtcs[0].vag_number, 1);
+    }
+
+    /// Every form refused with a format NRC (0x12): the error names the chain
+    /// that was tried rather than a single raw NRC, and the read fails cleanly.
+    #[test]
+    fn dtc_read_all_forms_refused_names_the_chain() {
+        let eng = SimEngine {
+            dtc_accept_form: vec![0xAA], // nothing the chain ever sends
+            ..SimEngine::default()
+        };
+        let ecu = sim_bus(Arc::new(Mutex::new(eng)), Tp20EcuConfig::default());
+        let mut ch = open_sim_channel(ecu, 1000).unwrap();
+        let res = {
+            let mut r = EngineReader::start(&mut ch, Some(KWP_SESSION), 2000);
+            r.dtcs()
+        };
+        ch.close();
+        let err = res.expect_err("all forms refused");
+        assert!(err.contains("unsupported in this format"), "{err}");
+        assert!(err.contains("18 02 FF FF"), "{err}");
     }
 }

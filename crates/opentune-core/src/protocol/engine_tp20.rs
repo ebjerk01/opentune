@@ -37,6 +37,7 @@ use crate::protocol::kwp2000::Kwp2000Client;
 use crate::protocol::tp20channel::{transport_kind, CanTransportKind};
 use crate::protocol::vagident;
 use crate::protocol::vagmeas;
+use crate::Error;
 use crate::{ConnectConfig, DiagLayer, EcuId, Protocol};
 use serde::Serialize;
 
@@ -266,6 +267,42 @@ pub struct EngineDtc {
     pub status: u8,
 }
 
+/// `readDTCByStatus` (`0x18`) request forms tried, in order, by
+/// [`EngineReader::dtcs`] — each the whole application payload. Mirrors the
+/// autoscan KWP DTC chain. A form refused with a format/subfunction NRC is
+/// retried with the next (see [`is_dtc_format_rejection`]):
+///
+/// 1. `18 02 FF 00` — documented VAG stored/"identified" form, all groups.
+/// 2. `18 00 FF 00` — alternate all-codes form (statusMask `0x00`).
+/// 3. `18 02 FF FF` — the four bytes `TBK/vag-tool` (MIT) sends for its VW
+///    TP2.0 fault-memory read; group `0xFFFF`.
+/// 4. `18 02` — the short VW form with no group bytes (first-hand hardware
+///    report reads faults from TP2.0 modules `08`/`09`/`19`/`61` with it).
+///
+/// Forms 3 and 4 are *unverified* on this exact Bosch EDC16 (no public wire
+/// trace of an accepted `0x18` on engine `0x01`); they are candidates tried
+/// before giving up. See golf-edc16-research.md §2.
+pub const DTC_REQUEST_FORMS: &[&[u8]] = &[
+    &[0x18, 0x02, 0xFF, 0x00],
+    &[0x18, 0x00, 0xFF, 0x00],
+    &[0x18, 0x02, 0xFF, 0xFF],
+    &[0x18, 0x02],
+];
+
+/// Whether a KWP error is a `readDTCByStatus` format/subfunction rejection
+/// worth retrying with the next `0x18` form: subFunctionNotSupported /
+/// invalidFormat (`0x12`), serviceNotSupported (`0x11`) or requestOutOfRange
+/// (`0x31`).
+fn is_dtc_format_rejection(err: &Error) -> bool {
+    matches!(
+        err,
+        Error::NegativeResponse {
+            code: 0x12 | 0x11 | 0x31,
+            ..
+        }
+    )
+}
+
 /// One decoded measuring-block cell (a serializable view of [`vagmeas::Cell`]).
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct MeasCell {
@@ -419,20 +456,42 @@ impl<'a> EngineReader<'a> {
         r
     }
 
-    /// Stored trouble codes (`18 02 FF 00`: all stored codes, all groups).
+    /// Stored trouble codes, trying the [`DTC_REQUEST_FORMS`] chain in order
+    /// until one is accepted: the documented VAG stored form `18 02 FF 00`, the
+    /// all-codes form `18 00 FF 00`, the `TBK/vag-tool` form `18 02 FF FF`, then
+    /// the short VW form `18 02`. A form refused with a format/subfunction NRC
+    /// (`0x12`/`0x11`/`0x31`) advances to the next; any other failure is
+    /// surfaced as-is. The on-car EDC16 (`03G906021PL`) refused the first two
+    /// forms with NRC `0x12`, so the extra forms are tried before giving up
+    /// (both unverified on this exact Bosch ECU — see golf-edc16-research.md
+    /// §2). If every form is refused that way, the error names the chain rather
+    /// than a single raw NRC.
     pub fn dtcs(&mut self) -> Result<Vec<EngineDtc>, String> {
-        self.kwp
-            .read_dtcs_by_status(0x02, 0xFF00)
-            .map(|list| {
-                list.into_iter()
-                    .map(|d| EngineDtc {
-                        code: d.code,
-                        vag_number: d.code as u32,
-                        status: d.status,
-                    })
-                    .collect()
-            })
-            .map_err(|e| e.to_string())
+        let mut last: Option<String> = None;
+        for form in DTC_REQUEST_FORMS {
+            match self.kwp.read_dtcs_request(form) {
+                Ok(list) => {
+                    return Ok(list
+                        .into_iter()
+                        .map(|d| EngineDtc {
+                            code: d.code,
+                            vag_number: d.code as u32,
+                            status: d.status,
+                        })
+                        .collect())
+                }
+                Err(e) if is_dtc_format_rejection(&e) => {
+                    last = Some(e.to_string());
+                    continue;
+                }
+                Err(e) => return Err(e.to_string()),
+            }
+        }
+        Err(format!(
+            "DTC read unsupported in this format (readDTCByStatus 18 02 FF 00, \
+             18 00 FF 00, 18 02 FF FF and 18 02 all refused{})",
+            last.map(|e| format!("; last: {e}")).unwrap_or_default()
+        ))
     }
 
     /// One measuring group; a refusal is recorded in [`MeasuringGroup::error`]
