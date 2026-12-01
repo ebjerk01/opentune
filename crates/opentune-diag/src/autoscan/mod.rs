@@ -1436,10 +1436,13 @@ mod tests {
             v
         });
         m.insert(vec![0x1A, 0x97], vec![0x7F, 0x1A, 0x12]); // system name refused
-        // Primary stored-codes form refused; alternate all-codes form answers
-        // one fault (0x3FE0 = 16352, status 0x21).
+                                                            // Primary stored-codes form refused; alternate all-codes form answers
+                                                            // one fault (0x3FE0 = 16352, status 0x21).
         m.insert(vec![0x18, 0x02, 0xFF, 0x00], vec![0x7F, 0x18, 0x12]);
-        m.insert(vec![0x18, 0x00, 0xFF, 0x00], vec![0x58, 0x01, 0x3F, 0xE0, 0x21]);
+        m.insert(
+            vec![0x18, 0x00, 0xFF, 0x00],
+            vec![0x58, 0x01, 0x3F, 0xE0, 0x21],
+        );
         let script = ModuleScript {
             present: true,
             responses: m,
@@ -1490,7 +1493,10 @@ mod tests {
         };
         let report = scan(&mut diag, &modules);
         let eng = &report.modules[0];
-        assert!(eng.present, "module still present despite unsupported DTC read");
+        assert!(
+            eng.present,
+            "module still present despite unsupported DTC read"
+        );
         assert!(eng.dtcs.is_empty());
         let err = eng.error.as_ref().expect("gentle dtc error recorded");
         assert!(

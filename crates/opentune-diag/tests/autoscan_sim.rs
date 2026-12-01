@@ -263,7 +263,9 @@ fn open_and_scan_tp20(
     ecu: Arc<Mutex<Tp20Ecu>>,
     timeout_ms: u64,
 ) -> Result<ModuleResult, String> {
-    let addr = m.tp20_addr.ok_or_else(|| "module has no tp20_addr".to_string())?;
+    let addr = m
+        .tp20_addr
+        .ok_or_else(|| "module has no tp20_addr".to_string())?;
     let mut opts = Tp20Options::new(addr);
     opts.rx_id = 0x300;
     opts.keepalive_ms = 0;
@@ -407,7 +409,11 @@ fn edc16_dtcs_read_with_the_corrected_kwp_form_over_the_core_tp20_stack() {
     assert_eq!(report.modules.len(), 1);
     let engine = &report.modules[0];
     assert!(engine.present, "engine answered the 0x89 session probe");
-    assert!(engine.error.is_none(), "unexpected error: {:?}", engine.error);
+    assert!(
+        engine.error.is_none(),
+        "unexpected error: {:?}",
+        engine.error
+    );
 
     // Identity: the hardware number was read; no VIN over KWP 0x1A.
     let id = engine.identity.as_ref().expect("kwp identity");
