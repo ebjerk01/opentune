@@ -1,0 +1,126 @@
+{
+  "id": "vag-edc16-bkc",
+  "name": "VAG EDC16U34 1.9 TDI PD (BKC) measuring blocks",
+  "tier": "community/documented, capture-cross-checked (not hardware-verified)",
+  "notes": "KWP2000 0x21 measuring-block (group, cell) labels for the Bosch EDC16U34 engine of the 66 kW 1.9 TDI PD, best-supported profile 03G-906-016-BKC (software family of 03G906021PL / HW 03G906021AN / SW 1129, component 'R4 1,9L EDC'). Labels restate the documented quantities and units (NOT verbatim proprietary label text) and are cross-checked against a real on-car idle capture (Golf 1.9 TDI BKC, 2026-12-01: g1 cell0=882 rpm, g10 cell1~1000 mbar baro / cell2~979 mbar charge, g11 cell1~1193 mbar target boost, g15 cell2~0.8 L/h fuel). Cells the research leaves unknown are OMITTED (reported unlabeled), not guessed: group 7 cell 1; group 16 cells 1-2; group 25 cells 1-3; and groups 14, 19 and 24 entirely. Cell values/units are produced by the shared vagmeas formula table; this file only names the cells. Scaling for 023 (injector switching-time deviation) is left unverified on PL: the field is documented but the engineering unit is not, and there is no basis for an automatic x1000.",
+  "provenance": {
+    "sources": [
+      "Ross-Tech BKC numbered measuring-block profile (03G-906-016-BKC), (C) Ross-Tech, LLC — quantities and units RESTATED as facts, no label text copied",
+      "Owner VCDS logs: Touran 1.9 TDI BKC (03G906016CD) and Octavia 1.9 TDI PD BXE — public forum posts (elektroda.pl, briskoda.net), corroborate displayed quantities/units",
+      "VW SSP 209 (1.9 l TDI pump-injector engine): G70 air-mass sensor / EGR rate, BIP solenoid-closing event",
+      "own capture: Golf V 1.9 TDI BKC on-car idle sweep groups 1-20, 2026-12-01 (values cross-check; no VIN/personal data committed)"
+    ],
+    "license": "GPL-3.0-or-later",
+    "evidence": "implemented"
+  },
+  "part_numbers": [
+    "03G906021PL",
+    "03G906016",
+    "03G906"
+  ],
+  "cells": [
+    { "group": 1, "cell": 0, "name": "Engine speed", "unit": "rpm" },
+    { "group": 1, "cell": 1, "name": "Injected fuel quantity", "unit": "mg/stroke", "notes": "001.2 is the injected quantity (mg/stroke), not timing; BKC snapshot ~6.3 mg/stroke at idle." },
+    { "group": 1, "cell": 2, "name": "Commanded injection duration", "unit": "°CA", "notes": "Degrees of crankshaft rotation." },
+    { "group": 1, "cell": 3, "name": "Coolant temperature", "unit": "°C" },
+
+    { "group": 2, "cell": 0, "name": "Engine speed", "unit": "rpm" },
+    { "group": 2, "cell": 1, "name": "Accelerator pedal sensor 1", "unit": "%" },
+    { "group": 2, "cell": 2, "name": "Engine operating-state flags", "notes": "Status/flag field, no physical unit." },
+    { "group": 2, "cell": 3, "name": "Coolant temperature", "unit": "°C" },
+
+    { "group": 3, "cell": 0, "name": "Engine speed", "unit": "rpm" },
+    { "group": 3, "cell": 1, "name": "Intake air mass requested by EGR control", "unit": "mg/stroke", "notes": "Requested/actual air-mass pair for EGR (SSP 209 G70)." },
+    { "group": 3, "cell": 2, "name": "Actual intake air mass for EGR control", "unit": "mg/stroke" },
+    { "group": 3, "cell": 3, "name": "EGR command duty", "unit": "%" },
+
+    { "group": 4, "cell": 0, "name": "Engine speed", "unit": "rpm" },
+    { "group": 4, "cell": 1, "name": "Commanded start of injection", "unit": "°BTDC", "notes": "004.2 is requested injection TIMING relative to TDC (displayed as °BTDC), not quantity; BKC snapshot ~0.3 °BTDC." },
+    { "group": 4, "cell": 2, "name": "Commanded injection duration", "unit": "°CA" },
+    { "group": 4, "cell": 3, "name": "Synchronization angle (torsion value)", "unit": "°CA" },
+
+    { "group": 5, "cell": 0, "name": "Engine speed", "unit": "rpm" },
+    { "group": 5, "cell": 1, "name": "Fuel quantity for starting", "unit": "mg/stroke" },
+    { "group": 5, "cell": 2, "name": "Start synchronization flags", "notes": "Status/flag field, no physical unit." },
+    { "group": 5, "cell": 3, "name": "Coolant temperature", "unit": "°C" },
+
+    { "group": 6, "cell": 0, "name": "Road speed", "unit": "km/h" },
+    { "group": 6, "cell": 1, "name": "Pedal and cruise-enable input flags", "notes": "Status/flag field, no physical unit." },
+    { "group": 6, "cell": 2, "name": "Accelerator pedal sensor 1", "unit": "%" },
+    { "group": 6, "cell": 3, "name": "Cruise switch flags", "notes": "Status/flag field, no physical unit." },
+
+    { "group": 7, "cell": 0, "name": "Fuel temperature", "unit": "°C" },
+    { "group": 7, "cell": 2, "name": "Intake air temperature", "unit": "°C", "notes": "The numbered profile places the three temperatures in cells 1, 3, 4 (0-based 0, 2, 3); cell 2 (0-based 1) is unknown and left unlabeled." },
+    { "group": 7, "cell": 3, "name": "Coolant temperature", "unit": "°C" },
+
+    { "group": 8, "cell": 0, "name": "Engine speed", "unit": "rpm" },
+    { "group": 8, "cell": 1, "name": "Driver torque demand", "unit": "Nm" },
+    { "group": 8, "cell": 2, "name": "Torque limit", "unit": "Nm" },
+    { "group": 8, "cell": 3, "name": "Smoke-control torque limit", "unit": "Nm" },
+
+    { "group": 9, "cell": 0, "name": "Engine speed", "unit": "rpm" },
+    { "group": 9, "cell": 1, "name": "Cruise-control torque demand", "unit": "Nm" },
+    { "group": 9, "cell": 2, "name": "Transmission torque limit", "unit": "Nm", "notes": "Blank in the cited BXE log; an indexed Audi owner log shows ~500 Nm here. N·m recorded as cross-controller corroboration; the cell may be unavailable." },
+    { "group": 9, "cell": 3, "name": "Torque restriction", "unit": "Nm" },
+
+    { "group": 10, "cell": 0, "name": "Measured intake air mass", "unit": "mg/stroke" },
+    { "group": 10, "cell": 1, "name": "Barometric pressure", "unit": "mbar", "notes": "010.2 is barometric pressure; gauge boost = measured charge pressure (010.3 / 011.3) minus this. Capture: ~1000 mbar at idle." },
+    { "group": 10, "cell": 2, "name": "Measured charge pressure (absolute)", "unit": "mbar", "notes": "Absolute; near atmospheric at idle (~979 mbar in capture)." },
+    { "group": 10, "cell": 3, "name": "Accelerator pedal sensor 1", "unit": "%" },
+
+    { "group": 11, "cell": 0, "name": "Engine speed", "unit": "rpm" },
+    { "group": 11, "cell": 1, "name": "Target charge pressure (absolute)", "unit": "mbar", "notes": "Requested/measured boost pair is 011.2/011.3. Capture: ~1193 mbar target at idle." },
+    { "group": 11, "cell": 2, "name": "Measured charge pressure (absolute)", "unit": "mbar" },
+    { "group": 11, "cell": 3, "name": "Boost-control command duty", "unit": "%" },
+
+    { "group": 12, "cell": 0, "name": "Glow-control state", "notes": "Status/code field, no physical unit." },
+    { "group": 12, "cell": 1, "name": "Pre-glow time", "unit": "s" },
+    { "group": 12, "cell": 2, "name": "Terminal 30 supply", "unit": "V" },
+    { "group": 12, "cell": 3, "name": "Coolant temperature", "unit": "°C" },
+
+    { "group": 13, "cell": 0, "name": "Idle fuel correction, cylinder 1", "unit": "mg/stroke", "notes": "013.1-4 are SIGNED per-cylinder fuel-quantity corrections; BKC snapshot -0.80 / -0.66 / -0.07 / +1.58 mg/stroke." },
+    { "group": 13, "cell": 1, "name": "Idle fuel correction, cylinder 2", "unit": "mg/stroke" },
+    { "group": 13, "cell": 2, "name": "Idle fuel correction, cylinder 3", "unit": "mg/stroke" },
+    { "group": 13, "cell": 3, "name": "Idle fuel correction, cylinder 4", "unit": "mg/stroke" },
+
+    { "group": 15, "cell": 0, "name": "Engine speed", "unit": "rpm" },
+    { "group": 15, "cell": 1, "name": "ECU-reported engine torque", "unit": "Nm" },
+    { "group": 15, "cell": 2, "name": "Fuel consumption rate", "unit": "L/h", "notes": "BKC log shows 0.60 L/h at idle; capture ~0.8 L/h." },
+    { "group": 15, "cell": 3, "name": "Driver torque demand", "unit": "Nm" },
+
+    { "group": 16, "cell": 0, "name": "Alternator load", "unit": "%" },
+    { "group": 16, "cell": 3, "name": "Terminal 30 supply", "unit": "V", "notes": "Cells 1-2 (0-based) are unnamed bit fields in the BXE log, left unlabeled." },
+
+    { "group": 17, "cell": 0, "name": "EOBD readiness byte A", "notes": "Readiness bit field, no physical unit." },
+    { "group": 17, "cell": 1, "name": "EOBD readiness byte B", "notes": "Readiness bit field, no physical unit." },
+    { "group": 17, "cell": 2, "name": "EOBD readiness byte C", "notes": "Readiness bit field, no physical unit." },
+    { "group": 17, "cell": 3, "name": "EOBD readiness byte D", "notes": "Readiness bit field, no physical unit." },
+
+    { "group": 18, "cell": 0, "name": "Unit-injector status, cylinder 1", "notes": "Status field, no physical unit." },
+    { "group": 18, "cell": 1, "name": "Unit-injector status, cylinder 2", "notes": "Status field, no physical unit." },
+    { "group": 18, "cell": 2, "name": "Unit-injector status, cylinder 3", "notes": "Status field, no physical unit." },
+    { "group": 18, "cell": 3, "name": "Unit-injector status, cylinder 4", "notes": "Status field, no physical unit." },
+
+    { "group": 20, "cell": 0, "name": "Engine speed", "unit": "rpm" },
+    { "group": 20, "cell": 1, "name": "ECU-reported engine torque", "unit": "Nm" },
+    { "group": 20, "cell": 2, "name": "Traction-control torque limit (ASR)", "unit": "Nm" },
+    { "group": 20, "cell": 3, "name": "Engine drag-torque control limit (MSR)", "unit": "Nm" },
+
+    { "group": 21, "cell": 0, "name": "Powertrain CAN status, engine", "notes": "Status field, no physical unit." },
+    { "group": 21, "cell": 1, "name": "Powertrain CAN status, transmission", "notes": "Status field, no physical unit." },
+    { "group": 21, "cell": 2, "name": "Powertrain CAN status, brakes", "notes": "Status field, no physical unit." },
+    { "group": 21, "cell": 3, "name": "Powertrain CAN status, ESP", "notes": "Status field, no physical unit." },
+
+    { "group": 22, "cell": 0, "name": "Cruise-control shutoff status", "notes": "Status field, no physical unit." },
+    { "group": 22, "cell": 1, "name": "Cruise switch state", "notes": "Status field, no physical unit." },
+    { "group": 22, "cell": 2, "name": "Boost-control shutoff status", "notes": "Status field, no physical unit." },
+    { "group": 22, "cell": 3, "name": "Air-conditioning shutoff status", "notes": "Status field, no physical unit." },
+
+    { "group": 23, "cell": 0, "name": "Injector switching-time deviation, cylinder 1", "notes": "Documented quantity (BIP solenoid-closing deviation); the historical profile prints ms but BKC/BXE live logs print signed numbers WITHOUT a unit. Unit left unverified on PL — no basis for an automatic x1000." },
+    { "group": 23, "cell": 1, "name": "Injector switching-time deviation, cylinder 2", "notes": "Unit unverified (see cell 1)." },
+    { "group": 23, "cell": 2, "name": "Injector switching-time deviation, cylinder 3", "notes": "Unit unverified (see cell 1)." },
+    { "group": 23, "cell": 3, "name": "Injector switching-time deviation, cylinder 4", "notes": "Unit unverified (see cell 1)." },
+
+    { "group": 25, "cell": 0, "name": "Engine speed", "unit": "rpm", "notes": "Only 025.1 has a public quantity name; cells 2-4 (0-based 1-3) are a bit field and two unknown numeric values, left unlabeled." }
+  ]
+}

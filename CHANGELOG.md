@@ -12,6 +12,25 @@ section (alpha/bench builds) until they are vehicle-tested.
 ## [Unreleased]
 
 ### Added
+- **Labelled engine measuring blocks for the 1.9 TDI PD (BKC) + a datalogger
+  definition.** New data-driven engine measuring-block label format
+  (`enginedefs/*.json`, `opentune_core::enginedef`): each entry maps a KWP
+  `0x21` `(group, cell)` to a name + unit hint, keyed by engine part number, the
+  engine counterpart of the drivetrain controller def's `live[]`
+  `kwp_measuring_block` entries. `opentune obd engine` now loads the matching
+  profile (`--enginedefs`, default `enginedefs/`) and prints each decoded cell's
+  label (text and JSON), so a Golf 1.9 TDI (Bosch EDC16U34, `03G906021PL`) shows
+  `cell 0 … 882.0 rpm  Engine speed` instead of a bare formula. Ships
+  `enginedefs/vag-edc16-bkc.json` covering groups 001-013, 015-018, 020-023 and
+  025 (partial); groups 014/019/024 and the research's unknown cells are left
+  unlabeled, not guessed. The labels are **community/documented**
+  (Ross-Tech BKC numbered profile restated, owner VCDS BKC/BXE logs, VW SSP 209)
+  and **cross-checked against a real on-car idle capture** — a tier below the
+  flash-verified ecudef maps, carried in the def's `tier`/`provenance`. A
+  companion RomRaider-style logger definition
+  (`enginedefs/vag-edc16-bkc.logger.json`, consumed by `log --def`) exposes the
+  labelled channels as named live parameters. See
+  `docs/ENGINE-MEASURING-BLOCKS.md`.
 - **Engine over VW TP2.0 / KWP2000 wired into `identify` / `obd` / `read`**, so a
   VAG EDC16-era engine (which does not answer UDS/ISO-TP) is reachable without a
   hand-authored autoscan module map. `identify` gains `--transport

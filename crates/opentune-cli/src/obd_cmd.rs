@@ -106,6 +106,11 @@ pub struct EngineArgs {
     /// Measuring groups, comma separated (default 1,2,3).
     #[arg(long)]
     groups: Option<String>,
+    /// Directory of engine measuring-block label definitions
+    /// (`enginedefs/*.json`). The profile whose part numbers match the engine's
+    /// reported part number names each decoded cell.
+    #[arg(long, default_value = "enginedefs")]
+    enginedefs: std::path::PathBuf,
     /// Skip reading stored trouble codes.
     #[arg(long)]
     no_dtcs: bool,
@@ -811,6 +816,11 @@ fn engine(reg: &Registry, a: &EngineArgs) -> Result<()> {
     let session = parse_engine_session(&a.session)?;
     let groups = parse_engine_groups(a.groups.as_deref())?;
 
+    // Measuring-block label definitions: the profile whose part numbers match
+    // the reported engine part number names each decoded cell (data-driven,
+    // like the DSG groups). A missing directory just means no labels.
+    let engine_defs = opentune_core::enginedef::load_dir(&a.enginedefs).unwrap_or_default();
+
     let run_reader = |t: &mut dyn DiagTransport| -> EngineOutcome {
         let mut r = EngineReader::start(t, session, a.id_timeout_ms);
         let rep = r.identify(&engine_tp20::DEFAULT_ID_OPTIONS);
@@ -857,14 +867,50 @@ fn engine(reg: &Registry, a: &EngineArgs) -> Result<()> {
         out
     };
 
+    let part = rep
+        .identity
+        .as_ref()
+        .map(|i| i.part_number.as_str())
+        .unwrap_or("");
+    let matched = opentune_core::enginedef::match_def(&engine_defs, part);
+
     if a.json {
+        let groups_json: Vec<serde_json::Value> = gs
+            .iter()
+            .map(|g| {
+                let cells: Vec<serde_json::Value> = g
+                    .cells
+                    .iter()
+                    .enumerate()
+                    .map(|(i, c)| {
+                        let mut v = serde_json::to_value(c).unwrap_or_default();
+                        v["cell"] = i.into();
+                        if let Some(l) = matched.and_then(|d| d.label(g.group, i as u8)) {
+                            v["label"] = l.name.clone().into();
+                            if !l.unit.is_empty() {
+                                v["label_unit"] = l.unit.clone().into();
+                            }
+                        }
+                        v
+                    })
+                    .collect();
+                serde_json::json!({
+                    "group": g.group,
+                    "cells": cells,
+                    "raw_hex": g.raw_hex,
+                    "error": g.error,
+                })
+            })
+            .collect();
         let v = serde_json::json!({
             "simulated": a.sim,
             "session_error": session_error,
             "identify": rep,
             "dtcs": dtcs.as_ref().ok(),
             "dtcs_error": dtcs.as_ref().err(),
-            "groups": gs,
+            "measuring_block_profile": matched.map(|d| d.id.clone()),
+            "profile_tier": matched.map(|d| d.tier.clone()),
+            "groups": groups_json,
         });
         println!("{}", serde_json::to_string_pretty(&v)?);
     } else {
@@ -901,6 +947,20 @@ fn engine(reg: &Registry, a: &EngineArgs) -> Result<()> {
             }
             Err(e) => println!("trouble codes: read failed: {e}"),
         }
+        match matched {
+            Some(d) => {
+                let tier = if d.tier.is_empty() {
+                    String::new()
+                } else {
+                    format!(" [{}]", d.tier)
+                };
+                println!("measuring-block profile: {}{tier}", d.id);
+            }
+            None if !engine_defs.is_empty() && !part.is_empty() => {
+                println!("measuring-block profile: none matched part number {part}");
+            }
+            None => {}
+        }
         for g in &gs {
             if let Some(e) = &g.error {
                 println!("group {:3}: {e}", g.group);
@@ -910,13 +970,21 @@ fn engine(reg: &Registry, a: &EngineArgs) -> Result<()> {
             if let Some(t) = g.text() {
                 println!("           text: \"{t}\"");
             }
-            for c in &g.cells {
+            for (i, c) in g.cells.iter().enumerate() {
                 let val = c
                     .value
                     .map(|x| format!("{x:.3} {}", c.unit))
                     .or_else(|| c.text.as_ref().map(|t| format!("\"{t}\"")))
                     .unwrap_or_else(|| "raw".into());
-                println!("    f=0x{:02X} a={:3} b={:3}  {val}", c.formula, c.a, c.b);
+                let what = match matched.and_then(|d| d.label(g.group, i as u8)) {
+                    Some(l) if l.unit.is_empty() => l.name.clone(),
+                    Some(l) => format!("{} ({})", l.name, l.unit),
+                    None => "unlabeled".into(),
+                };
+                println!(
+                    "    cell {i}  f=0x{:02X} a={:3} b={:3}  {val:<18} {what}",
+                    c.formula, c.a, c.b
+                );
             }
         }
     }
@@ -1010,6 +1078,8 @@ mod tests {
             timeout_ms: 500,
             id_timeout_ms: 1000,
             groups: Some(groups.into()),
+            enginedefs: std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+                .join("../../enginedefs"),
             no_dtcs: false,
             json: true,
         }

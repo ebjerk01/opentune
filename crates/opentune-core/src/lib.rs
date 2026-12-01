@@ -8,6 +8,7 @@ pub mod capabilities;
 pub mod catalog;
 pub mod diag;
 pub mod ecudef;
+pub mod enginedef;
 pub mod error;
 pub mod interface;
 pub mod monitor;
