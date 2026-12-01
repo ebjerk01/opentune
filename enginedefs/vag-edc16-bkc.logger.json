@@ -1,0 +1,1169 @@
+{
+  "format": "rom_raider_logger",
+  "version": "1.0.0",
+  "source": "OpenTune engine measuring-block profile vag-edc16-bkc (enginedefs/vag-edc16-bkc.json): KWP 0x21 group/cell labels for the Bosch EDC16U34 1.9 TDI PD (BKC), restated from the Ross-Tech BKC numbered profile, owner VCDS BKC/BXE logs and VW SSP 209, cross-checked against a 2026-12-01 on-car Golf capture. Addressing is 'unknown' because the generic `log` engine has no KWP-0x21 measuring-block transport: these are named, unit-bearing channels for interop/documentation and are actually read via `obd engine`.",
+  "protocols": [
+    {
+      "id": "VWTP20-KWP21",
+      "kind": {
+        "kind": "other",
+        "id": "VWTP20-KWP21"
+      },
+      "ecus": [
+        {
+          "name": "1.9 TDI PD BKC (EDC16U34)",
+          "params": [
+            {
+              "id": "g01c0",
+              "name": "G1.1 Engine speed",
+              "description": "KWP2000 0x21 measuring block group 1, cell 1 (1-based 1). Read over VW TP2.0 at engine address 0x01 with `opentune obd engine`; the cell's raw (formula,a,b) is scaled by the shared vagmeas formula table. Profile vag-edc16-bkc (community/documented, capture-cross-checked).",
+              "units": "rpm",
+              "protocol": {
+                "kind": "other",
+                "id": "VWTP20-KWP21"
+              },
+              "addressing": {
+                "addressing": "unknown"
+              },
+              "endian": "big"
+            },
+            {
+              "id": "g01c1",
+              "name": "G1.2 Injected fuel quantity",
+              "description": "KWP2000 0x21 measuring block group 1, cell 2 (1-based 2). Read over VW TP2.0 at engine address 0x01 with `opentune obd engine`; the cell's raw (formula,a,b) is scaled by the shared vagmeas formula table. Profile vag-edc16-bkc (community/documented, capture-cross-checked).",
+              "units": "mg/stroke",
+              "protocol": {
+                "kind": "other",
+                "id": "VWTP20-KWP21"
+              },
+              "addressing": {
+                "addressing": "unknown"
+              },
+              "endian": "big"
+            },
+            {
+              "id": "g01c2",
+              "name": "G1.3 Commanded injection duration",
+              "description": "KWP2000 0x21 measuring block group 1, cell 3 (1-based 3). Read over VW TP2.0 at engine address 0x01 with `opentune obd engine`; the cell's raw (formula,a,b) is scaled by the shared vagmeas formula table. Profile vag-edc16-bkc (community/documented, capture-cross-checked).",
+              "units": "°CA",
+              "protocol": {
+                "kind": "other",
+                "id": "VWTP20-KWP21"
+              },
+              "addressing": {
+                "addressing": "unknown"
+              },
+              "endian": "big"
+            },
+            {
+              "id": "g01c3",
+              "name": "G1.4 Coolant temperature",
+              "description": "KWP2000 0x21 measuring block group 1, cell 4 (1-based 4). Read over VW TP2.0 at engine address 0x01 with `opentune obd engine`; the cell's raw (formula,a,b) is scaled by the shared vagmeas formula table. Profile vag-edc16-bkc (community/documented, capture-cross-checked).",
+              "units": "°C",
+              "protocol": {
+                "kind": "other",
+                "id": "VWTP20-KWP21"
+              },
+              "addressing": {
+                "addressing": "unknown"
+              },
+              "endian": "big"
+            },
+            {
+              "id": "g02c0",
+              "name": "G2.1 Engine speed",
+              "description": "KWP2000 0x21 measuring block group 2, cell 1 (1-based 1). Read over VW TP2.0 at engine address 0x01 with `opentune obd engine`; the cell's raw (formula,a,b) is scaled by the shared vagmeas formula table. Profile vag-edc16-bkc (community/documented, capture-cross-checked).",
+              "units": "rpm",
+              "protocol": {
+                "kind": "other",
+                "id": "VWTP20-KWP21"
+              },
+              "addressing": {
+                "addressing": "unknown"
+              },
+              "endian": "big"
+            },
+            {
+              "id": "g02c1",
+              "name": "G2.2 Accelerator pedal sensor 1",
+              "description": "KWP2000 0x21 measuring block group 2, cell 2 (1-based 2). Read over VW TP2.0 at engine address 0x01 with `opentune obd engine`; the cell's raw (formula,a,b) is scaled by the shared vagmeas formula table. Profile vag-edc16-bkc (community/documented, capture-cross-checked).",
+              "units": "%",
+              "protocol": {
+                "kind": "other",
+                "id": "VWTP20-KWP21"
+              },
+              "addressing": {
+                "addressing": "unknown"
+              },
+              "endian": "big"
+            },
+            {
+              "id": "g02c2",
+              "name": "G2.3 Engine operating-state flags",
+              "description": "KWP2000 0x21 measuring block group 2, cell 3 (1-based 3). Read over VW TP2.0 at engine address 0x01 with `opentune obd engine`; the cell's raw (formula,a,b) is scaled by the shared vagmeas formula table. Profile vag-edc16-bkc (community/documented, capture-cross-checked).",
+              "units": "",
+              "protocol": {
+                "kind": "other",
+                "id": "VWTP20-KWP21"
+              },
+              "addressing": {
+                "addressing": "unknown"
+              },
+              "endian": "big"
+            },
+            {
+              "id": "g02c3",
+              "name": "G2.4 Coolant temperature",
+              "description": "KWP2000 0x21 measuring block group 2, cell 4 (1-based 4). Read over VW TP2.0 at engine address 0x01 with `opentune obd engine`; the cell's raw (formula,a,b) is scaled by the shared vagmeas formula table. Profile vag-edc16-bkc (community/documented, capture-cross-checked).",
+              "units": "°C",
+              "protocol": {
+                "kind": "other",
+                "id": "VWTP20-KWP21"
+              },
+              "addressing": {
+                "addressing": "unknown"
+              },
+              "endian": "big"
+            },
+            {
+              "id": "g03c0",
+              "name": "G3.1 Engine speed",
+              "description": "KWP2000 0x21 measuring block group 3, cell 1 (1-based 1). Read over VW TP2.0 at engine address 0x01 with `opentune obd engine`; the cell's raw (formula,a,b) is scaled by the shared vagmeas formula table. Profile vag-edc16-bkc (community/documented, capture-cross-checked).",
+              "units": "rpm",
+              "protocol": {
+                "kind": "other",
+                "id": "VWTP20-KWP21"
+              },
+              "addressing": {
+                "addressing": "unknown"
+              },
+              "endian": "big"
+            },
+            {
+              "id": "g03c1",
+              "name": "G3.2 Intake air mass requested by EGR control",
+              "description": "KWP2000 0x21 measuring block group 3, cell 2 (1-based 2). Read over VW TP2.0 at engine address 0x01 with `opentune obd engine`; the cell's raw (formula,a,b) is scaled by the shared vagmeas formula table. Profile vag-edc16-bkc (community/documented, capture-cross-checked).",
+              "units": "mg/stroke",
+              "protocol": {
+                "kind": "other",
+                "id": "VWTP20-KWP21"
+              },
+              "addressing": {
+                "addressing": "unknown"
+              },
+              "endian": "big"
+            },
+            {
+              "id": "g03c2",
+              "name": "G3.3 Actual intake air mass for EGR control",
+              "description": "KWP2000 0x21 measuring block group 3, cell 3 (1-based 3). Read over VW TP2.0 at engine address 0x01 with `opentune obd engine`; the cell's raw (formula,a,b) is scaled by the shared vagmeas formula table. Profile vag-edc16-bkc (community/documented, capture-cross-checked).",
+              "units": "mg/stroke",
+              "protocol": {
+                "kind": "other",
+                "id": "VWTP20-KWP21"
+              },
+              "addressing": {
+                "addressing": "unknown"
+              },
+              "endian": "big"
+            },
+            {
+              "id": "g03c3",
+              "name": "G3.4 EGR command duty",
+              "description": "KWP2000 0x21 measuring block group 3, cell 4 (1-based 4). Read over VW TP2.0 at engine address 0x01 with `opentune obd engine`; the cell's raw (formula,a,b) is scaled by the shared vagmeas formula table. Profile vag-edc16-bkc (community/documented, capture-cross-checked).",
+              "units": "%",
+              "protocol": {
+                "kind": "other",
+                "id": "VWTP20-KWP21"
+              },
+              "addressing": {
+                "addressing": "unknown"
+              },
+              "endian": "big"
+            },
+            {
+              "id": "g04c0",
+              "name": "G4.1 Engine speed",
+              "description": "KWP2000 0x21 measuring block group 4, cell 1 (1-based 1). Read over VW TP2.0 at engine address 0x01 with `opentune obd engine`; the cell's raw (formula,a,b) is scaled by the shared vagmeas formula table. Profile vag-edc16-bkc (community/documented, capture-cross-checked).",
+              "units": "rpm",
+              "protocol": {
+                "kind": "other",
+                "id": "VWTP20-KWP21"
+              },
+              "addressing": {
+                "addressing": "unknown"
+              },
+              "endian": "big"
+            },
+            {
+              "id": "g04c1",
+              "name": "G4.2 Commanded start of injection",
+              "description": "KWP2000 0x21 measuring block group 4, cell 2 (1-based 2). Read over VW TP2.0 at engine address 0x01 with `opentune obd engine`; the cell's raw (formula,a,b) is scaled by the shared vagmeas formula table. Profile vag-edc16-bkc (community/documented, capture-cross-checked).",
+              "units": "°BTDC",
+              "protocol": {
+                "kind": "other",
+                "id": "VWTP20-KWP21"
+              },
+              "addressing": {
+                "addressing": "unknown"
+              },
+              "endian": "big"
+            },
+            {
+              "id": "g04c2",
+              "name": "G4.3 Commanded injection duration",
+              "description": "KWP2000 0x21 measuring block group 4, cell 3 (1-based 3). Read over VW TP2.0 at engine address 0x01 with `opentune obd engine`; the cell's raw (formula,a,b) is scaled by the shared vagmeas formula table. Profile vag-edc16-bkc (community/documented, capture-cross-checked).",
+              "units": "°CA",
+              "protocol": {
+                "kind": "other",
+                "id": "VWTP20-KWP21"
+              },
+              "addressing": {
+                "addressing": "unknown"
+              },
+              "endian": "big"
+            },
+            {
+              "id": "g04c3",
+              "name": "G4.4 Synchronization angle (torsion value)",
+              "description": "KWP2000 0x21 measuring block group 4, cell 4 (1-based 4). Read over VW TP2.0 at engine address 0x01 with `opentune obd engine`; the cell's raw (formula,a,b) is scaled by the shared vagmeas formula table. Profile vag-edc16-bkc (community/documented, capture-cross-checked).",
+              "units": "°CA",
+              "protocol": {
+                "kind": "other",
+                "id": "VWTP20-KWP21"
+              },
+              "addressing": {
+                "addressing": "unknown"
+              },
+              "endian": "big"
+            },
+            {
+              "id": "g05c0",
+              "name": "G5.1 Engine speed",
+              "description": "KWP2000 0x21 measuring block group 5, cell 1 (1-based 1). Read over VW TP2.0 at engine address 0x01 with `opentune obd engine`; the cell's raw (formula,a,b) is scaled by the shared vagmeas formula table. Profile vag-edc16-bkc (community/documented, capture-cross-checked).",
+              "units": "rpm",
+              "protocol": {
+                "kind": "other",
+                "id": "VWTP20-KWP21"
+              },
+              "addressing": {
+                "addressing": "unknown"
+              },
+              "endian": "big"
+            },
+            {
+              "id": "g05c1",
+              "name": "G5.2 Fuel quantity for starting",
+              "description": "KWP2000 0x21 measuring block group 5, cell 2 (1-based 2). Read over VW TP2.0 at engine address 0x01 with `opentune obd engine`; the cell's raw (formula,a,b) is scaled by the shared vagmeas formula table. Profile vag-edc16-bkc (community/documented, capture-cross-checked).",
+              "units": "mg/stroke",
+              "protocol": {
+                "kind": "other",
+                "id": "VWTP20-KWP21"
+              },
+              "addressing": {
+                "addressing": "unknown"
+              },
+              "endian": "big"
+            },
+            {
+              "id": "g05c2",
+              "name": "G5.3 Start synchronization flags",
+              "description": "KWP2000 0x21 measuring block group 5, cell 3 (1-based 3). Read over VW TP2.0 at engine address 0x01 with `opentune obd engine`; the cell's raw (formula,a,b) is scaled by the shared vagmeas formula table. Profile vag-edc16-bkc (community/documented, capture-cross-checked).",
+              "units": "",
+              "protocol": {
+                "kind": "other",
+                "id": "VWTP20-KWP21"
+              },
+              "addressing": {
+                "addressing": "unknown"
+              },
+              "endian": "big"
+            },
+            {
+              "id": "g05c3",
+              "name": "G5.4 Coolant temperature",
+              "description": "KWP2000 0x21 measuring block group 5, cell 4 (1-based 4). Read over VW TP2.0 at engine address 0x01 with `opentune obd engine`; the cell's raw (formula,a,b) is scaled by the shared vagmeas formula table. Profile vag-edc16-bkc (community/documented, capture-cross-checked).",
+              "units": "°C",
+              "protocol": {
+                "kind": "other",
+                "id": "VWTP20-KWP21"
+              },
+              "addressing": {
+                "addressing": "unknown"
+              },
+              "endian": "big"
+            },
+            {
+              "id": "g06c0",
+              "name": "G6.1 Road speed",
+              "description": "KWP2000 0x21 measuring block group 6, cell 1 (1-based 1). Read over VW TP2.0 at engine address 0x01 with `opentune obd engine`; the cell's raw (formula,a,b) is scaled by the shared vagmeas formula table. Profile vag-edc16-bkc (community/documented, capture-cross-checked).",
+              "units": "km/h",
+              "protocol": {
+                "kind": "other",
+                "id": "VWTP20-KWP21"
+              },
+              "addressing": {
+                "addressing": "unknown"
+              },
+              "endian": "big"
+            },
+            {
+              "id": "g06c1",
+              "name": "G6.2 Pedal and cruise-enable input flags",
+              "description": "KWP2000 0x21 measuring block group 6, cell 2 (1-based 2). Read over VW TP2.0 at engine address 0x01 with `opentune obd engine`; the cell's raw (formula,a,b) is scaled by the shared vagmeas formula table. Profile vag-edc16-bkc (community/documented, capture-cross-checked).",
+              "units": "",
+              "protocol": {
+                "kind": "other",
+                "id": "VWTP20-KWP21"
+              },
+              "addressing": {
+                "addressing": "unknown"
+              },
+              "endian": "big"
+            },
+            {
+              "id": "g06c2",
+              "name": "G6.3 Accelerator pedal sensor 1",
+              "description": "KWP2000 0x21 measuring block group 6, cell 3 (1-based 3). Read over VW TP2.0 at engine address 0x01 with `opentune obd engine`; the cell's raw (formula,a,b) is scaled by the shared vagmeas formula table. Profile vag-edc16-bkc (community/documented, capture-cross-checked).",
+              "units": "%",
+              "protocol": {
+                "kind": "other",
+                "id": "VWTP20-KWP21"
+              },
+              "addressing": {
+                "addressing": "unknown"
+              },
+              "endian": "big"
+            },
+            {
+              "id": "g06c3",
+              "name": "G6.4 Cruise switch flags",
+              "description": "KWP2000 0x21 measuring block group 6, cell 4 (1-based 4). Read over VW TP2.0 at engine address 0x01 with `opentune obd engine`; the cell's raw (formula,a,b) is scaled by the shared vagmeas formula table. Profile vag-edc16-bkc (community/documented, capture-cross-checked).",
+              "units": "",
+              "protocol": {
+                "kind": "other",
+                "id": "VWTP20-KWP21"
+              },
+              "addressing": {
+                "addressing": "unknown"
+              },
+              "endian": "big"
+            },
+            {
+              "id": "g07c0",
+              "name": "G7.1 Fuel temperature",
+              "description": "KWP2000 0x21 measuring block group 7, cell 1 (1-based 1). Read over VW TP2.0 at engine address 0x01 with `opentune obd engine`; the cell's raw (formula,a,b) is scaled by the shared vagmeas formula table. Profile vag-edc16-bkc (community/documented, capture-cross-checked).",
+              "units": "°C",
+              "protocol": {
+                "kind": "other",
+                "id": "VWTP20-KWP21"
+              },
+              "addressing": {
+                "addressing": "unknown"
+              },
+              "endian": "big"
+            },
+            {
+              "id": "g07c2",
+              "name": "G7.3 Intake air temperature",
+              "description": "KWP2000 0x21 measuring block group 7, cell 3 (1-based 3). Read over VW TP2.0 at engine address 0x01 with `opentune obd engine`; the cell's raw (formula,a,b) is scaled by the shared vagmeas formula table. Profile vag-edc16-bkc (community/documented, capture-cross-checked).",
+              "units": "°C",
+              "protocol": {
+                "kind": "other",
+                "id": "VWTP20-KWP21"
+              },
+              "addressing": {
+                "addressing": "unknown"
+              },
+              "endian": "big"
+            },
+            {
+              "id": "g07c3",
+              "name": "G7.4 Coolant temperature",
+              "description": "KWP2000 0x21 measuring block group 7, cell 4 (1-based 4). Read over VW TP2.0 at engine address 0x01 with `opentune obd engine`; the cell's raw (formula,a,b) is scaled by the shared vagmeas formula table. Profile vag-edc16-bkc (community/documented, capture-cross-checked).",
+              "units": "°C",
+              "protocol": {
+                "kind": "other",
+                "id": "VWTP20-KWP21"
+              },
+              "addressing": {
+                "addressing": "unknown"
+              },
+              "endian": "big"
+            },
+            {
+              "id": "g08c0",
+              "name": "G8.1 Engine speed",
+              "description": "KWP2000 0x21 measuring block group 8, cell 1 (1-based 1). Read over VW TP2.0 at engine address 0x01 with `opentune obd engine`; the cell's raw (formula,a,b) is scaled by the shared vagmeas formula table. Profile vag-edc16-bkc (community/documented, capture-cross-checked).",
+              "units": "rpm",
+              "protocol": {
+                "kind": "other",
+                "id": "VWTP20-KWP21"
+              },
+              "addressing": {
+                "addressing": "unknown"
+              },
+              "endian": "big"
+            },
+            {
+              "id": "g08c1",
+              "name": "G8.2 Driver torque demand",
+              "description": "KWP2000 0x21 measuring block group 8, cell 2 (1-based 2). Read over VW TP2.0 at engine address 0x01 with `opentune obd engine`; the cell's raw (formula,a,b) is scaled by the shared vagmeas formula table. Profile vag-edc16-bkc (community/documented, capture-cross-checked).",
+              "units": "Nm",
+              "protocol": {
+                "kind": "other",
+                "id": "VWTP20-KWP21"
+              },
+              "addressing": {
+                "addressing": "unknown"
+              },
+              "endian": "big"
+            },
+            {
+              "id": "g08c2",
+              "name": "G8.3 Torque limit",
+              "description": "KWP2000 0x21 measuring block group 8, cell 3 (1-based 3). Read over VW TP2.0 at engine address 0x01 with `opentune obd engine`; the cell's raw (formula,a,b) is scaled by the shared vagmeas formula table. Profile vag-edc16-bkc (community/documented, capture-cross-checked).",
+              "units": "Nm",
+              "protocol": {
+                "kind": "other",
+                "id": "VWTP20-KWP21"
+              },
+              "addressing": {
+                "addressing": "unknown"
+              },
+              "endian": "big"
+            },
+            {
+              "id": "g08c3",
+              "name": "G8.4 Smoke-control torque limit",
+              "description": "KWP2000 0x21 measuring block group 8, cell 4 (1-based 4). Read over VW TP2.0 at engine address 0x01 with `opentune obd engine`; the cell's raw (formula,a,b) is scaled by the shared vagmeas formula table. Profile vag-edc16-bkc (community/documented, capture-cross-checked).",
+              "units": "Nm",
+              "protocol": {
+                "kind": "other",
+                "id": "VWTP20-KWP21"
+              },
+              "addressing": {
+                "addressing": "unknown"
+              },
+              "endian": "big"
+            },
+            {
+              "id": "g09c0",
+              "name": "G9.1 Engine speed",
+              "description": "KWP2000 0x21 measuring block group 9, cell 1 (1-based 1). Read over VW TP2.0 at engine address 0x01 with `opentune obd engine`; the cell's raw (formula,a,b) is scaled by the shared vagmeas formula table. Profile vag-edc16-bkc (community/documented, capture-cross-checked).",
+              "units": "rpm",
+              "protocol": {
+                "kind": "other",
+                "id": "VWTP20-KWP21"
+              },
+              "addressing": {
+                "addressing": "unknown"
+              },
+              "endian": "big"
+            },
+            {
+              "id": "g09c1",
+              "name": "G9.2 Cruise-control torque demand",
+              "description": "KWP2000 0x21 measuring block group 9, cell 2 (1-based 2). Read over VW TP2.0 at engine address 0x01 with `opentune obd engine`; the cell's raw (formula,a,b) is scaled by the shared vagmeas formula table. Profile vag-edc16-bkc (community/documented, capture-cross-checked).",
+              "units": "Nm",
+              "protocol": {
+                "kind": "other",
+                "id": "VWTP20-KWP21"
+              },
+              "addressing": {
+                "addressing": "unknown"
+              },
+              "endian": "big"
+            },
+            {
+              "id": "g09c2",
+              "name": "G9.3 Transmission torque limit",
+              "description": "KWP2000 0x21 measuring block group 9, cell 3 (1-based 3). Read over VW TP2.0 at engine address 0x01 with `opentune obd engine`; the cell's raw (formula,a,b) is scaled by the shared vagmeas formula table. Profile vag-edc16-bkc (community/documented, capture-cross-checked).",
+              "units": "Nm",
+              "protocol": {
+                "kind": "other",
+                "id": "VWTP20-KWP21"
+              },
+              "addressing": {
+                "addressing": "unknown"
+              },
+              "endian": "big"
+            },
+            {
+              "id": "g09c3",
+              "name": "G9.4 Torque restriction",
+              "description": "KWP2000 0x21 measuring block group 9, cell 4 (1-based 4). Read over VW TP2.0 at engine address 0x01 with `opentune obd engine`; the cell's raw (formula,a,b) is scaled by the shared vagmeas formula table. Profile vag-edc16-bkc (community/documented, capture-cross-checked).",
+              "units": "Nm",
+              "protocol": {
+                "kind": "other",
+                "id": "VWTP20-KWP21"
+              },
+              "addressing": {
+                "addressing": "unknown"
+              },
+              "endian": "big"
+            },
+            {
+              "id": "g10c0",
+              "name": "G10.1 Measured intake air mass",
+              "description": "KWP2000 0x21 measuring block group 10, cell 1 (1-based 1). Read over VW TP2.0 at engine address 0x01 with `opentune obd engine`; the cell's raw (formula,a,b) is scaled by the shared vagmeas formula table. Profile vag-edc16-bkc (community/documented, capture-cross-checked).",
+              "units": "mg/stroke",
+              "protocol": {
+                "kind": "other",
+                "id": "VWTP20-KWP21"
+              },
+              "addressing": {
+                "addressing": "unknown"
+              },
+              "endian": "big"
+            },
+            {
+              "id": "g10c1",
+              "name": "G10.2 Barometric pressure",
+              "description": "KWP2000 0x21 measuring block group 10, cell 2 (1-based 2). Read over VW TP2.0 at engine address 0x01 with `opentune obd engine`; the cell's raw (formula,a,b) is scaled by the shared vagmeas formula table. Profile vag-edc16-bkc (community/documented, capture-cross-checked).",
+              "units": "mbar",
+              "protocol": {
+                "kind": "other",
+                "id": "VWTP20-KWP21"
+              },
+              "addressing": {
+                "addressing": "unknown"
+              },
+              "endian": "big"
+            },
+            {
+              "id": "g10c2",
+              "name": "G10.3 Measured charge pressure (absolute)",
+              "description": "KWP2000 0x21 measuring block group 10, cell 3 (1-based 3). Read over VW TP2.0 at engine address 0x01 with `opentune obd engine`; the cell's raw (formula,a,b) is scaled by the shared vagmeas formula table. Profile vag-edc16-bkc (community/documented, capture-cross-checked).",
+              "units": "mbar",
+              "protocol": {
+                "kind": "other",
+                "id": "VWTP20-KWP21"
+              },
+              "addressing": {
+                "addressing": "unknown"
+              },
+              "endian": "big"
+            },
+            {
+              "id": "g10c3",
+              "name": "G10.4 Accelerator pedal sensor 1",
+              "description": "KWP2000 0x21 measuring block group 10, cell 4 (1-based 4). Read over VW TP2.0 at engine address 0x01 with `opentune obd engine`; the cell's raw (formula,a,b) is scaled by the shared vagmeas formula table. Profile vag-edc16-bkc (community/documented, capture-cross-checked).",
+              "units": "%",
+              "protocol": {
+                "kind": "other",
+                "id": "VWTP20-KWP21"
+              },
+              "addressing": {
+                "addressing": "unknown"
+              },
+              "endian": "big"
+            },
+            {
+              "id": "g11c0",
+              "name": "G11.1 Engine speed",
+              "description": "KWP2000 0x21 measuring block group 11, cell 1 (1-based 1). Read over VW TP2.0 at engine address 0x01 with `opentune obd engine`; the cell's raw (formula,a,b) is scaled by the shared vagmeas formula table. Profile vag-edc16-bkc (community/documented, capture-cross-checked).",
+              "units": "rpm",
+              "protocol": {
+                "kind": "other",
+                "id": "VWTP20-KWP21"
+              },
+              "addressing": {
+                "addressing": "unknown"
+              },
+              "endian": "big"
+            },
+            {
+              "id": "g11c1",
+              "name": "G11.2 Target charge pressure (absolute)",
+              "description": "KWP2000 0x21 measuring block group 11, cell 2 (1-based 2). Read over VW TP2.0 at engine address 0x01 with `opentune obd engine`; the cell's raw (formula,a,b) is scaled by the shared vagmeas formula table. Profile vag-edc16-bkc (community/documented, capture-cross-checked).",
+              "units": "mbar",
+              "protocol": {
+                "kind": "other",
+                "id": "VWTP20-KWP21"
+              },
+              "addressing": {
+                "addressing": "unknown"
+              },
+              "endian": "big"
+            },
+            {
+              "id": "g11c2",
+              "name": "G11.3 Measured charge pressure (absolute)",
+              "description": "KWP2000 0x21 measuring block group 11, cell 3 (1-based 3). Read over VW TP2.0 at engine address 0x01 with `opentune obd engine`; the cell's raw (formula,a,b) is scaled by the shared vagmeas formula table. Profile vag-edc16-bkc (community/documented, capture-cross-checked).",
+              "units": "mbar",
+              "protocol": {
+                "kind": "other",
+                "id": "VWTP20-KWP21"
+              },
+              "addressing": {
+                "addressing": "unknown"
+              },
+              "endian": "big"
+            },
+            {
+              "id": "g11c3",
+              "name": "G11.4 Boost-control command duty",
+              "description": "KWP2000 0x21 measuring block group 11, cell 4 (1-based 4). Read over VW TP2.0 at engine address 0x01 with `opentune obd engine`; the cell's raw (formula,a,b) is scaled by the shared vagmeas formula table. Profile vag-edc16-bkc (community/documented, capture-cross-checked).",
+              "units": "%",
+              "protocol": {
+                "kind": "other",
+                "id": "VWTP20-KWP21"
+              },
+              "addressing": {
+                "addressing": "unknown"
+              },
+              "endian": "big"
+            },
+            {
+              "id": "g12c0",
+              "name": "G12.1 Glow-control state",
+              "description": "KWP2000 0x21 measuring block group 12, cell 1 (1-based 1). Read over VW TP2.0 at engine address 0x01 with `opentune obd engine`; the cell's raw (formula,a,b) is scaled by the shared vagmeas formula table. Profile vag-edc16-bkc (community/documented, capture-cross-checked).",
+              "units": "",
+              "protocol": {
+                "kind": "other",
+                "id": "VWTP20-KWP21"
+              },
+              "addressing": {
+                "addressing": "unknown"
+              },
+              "endian": "big"
+            },
+            {
+              "id": "g12c1",
+              "name": "G12.2 Pre-glow time",
+              "description": "KWP2000 0x21 measuring block group 12, cell 2 (1-based 2). Read over VW TP2.0 at engine address 0x01 with `opentune obd engine`; the cell's raw (formula,a,b) is scaled by the shared vagmeas formula table. Profile vag-edc16-bkc (community/documented, capture-cross-checked).",
+              "units": "s",
+              "protocol": {
+                "kind": "other",
+                "id": "VWTP20-KWP21"
+              },
+              "addressing": {
+                "addressing": "unknown"
+              },
+              "endian": "big"
+            },
+            {
+              "id": "g12c2",
+              "name": "G12.3 Terminal 30 supply",
+              "description": "KWP2000 0x21 measuring block group 12, cell 3 (1-based 3). Read over VW TP2.0 at engine address 0x01 with `opentune obd engine`; the cell's raw (formula,a,b) is scaled by the shared vagmeas formula table. Profile vag-edc16-bkc (community/documented, capture-cross-checked).",
+              "units": "V",
+              "protocol": {
+                "kind": "other",
+                "id": "VWTP20-KWP21"
+              },
+              "addressing": {
+                "addressing": "unknown"
+              },
+              "endian": "big"
+            },
+            {
+              "id": "g12c3",
+              "name": "G12.4 Coolant temperature",
+              "description": "KWP2000 0x21 measuring block group 12, cell 4 (1-based 4). Read over VW TP2.0 at engine address 0x01 with `opentune obd engine`; the cell's raw (formula,a,b) is scaled by the shared vagmeas formula table. Profile vag-edc16-bkc (community/documented, capture-cross-checked).",
+              "units": "°C",
+              "protocol": {
+                "kind": "other",
+                "id": "VWTP20-KWP21"
+              },
+              "addressing": {
+                "addressing": "unknown"
+              },
+              "endian": "big"
+            },
+            {
+              "id": "g13c0",
+              "name": "G13.1 Idle fuel correction, cylinder 1",
+              "description": "KWP2000 0x21 measuring block group 13, cell 1 (1-based 1). Read over VW TP2.0 at engine address 0x01 with `opentune obd engine`; the cell's raw (formula,a,b) is scaled by the shared vagmeas formula table. Profile vag-edc16-bkc (community/documented, capture-cross-checked).",
+              "units": "mg/stroke",
+              "protocol": {
+                "kind": "other",
+                "id": "VWTP20-KWP21"
+              },
+              "addressing": {
+                "addressing": "unknown"
+              },
+              "endian": "big"
+            },
+            {
+              "id": "g13c1",
+              "name": "G13.2 Idle fuel correction, cylinder 2",
+              "description": "KWP2000 0x21 measuring block group 13, cell 2 (1-based 2). Read over VW TP2.0 at engine address 0x01 with `opentune obd engine`; the cell's raw (formula,a,b) is scaled by the shared vagmeas formula table. Profile vag-edc16-bkc (community/documented, capture-cross-checked).",
+              "units": "mg/stroke",
+              "protocol": {
+                "kind": "other",
+                "id": "VWTP20-KWP21"
+              },
+              "addressing": {
+                "addressing": "unknown"
+              },
+              "endian": "big"
+            },
+            {
+              "id": "g13c2",
+              "name": "G13.3 Idle fuel correction, cylinder 3",
+              "description": "KWP2000 0x21 measuring block group 13, cell 3 (1-based 3). Read over VW TP2.0 at engine address 0x01 with `opentune obd engine`; the cell's raw (formula,a,b) is scaled by the shared vagmeas formula table. Profile vag-edc16-bkc (community/documented, capture-cross-checked).",
+              "units": "mg/stroke",
+              "protocol": {
+                "kind": "other",
+                "id": "VWTP20-KWP21"
+              },
+              "addressing": {
+                "addressing": "unknown"
+              },
+              "endian": "big"
+            },
+            {
+              "id": "g13c3",
+              "name": "G13.4 Idle fuel correction, cylinder 4",
+              "description": "KWP2000 0x21 measuring block group 13, cell 4 (1-based 4). Read over VW TP2.0 at engine address 0x01 with `opentune obd engine`; the cell's raw (formula,a,b) is scaled by the shared vagmeas formula table. Profile vag-edc16-bkc (community/documented, capture-cross-checked).",
+              "units": "mg/stroke",
+              "protocol": {
+                "kind": "other",
+                "id": "VWTP20-KWP21"
+              },
+              "addressing": {
+                "addressing": "unknown"
+              },
+              "endian": "big"
+            },
+            {
+              "id": "g15c0",
+              "name": "G15.1 Engine speed",
+              "description": "KWP2000 0x21 measuring block group 15, cell 1 (1-based 1). Read over VW TP2.0 at engine address 0x01 with `opentune obd engine`; the cell's raw (formula,a,b) is scaled by the shared vagmeas formula table. Profile vag-edc16-bkc (community/documented, capture-cross-checked).",
+              "units": "rpm",
+              "protocol": {
+                "kind": "other",
+                "id": "VWTP20-KWP21"
+              },
+              "addressing": {
+                "addressing": "unknown"
+              },
+              "endian": "big"
+            },
+            {
+              "id": "g15c1",
+              "name": "G15.2 ECU-reported engine torque",
+              "description": "KWP2000 0x21 measuring block group 15, cell 2 (1-based 2). Read over VW TP2.0 at engine address 0x01 with `opentune obd engine`; the cell's raw (formula,a,b) is scaled by the shared vagmeas formula table. Profile vag-edc16-bkc (community/documented, capture-cross-checked).",
+              "units": "Nm",
+              "protocol": {
+                "kind": "other",
+                "id": "VWTP20-KWP21"
+              },
+              "addressing": {
+                "addressing": "unknown"
+              },
+              "endian": "big"
+            },
+            {
+              "id": "g15c2",
+              "name": "G15.3 Fuel consumption rate",
+              "description": "KWP2000 0x21 measuring block group 15, cell 3 (1-based 3). Read over VW TP2.0 at engine address 0x01 with `opentune obd engine`; the cell's raw (formula,a,b) is scaled by the shared vagmeas formula table. Profile vag-edc16-bkc (community/documented, capture-cross-checked).",
+              "units": "L/h",
+              "protocol": {
+                "kind": "other",
+                "id": "VWTP20-KWP21"
+              },
+              "addressing": {
+                "addressing": "unknown"
+              },
+              "endian": "big"
+            },
+            {
+              "id": "g15c3",
+              "name": "G15.4 Driver torque demand",
+              "description": "KWP2000 0x21 measuring block group 15, cell 4 (1-based 4). Read over VW TP2.0 at engine address 0x01 with `opentune obd engine`; the cell's raw (formula,a,b) is scaled by the shared vagmeas formula table. Profile vag-edc16-bkc (community/documented, capture-cross-checked).",
+              "units": "Nm",
+              "protocol": {
+                "kind": "other",
+                "id": "VWTP20-KWP21"
+              },
+              "addressing": {
+                "addressing": "unknown"
+              },
+              "endian": "big"
+            },
+            {
+              "id": "g16c0",
+              "name": "G16.1 Alternator load",
+              "description": "KWP2000 0x21 measuring block group 16, cell 1 (1-based 1). Read over VW TP2.0 at engine address 0x01 with `opentune obd engine`; the cell's raw (formula,a,b) is scaled by the shared vagmeas formula table. Profile vag-edc16-bkc (community/documented, capture-cross-checked).",
+              "units": "%",
+              "protocol": {
+                "kind": "other",
+                "id": "VWTP20-KWP21"
+              },
+              "addressing": {
+                "addressing": "unknown"
+              },
+              "endian": "big"
+            },
+            {
+              "id": "g16c3",
+              "name": "G16.4 Terminal 30 supply",
+              "description": "KWP2000 0x21 measuring block group 16, cell 4 (1-based 4). Read over VW TP2.0 at engine address 0x01 with `opentune obd engine`; the cell's raw (formula,a,b) is scaled by the shared vagmeas formula table. Profile vag-edc16-bkc (community/documented, capture-cross-checked).",
+              "units": "V",
+              "protocol": {
+                "kind": "other",
+                "id": "VWTP20-KWP21"
+              },
+              "addressing": {
+                "addressing": "unknown"
+              },
+              "endian": "big"
+            },
+            {
+              "id": "g17c0",
+              "name": "G17.1 EOBD readiness byte A",
+              "description": "KWP2000 0x21 measuring block group 17, cell 1 (1-based 1). Read over VW TP2.0 at engine address 0x01 with `opentune obd engine`; the cell's raw (formula,a,b) is scaled by the shared vagmeas formula table. Profile vag-edc16-bkc (community/documented, capture-cross-checked).",
+              "units": "",
+              "protocol": {
+                "kind": "other",
+                "id": "VWTP20-KWP21"
+              },
+              "addressing": {
+                "addressing": "unknown"
+              },
+              "endian": "big"
+            },
+            {
+              "id": "g17c1",
+              "name": "G17.2 EOBD readiness byte B",
+              "description": "KWP2000 0x21 measuring block group 17, cell 2 (1-based 2). Read over VW TP2.0 at engine address 0x01 with `opentune obd engine`; the cell's raw (formula,a,b) is scaled by the shared vagmeas formula table. Profile vag-edc16-bkc (community/documented, capture-cross-checked).",
+              "units": "",
+              "protocol": {
+                "kind": "other",
+                "id": "VWTP20-KWP21"
+              },
+              "addressing": {
+                "addressing": "unknown"
+              },
+              "endian": "big"
+            },
+            {
+              "id": "g17c2",
+              "name": "G17.3 EOBD readiness byte C",
+              "description": "KWP2000 0x21 measuring block group 17, cell 3 (1-based 3). Read over VW TP2.0 at engine address 0x01 with `opentune obd engine`; the cell's raw (formula,a,b) is scaled by the shared vagmeas formula table. Profile vag-edc16-bkc (community/documented, capture-cross-checked).",
+              "units": "",
+              "protocol": {
+                "kind": "other",
+                "id": "VWTP20-KWP21"
+              },
+              "addressing": {
+                "addressing": "unknown"
+              },
+              "endian": "big"
+            },
+            {
+              "id": "g17c3",
+              "name": "G17.4 EOBD readiness byte D",
+              "description": "KWP2000 0x21 measuring block group 17, cell 4 (1-based 4). Read over VW TP2.0 at engine address 0x01 with `opentune obd engine`; the cell's raw (formula,a,b) is scaled by the shared vagmeas formula table. Profile vag-edc16-bkc (community/documented, capture-cross-checked).",
+              "units": "",
+              "protocol": {
+                "kind": "other",
+                "id": "VWTP20-KWP21"
+              },
+              "addressing": {
+                "addressing": "unknown"
+              },
+              "endian": "big"
+            },
+            {
+              "id": "g18c0",
+              "name": "G18.1 Unit-injector status, cylinder 1",
+              "description": "KWP2000 0x21 measuring block group 18, cell 1 (1-based 1). Read over VW TP2.0 at engine address 0x01 with `opentune obd engine`; the cell's raw (formula,a,b) is scaled by the shared vagmeas formula table. Profile vag-edc16-bkc (community/documented, capture-cross-checked).",
+              "units": "",
+              "protocol": {
+                "kind": "other",
+                "id": "VWTP20-KWP21"
+              },
+              "addressing": {
+                "addressing": "unknown"
+              },
+              "endian": "big"
+            },
+            {
+              "id": "g18c1",
+              "name": "G18.2 Unit-injector status, cylinder 2",
+              "description": "KWP2000 0x21 measuring block group 18, cell 2 (1-based 2). Read over VW TP2.0 at engine address 0x01 with `opentune obd engine`; the cell's raw (formula,a,b) is scaled by the shared vagmeas formula table. Profile vag-edc16-bkc (community/documented, capture-cross-checked).",
+              "units": "",
+              "protocol": {
+                "kind": "other",
+                "id": "VWTP20-KWP21"
+              },
+              "addressing": {
+                "addressing": "unknown"
+              },
+              "endian": "big"
+            },
+            {
+              "id": "g18c2",
+              "name": "G18.3 Unit-injector status, cylinder 3",
+              "description": "KWP2000 0x21 measuring block group 18, cell 3 (1-based 3). Read over VW TP2.0 at engine address 0x01 with `opentune obd engine`; the cell's raw (formula,a,b) is scaled by the shared vagmeas formula table. Profile vag-edc16-bkc (community/documented, capture-cross-checked).",
+              "units": "",
+              "protocol": {
+                "kind": "other",
+                "id": "VWTP20-KWP21"
+              },
+              "addressing": {
+                "addressing": "unknown"
+              },
+              "endian": "big"
+            },
+            {
+              "id": "g18c3",
+              "name": "G18.4 Unit-injector status, cylinder 4",
+              "description": "KWP2000 0x21 measuring block group 18, cell 4 (1-based 4). Read over VW TP2.0 at engine address 0x01 with `opentune obd engine`; the cell's raw (formula,a,b) is scaled by the shared vagmeas formula table. Profile vag-edc16-bkc (community/documented, capture-cross-checked).",
+              "units": "",
+              "protocol": {
+                "kind": "other",
+                "id": "VWTP20-KWP21"
+              },
+              "addressing": {
+                "addressing": "unknown"
+              },
+              "endian": "big"
+            },
+            {
+              "id": "g20c0",
+              "name": "G20.1 Engine speed",
+              "description": "KWP2000 0x21 measuring block group 20, cell 1 (1-based 1). Read over VW TP2.0 at engine address 0x01 with `opentune obd engine`; the cell's raw (formula,a,b) is scaled by the shared vagmeas formula table. Profile vag-edc16-bkc (community/documented, capture-cross-checked).",
+              "units": "rpm",
+              "protocol": {
+                "kind": "other",
+                "id": "VWTP20-KWP21"
+              },
+              "addressing": {
+                "addressing": "unknown"
+              },
+              "endian": "big"
+            },
+            {
+              "id": "g20c1",
+              "name": "G20.2 ECU-reported engine torque",
+              "description": "KWP2000 0x21 measuring block group 20, cell 2 (1-based 2). Read over VW TP2.0 at engine address 0x01 with `opentune obd engine`; the cell's raw (formula,a,b) is scaled by the shared vagmeas formula table. Profile vag-edc16-bkc (community/documented, capture-cross-checked).",
+              "units": "Nm",
+              "protocol": {
+                "kind": "other",
+                "id": "VWTP20-KWP21"
+              },
+              "addressing": {
+                "addressing": "unknown"
+              },
+              "endian": "big"
+            },
+            {
+              "id": "g20c2",
+              "name": "G20.3 Traction-control torque limit (ASR)",
+              "description": "KWP2000 0x21 measuring block group 20, cell 3 (1-based 3). Read over VW TP2.0 at engine address 0x01 with `opentune obd engine`; the cell's raw (formula,a,b) is scaled by the shared vagmeas formula table. Profile vag-edc16-bkc (community/documented, capture-cross-checked).",
+              "units": "Nm",
+              "protocol": {
+                "kind": "other",
+                "id": "VWTP20-KWP21"
+              },
+              "addressing": {
+                "addressing": "unknown"
+              },
+              "endian": "big"
+            },
+            {
+              "id": "g20c3",
+              "name": "G20.4 Engine drag-torque control limit (MSR)",
+              "description": "KWP2000 0x21 measuring block group 20, cell 4 (1-based 4). Read over VW TP2.0 at engine address 0x01 with `opentune obd engine`; the cell's raw (formula,a,b) is scaled by the shared vagmeas formula table. Profile vag-edc16-bkc (community/documented, capture-cross-checked).",
+              "units": "Nm",
+              "protocol": {
+                "kind": "other",
+                "id": "VWTP20-KWP21"
+              },
+              "addressing": {
+                "addressing": "unknown"
+              },
+              "endian": "big"
+            },
+            {
+              "id": "g21c0",
+              "name": "G21.1 Powertrain CAN status, engine",
+              "description": "KWP2000 0x21 measuring block group 21, cell 1 (1-based 1). Read over VW TP2.0 at engine address 0x01 with `opentune obd engine`; the cell's raw (formula,a,b) is scaled by the shared vagmeas formula table. Profile vag-edc16-bkc (community/documented, capture-cross-checked).",
+              "units": "",
+              "protocol": {
+                "kind": "other",
+                "id": "VWTP20-KWP21"
+              },
+              "addressing": {
+                "addressing": "unknown"
+              },
+              "endian": "big"
+            },
+            {
+              "id": "g21c1",
+              "name": "G21.2 Powertrain CAN status, transmission",
+              "description": "KWP2000 0x21 measuring block group 21, cell 2 (1-based 2). Read over VW TP2.0 at engine address 0x01 with `opentune obd engine`; the cell's raw (formula,a,b) is scaled by the shared vagmeas formula table. Profile vag-edc16-bkc (community/documented, capture-cross-checked).",
+              "units": "",
+              "protocol": {
+                "kind": "other",
+                "id": "VWTP20-KWP21"
+              },
+              "addressing": {
+                "addressing": "unknown"
+              },
+              "endian": "big"
+            },
+            {
+              "id": "g21c2",
+              "name": "G21.3 Powertrain CAN status, brakes",
+              "description": "KWP2000 0x21 measuring block group 21, cell 3 (1-based 3). Read over VW TP2.0 at engine address 0x01 with `opentune obd engine`; the cell's raw (formula,a,b) is scaled by the shared vagmeas formula table. Profile vag-edc16-bkc (community/documented, capture-cross-checked).",
+              "units": "",
+              "protocol": {
+                "kind": "other",
+                "id": "VWTP20-KWP21"
+              },
+              "addressing": {
+                "addressing": "unknown"
+              },
+              "endian": "big"
+            },
+            {
+              "id": "g21c3",
+              "name": "G21.4 Powertrain CAN status, ESP",
+              "description": "KWP2000 0x21 measuring block group 21, cell 4 (1-based 4). Read over VW TP2.0 at engine address 0x01 with `opentune obd engine`; the cell's raw (formula,a,b) is scaled by the shared vagmeas formula table. Profile vag-edc16-bkc (community/documented, capture-cross-checked).",
+              "units": "",
+              "protocol": {
+                "kind": "other",
+                "id": "VWTP20-KWP21"
+              },
+              "addressing": {
+                "addressing": "unknown"
+              },
+              "endian": "big"
+            },
+            {
+              "id": "g22c0",
+              "name": "G22.1 Cruise-control shutoff status",
+              "description": "KWP2000 0x21 measuring block group 22, cell 1 (1-based 1). Read over VW TP2.0 at engine address 0x01 with `opentune obd engine`; the cell's raw (formula,a,b) is scaled by the shared vagmeas formula table. Profile vag-edc16-bkc (community/documented, capture-cross-checked).",
+              "units": "",
+              "protocol": {
+                "kind": "other",
+                "id": "VWTP20-KWP21"
+              },
+              "addressing": {
+                "addressing": "unknown"
+              },
+              "endian": "big"
+            },
+            {
+              "id": "g22c1",
+              "name": "G22.2 Cruise switch state",
+              "description": "KWP2000 0x21 measuring block group 22, cell 2 (1-based 2). Read over VW TP2.0 at engine address 0x01 with `opentune obd engine`; the cell's raw (formula,a,b) is scaled by the shared vagmeas formula table. Profile vag-edc16-bkc (community/documented, capture-cross-checked).",
+              "units": "",
+              "protocol": {
+                "kind": "other",
+                "id": "VWTP20-KWP21"
+              },
+              "addressing": {
+                "addressing": "unknown"
+              },
+              "endian": "big"
+            },
+            {
+              "id": "g22c2",
+              "name": "G22.3 Boost-control shutoff status",
+              "description": "KWP2000 0x21 measuring block group 22, cell 3 (1-based 3). Read over VW TP2.0 at engine address 0x01 with `opentune obd engine`; the cell's raw (formula,a,b) is scaled by the shared vagmeas formula table. Profile vag-edc16-bkc (community/documented, capture-cross-checked).",
+              "units": "",
+              "protocol": {
+                "kind": "other",
+                "id": "VWTP20-KWP21"
+              },
+              "addressing": {
+                "addressing": "unknown"
+              },
+              "endian": "big"
+            },
+            {
+              "id": "g22c3",
+              "name": "G22.4 Air-conditioning shutoff status",
+              "description": "KWP2000 0x21 measuring block group 22, cell 4 (1-based 4). Read over VW TP2.0 at engine address 0x01 with `opentune obd engine`; the cell's raw (formula,a,b) is scaled by the shared vagmeas formula table. Profile vag-edc16-bkc (community/documented, capture-cross-checked).",
+              "units": "",
+              "protocol": {
+                "kind": "other",
+                "id": "VWTP20-KWP21"
+              },
+              "addressing": {
+                "addressing": "unknown"
+              },
+              "endian": "big"
+            },
+            {
+              "id": "g23c0",
+              "name": "G23.1 Injector switching-time deviation, cylinder 1",
+              "description": "KWP2000 0x21 measuring block group 23, cell 1 (1-based 1). Read over VW TP2.0 at engine address 0x01 with `opentune obd engine`; the cell's raw (formula,a,b) is scaled by the shared vagmeas formula table. Profile vag-edc16-bkc (community/documented, capture-cross-checked).",
+              "units": "",
+              "protocol": {
+                "kind": "other",
+                "id": "VWTP20-KWP21"
+              },
+              "addressing": {
+                "addressing": "unknown"
+              },
+              "endian": "big"
+            },
+            {
+              "id": "g23c1",
+              "name": "G23.2 Injector switching-time deviation, cylinder 2",
+              "description": "KWP2000 0x21 measuring block group 23, cell 2 (1-based 2). Read over VW TP2.0 at engine address 0x01 with `opentune obd engine`; the cell's raw (formula,a,b) is scaled by the shared vagmeas formula table. Profile vag-edc16-bkc (community/documented, capture-cross-checked).",
+              "units": "",
+              "protocol": {
+                "kind": "other",
+                "id": "VWTP20-KWP21"
+              },
+              "addressing": {
+                "addressing": "unknown"
+              },
+              "endian": "big"
+            },
+            {
+              "id": "g23c2",
+              "name": "G23.3 Injector switching-time deviation, cylinder 3",
+              "description": "KWP2000 0x21 measuring block group 23, cell 3 (1-based 3). Read over VW TP2.0 at engine address 0x01 with `opentune obd engine`; the cell's raw (formula,a,b) is scaled by the shared vagmeas formula table. Profile vag-edc16-bkc (community/documented, capture-cross-checked).",
+              "units": "",
+              "protocol": {
+                "kind": "other",
+                "id": "VWTP20-KWP21"
+              },
+              "addressing": {
+                "addressing": "unknown"
+              },
+              "endian": "big"
+            },
+            {
+              "id": "g23c3",
+              "name": "G23.4 Injector switching-time deviation, cylinder 4",
+              "description": "KWP2000 0x21 measuring block group 23, cell 4 (1-based 4). Read over VW TP2.0 at engine address 0x01 with `opentune obd engine`; the cell's raw (formula,a,b) is scaled by the shared vagmeas formula table. Profile vag-edc16-bkc (community/documented, capture-cross-checked).",
+              "units": "",
+              "protocol": {
+                "kind": "other",
+                "id": "VWTP20-KWP21"
+              },
+              "addressing": {
+                "addressing": "unknown"
+              },
+              "endian": "big"
+            },
+            {
+              "id": "g25c0",
+              "name": "G25.1 Engine speed",
+              "description": "KWP2000 0x21 measuring block group 25, cell 1 (1-based 1). Read over VW TP2.0 at engine address 0x01 with `opentune obd engine`; the cell's raw (formula,a,b) is scaled by the shared vagmeas formula table. Profile vag-edc16-bkc (community/documented, capture-cross-checked).",
+              "units": "rpm",
+              "protocol": {
+                "kind": "other",
+                "id": "VWTP20-KWP21"
+              },
+              "addressing": {
+                "addressing": "unknown"
+              },
+              "endian": "big"
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
