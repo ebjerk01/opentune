@@ -83,6 +83,10 @@ fn every_formula_and_extreme_byte_scales_finitely_or_stays_raw() {
             // is b=255 at a=0 or a=1 (100*255=25500), min 0 at b=0. The old
             // product rule `0.01*a*b` capped at 650.25; this is the ratio range.
             0x21 => (0.0, 25500.0),
+            // 0x22 `(b-128)*0.01*a` kW: min b=0,a=255 (-326.4), max b=255,a=255.
+            0x22 => (-326.4, 323.85),
+            // 0x31 `a*b/40` mg/stroke: min 0, max 255*255/40.
+            0x31 => (0.0, 1625.625),
             0x37 => (0.0, 325.125),
             0x5E => (-3264.0, 3238.5),
             _ => unreachable!(),
