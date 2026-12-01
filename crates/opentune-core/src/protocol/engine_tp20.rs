@@ -34,10 +34,10 @@
 
 use crate::protocol::diag::DiagTransport;
 use crate::protocol::kwp2000::Kwp2000Client;
-use crate::Error;
 use crate::protocol::tp20channel::{transport_kind, CanTransportKind};
 use crate::protocol::vagident;
 use crate::protocol::vagmeas;
+use crate::Error;
 use crate::{ConnectConfig, DiagLayer, EcuId, Protocol};
 use serde::Serialize;
 

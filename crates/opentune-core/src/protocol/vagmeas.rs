@@ -183,9 +183,9 @@ mod tests {
         assert_eq!(scale(0x17, 128, 128), Some((64.0, "%"))); // a*b/256
         assert_eq!(scale(0x23, 50, 20), Some((10.0, "L/h"))); // a*b/100
         assert_eq!(scale(0x37, 100, 20), Some((10.0, "s"))); // a*b/200
-        // EDC16 1.9 TDI capture additions (both GPL sources agree).
+                                                             // EDC16 1.9 TDI capture additions (both GPL sources agree).
         assert_eq!(scale(0x22, 100, 138), Some((10.0, "kW"))); // (b-128)*0.01*a
-        // Air mass per stroke: the idle-capture cell a=200, b=90 -> 450.
+                                                               // Air mass per stroke: the idle-capture cell a=200, b=90 -> 450.
         assert_eq!(scale(0x31, 200, 90), Some((450.0, "mg/stroke"))); // a*b/40
 
         // 0x21 ratio rule `100*b/a` %: the Blafusel 030-906-032E capture

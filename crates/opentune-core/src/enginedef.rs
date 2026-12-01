@@ -128,10 +128,7 @@ impl EngineMeasDef {
 
     /// Every labelled cell as a `(group, cell) → label` map.
     pub fn labels(&self) -> BTreeMap<(u8, u8), &CellLabel> {
-        self.cells
-            .iter()
-            .map(|c| ((c.group, c.cell), c))
-            .collect()
+        self.cells.iter().map(|c| ((c.group, c.cell), c)).collect()
     }
 }
 
@@ -162,7 +159,9 @@ pub fn load_dir(dir: &Path) -> crate::Result<Vec<EngineMeasDef>> {
     };
     let mut out = Vec::new();
     for entry in rd {
-        let path = entry.map_err(|e| crate::Error::Config(e.to_string()))?.path();
+        let path = entry
+            .map_err(|e| crate::Error::Config(e.to_string()))?
+            .path();
         if path.extension().and_then(|s| s.to_str()) != Some("json") {
             continue;
         }

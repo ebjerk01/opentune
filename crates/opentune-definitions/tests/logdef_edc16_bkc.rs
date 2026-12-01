@@ -7,8 +7,8 @@ use std::path::Path;
 
 #[test]
 fn bkc_logger_loads_and_validates() {
-    let p = Path::new(env!("CARGO_MANIFEST_DIR"))
-        .join("../../enginedefs/vag-edc16-bkc.logger.json");
+    let p =
+        Path::new(env!("CARGO_MANIFEST_DIR")).join("../../enginedefs/vag-edc16-bkc.logger.json");
     let text = std::fs::read_to_string(&p).expect("read logger def");
     let def = load(&text).expect("parse logger def");
     let errs = def.validate();

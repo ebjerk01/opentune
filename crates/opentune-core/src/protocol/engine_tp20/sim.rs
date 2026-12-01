@@ -373,11 +373,19 @@ mod tests {
             "01692A27461A22338E05097725027A250000250000250000"
         );
         assert_eq!(g1.cells[0].unit, "rpm");
-        assert!(approx(g1.cells[0].value.unwrap(), 882.0), "{:?}", g1.cells[0]);
+        assert!(
+            approx(g1.cells[0].value.unwrap(), 882.0),
+            "{:?}",
+            g1.cells[0]
+        );
 
         // Group 7 cell 5: terminal-30 supply 14.44 V.
         assert_eq!(g7.cells[5].unit, "V");
-        assert!(approx(g7.cells[5].value.unwrap(), 14.44), "{:?}", g7.cells[5]);
+        assert!(
+            approx(g7.cells[5].value.unwrap(), 14.44),
+            "{:?}",
+            g7.cells[5]
+        );
 
         // Group 10 cell 1: barometric/charge pressure ~1000 mbar.
         assert_eq!(g10.cells[1].unit, "mbar");
@@ -389,7 +397,11 @@ mod tests {
 
         // Group 15 cell 2: fuel consumption 0.8 L/h.
         assert_eq!(g15.cells[2].unit, "L/h");
-        assert!(approx(g15.cells[2].value.unwrap(), 0.8), "{:?}", g15.cells[2]);
+        assert!(
+            approx(g15.cells[2].value.unwrap(), 0.8),
+            "{:?}",
+            g15.cells[2]
+        );
     }
 
     /// Every captured group is served by the fixture and decodes into 8 cells

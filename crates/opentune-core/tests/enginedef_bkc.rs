@@ -24,13 +24,19 @@ fn load() -> EngineMeasDef {
 fn shipped_profile_parses_and_selects_on_part_number() {
     let d = load();
     assert_eq!(d.id, "vag-edc16-bkc");
-    assert!(d.matches_part("03G906021PL"), "exact part number selects it");
+    assert!(
+        d.matches_part("03G906021PL"),
+        "exact part number selects it"
+    );
     assert!(d.matches_part("03G 906 021 PL"), "spaces/case ignored");
     assert!(!d.tier.is_empty(), "carries an explicit confidence tier");
     // The documented-unknown groups are left entirely unlabeled.
     for g in [14u8, 19, 24] {
         for c in 0..8u8 {
-            assert!(d.label(g, c).is_none(), "group {g} cell {c} must stay unlabeled");
+            assert!(
+                d.label(g, c).is_none(),
+                "group {g} cell {c} must stay unlabeled"
+            );
         }
     }
     // The unknown cell 7.2 (0-based 1) and the 16 bit fields stay unlabeled.
@@ -96,6 +102,14 @@ fn group_13_corrections_and_15_fuel_rate_are_labelled() {
     assert_eq!(d.label(8, 1).unwrap().unit, "Nm");
     assert_eq!(d.label(20, 2).unwrap().unit, "Nm");
     // 023 injector switching-time deviation: labelled but unit left unverified.
-    assert!(d.label(23, 0).unwrap().name.contains("switching-time deviation"));
-    assert_eq!(d.label(23, 0).unwrap().unit, "", "023 unit is unverified on PL");
+    assert!(d
+        .label(23, 0)
+        .unwrap()
+        .name
+        .contains("switching-time deviation"));
+    assert_eq!(
+        d.label(23, 0).unwrap().unit,
+        "",
+        "023 unit is unverified on PL"
+    );
 }

@@ -764,9 +764,11 @@ fn read_dtcs_kwp(diag: &mut dyn RawDiag) -> Result<Vec<Dtc>, String> {
             Err(e) => return Err(e),
         }
     }
-    Err("DTC read unsupported in this format (readDTCByStatus 18 02 FF 00, \
+    Err(
+        "DTC read unsupported in this format (readDTCByStatus 18 02 FF 00, \
          18 00 FF 00, 18 02 FF FF and 18 02 all refused)"
-        .into())
+            .into(),
+    )
 }
 
 /// Issue one `readDTCByStatus` form (the whole `0x18` application payload) and
