@@ -61,6 +61,25 @@ section (alpha/bench builds) until they are vehicle-tested.
   `DieselSignature` to the table, no code changes needed.
 
 ### Fixed
+- **Autoscan no longer hard-aborts on an absent module, and reads EDC16 KWP
+  DTCs** (`opentune-diag::autoscan`, `opentune autoscan`), from the first on-car
+  run (Golf, Bosch EDC16, 1.9 TDI; engine `03G906021PL` answered KWP2000 over VW
+  TP2.0 at logical `0x01`). Two findings: (1) probing a module that isn't on the
+  bus (the instrument cluster `0x17`, or the gearbox `0x02` on a manual car)
+  made the *whole* scan abort with `open openport2: protocol error: ... TP2.0
+  channel setup ... logical address 0x02 did not answer within 1000 ms`. A
+  per-module transport/channel open failure is now contained at the per-module
+  boundary (new `autoscan::scan_each` + `ModuleResult::unreachable`): the module
+  is recorded **unreachable** (`present = false`, with the reason) and the scan
+  **continues** to the other modules. (2) The engine's KWP DTC read
+  (readDTCByStatus, `0x18`) got `negative response 0x12 to service 0x18`
+  (subFunctionNotSupported). Autoscan now sends the documented VAG form
+  `18 02 FF 00` (statusMask `0x02`, group `0xFF00`), and on NRC `0x12`/`0x11`/
+  `0x31` falls back to the alternate all-codes form `18 00 FF 00`; if both are
+  refused it reports *"DTC read unsupported in this format"* rather than
+  erroring the module out (the module still appears, present, with its
+  identity). The UDS DTC path is unchanged. New sim tests in
+  `autoscan_sim.rs` + unit tests in `autoscan`.
 - **Haldex Gen4 read now reuses one TP2.0 channel for the whole session**
   (`opentune-drivetrain::haldex::gen4`, `opentune haldex gen4`). On-car the read
   was flaky: group 1/126 read but identification, trouble codes and group 3/125
