@@ -161,11 +161,46 @@ pub static DIESEL_SIGNATURES: &[DieselSignature] = &[
         typical_dims: &[(16, 16), (12, 16), (16, 12)],
     },
     DieselSignature {
+        // Common-rail injector characteristic: energising time (or delivered
+        // quantity) as a function of rail pressure and desired injected
+        // quantity. A CR-specific shape (rail pressure x IQ); e.g. the six
+        // 16x20 injector tables in the shipped Mercedes EDC15C6-CR def.
+        a2l_name: "(injector characteristic: energising time / quantity vs rail pressure)",
+        role: "injector energising-time / quantity characteristic (common rail)",
+        family: "EDC15/16/17",
+        axes: SigAxes::Grid(AxisKind::PressureLike, AxisKind::LoadLike),
+        output_unit: "us",
+        typical_dims: &[(16, 20), (16, 16), (12, 16)],
+    },
+    DieselSignature {
         a2l_name: "(SOI / main-injection timing)",
         role: "start-of-injection / main-injection timing",
         family: "EDC16/17",
         axes: SigAxes::Grid(AxisKind::RpmLike, AxisKind::LoadLike),
         output_unit: "degCrs",
+        typical_dims: &[(16, 16), (12, 16), (16, 12)],
+    },
+    // --- Air path ----------------------------------------------------------
+    DieselSignature {
+        // Charge-pressure (boost) setpoint; drives the VNT/wastegate control.
+        // e.g. the "boost pressure target" map in the shipped Mercedes
+        // EDC15C6-CR def. Shares rpm x IQ with the rail/fuelling family.
+        a2l_name: "(charge-pressure / boost setpoint)",
+        role: "boost / charge-pressure target",
+        family: "EDC15/16/17",
+        axes: SigAxes::Grid(AxisKind::RpmLike, AxisKind::LoadLike),
+        output_unit: "hPa",
+        typical_dims: &[(16, 16), (12, 12), (12, 16)],
+    },
+    DieselSignature {
+        // Boost-pressure-indexed smoke / injected-quantity limiter: the classic
+        // Mercedes/EDC15-CR smoke limiter (max IQ vs engine speed and charge-air
+        // pressure), distinct from the air-mass-indexed EDC16/17 variant above.
+        a2l_name: "(smoke / IQ limiter, boost-pressure indexed)",
+        role: "smoke limiter (max injected quantity vs engine speed and boost pressure)",
+        family: "EDC15/16/17",
+        axes: SigAxes::Grid(AxisKind::RpmLike, AxisKind::PressureLike),
+        output_unit: "mg/stroke",
         typical_dims: &[(16, 16), (12, 16), (16, 12)],
     },
 ];
@@ -289,6 +324,49 @@ mod tests {
             6,
         );
         assert!(sigs.is_empty());
+    }
+
+    #[test]
+    fn rpm_pressure_large_grid_is_the_boost_smoke_limiter() {
+        // 16x16 rpm x pressure is too big for the ~4x24/16x8 torque limiter but
+        // matches the boost-pressure-indexed smoke limiter (Mercedes/EDC15-CR).
+        let sigs = match_signatures(
+            &axis(AxisKind::RpmLike),
+            Some(&axis(AxisKind::PressureLike)),
+            16,
+            16,
+        );
+        assert!(sigs
+            .iter()
+            .any(|s| s.a2l_name.contains("boost-pressure indexed")));
+        assert!(sigs.iter().all(|s| !s.a2l_name.contains("EngPrt_trqLimP")));
+    }
+
+    #[test]
+    fn rail_pressure_by_quantity_is_the_injector_characteristic() {
+        // rail pressure x IQ (16x20) is the CR injector energising-time map.
+        let sigs = match_signatures(
+            &axis(AxisKind::PressureLike),
+            Some(&axis(AxisKind::LoadLike)),
+            16,
+            20,
+        );
+        assert!(sigs
+            .iter()
+            .any(|s| s.a2l_name.contains("injector characteristic")));
+        // pressure x load is unique to the injector characteristic in the table.
+        assert_eq!(sigs.len(), 1);
+    }
+
+    #[test]
+    fn rpm_load_grid_includes_the_boost_target() {
+        let sigs = match_signatures(
+            &axis(AxisKind::RpmLike),
+            Some(&axis(AxisKind::LoadLike)),
+            12,
+            12,
+        );
+        assert!(sigs.iter().any(|s| s.a2l_name.contains("boost setpoint")));
     }
 
     #[test]

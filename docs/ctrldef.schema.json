@@ -155,6 +155,15 @@
                 "byte": { "type": "integer", "minimum": 0 }, "len": { "type": "integer", "minimum": 1, "maximum": 4 },
                 "signed": { "type": "boolean" }, "factor": { "type": "number" }, "offset": { "type": "number" }
               }
+            },
+            {
+              "type": "object", "additionalProperties": false, "required": ["kind", "local_id", "len"],
+              "description": "A field of a KWP2000 0x21 readDataByLocalIdentifier record (e.g. the Mercedes EGS52 21 33 block). The byte layout is a candidate: unverified against a raw response.",
+              "properties": {
+                "kind": { "const": "kwp_local_id" }, "local_id": { "$ref": "#/definitions/hexOrInt" },
+                "byte": { "type": "integer", "minimum": 0 }, "len": { "type": "integer", "minimum": 1, "maximum": 4 },
+                "signed": { "type": "boolean" }, "factor": { "type": "number" }, "offset": { "type": "number" }
+              }
             }
           ]
         }

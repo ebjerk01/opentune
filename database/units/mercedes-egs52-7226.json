@@ -17,12 +17,12 @@
     "kline",
     "can"
   ],
-  "protocols": [],
+  "protocols": ["kwp2000"],
   "read_methods": {
     "obd": "unknown",
     "bench": true,
     "boot": true,
-    "notes": "Bench connection: supply, ground and K-line on C1 (ecupinouts); CAN is on the C2 connector (ATSG). OBD programming capability is not documented in the cited sources. Board-level boot: the C167 bootstrap loader (access.boot)."
+    "notes": "Bench connection: supply, ground and K-line on C1 (ecupinouts); CAN is on the C2 connector (ATSG). EGS52 diagnostics are documented over KWP2000: a dedicated K-line (ISO 14230; W210 38-pin connector / C1 pin 1, also the W211 ISO14230-4 route) and KWP2000 over ISO-TP on a 500 kbit/s CAN bus (W211 ISO15765-4 via the central gateway). A real stock read is documented over ISO-TP (Mohseninia: local-data block 21 33 on a physical EGS52). Reading the full flash or calibration over the diagnostic socket (OBD) is NOT documented, so obd stays 'unknown'; an external-reader flash read is firsthand-documented and a board-level boot read is vendor-documented. Board-level boot: the C167 bootstrap loader (access.boot). The controller def ctrldefs/mercedes-egs5x-7226.json carries the diagnostic channels, 21 33 live block and adaptation labels at a documented, wire-unverified tier."
   },
   "checksum": "egs52",
   "ecudef": null,
@@ -163,17 +163,27 @@
     {
       "title": "rnd-ash/ultimate-nag52-fw lib/slave_ecus/README.md (GPL-3.0): stock EGS52 security access level for a service function; flash read on an external reader",
       "url": "https://github.com/rnd-ash/ultimate-nag52-fw/blob/dev/lib/slave_ecus/README.md"
+    },
+    {
+      "title": "A. Mohseninia thesis: demonstrated stock EGS52 KWP2000-over-ISO-TP read at 500 kbit/s (variant 'Diagversion51'), local-data block 21 33",
+      "url": "https://hps.vi4io.org/_media/research/theses/ashcon_mohseninia_open_source_vehicle_ecu_diagnostics_and_testing_platform.pdf"
+    },
+    {
+      "title": "MaxiECU Mercedes coverage table (W211 EGS52): ISO14230-4 KWP and ISO15765-4 CAN read routes",
+      "url": "https://letoltes.diagbolt.hu/letoltes/maxiecu/MERCEDES.pdf"
     }
   ],
   "access": {
     "obd": {
       "mode": "unknown",
-      "protocol": "K-line diagnosis line to the data-link connector (C1-1); CAN on C2 on 2000+ units. The diagnostic protocol is not stated in the cited sources.",
-      "notes": "Whether a complete read or a write works over the diagnostic socket is not documented in a cited public source. OpenTune does not talk to this TCU's diagnostics yet.",
+      "protocol": "EGS52 KWP2000 (documented): dedicated K-line (ISO 14230) on the W210 38-pin connector / C1 pin 1, also the W211 ISO14230-4 KWP route; and KWP2000 over ISO-TP at 500 kbit/s on the W211 ISO15765-4 CAN via the central gateway (conventional OBD TCM ids 0x7E1/0x7E9, unconfirmed for EGS52). Identity is service 0x1A option 0x86 (DCS) / 0x87 (DCX); the 10-digit diag number == part number minus the leading 'A'. EGS51 K-line init/addressing/protocol are not documented.",
+      "notes": "A stock KWP2000-over-ISO-TP read is demonstrated (Mohseninia: block 21 33 live values on a physical EGS52). Reading the complete flash or calibration over the diagnostic socket, and writing, are NOT documented in a cited public source, so mode stays 'unknown'. OpenTune does not talk to this TCU's diagnostics yet; the controller def ships the identity, routes and 21 33 live labels at a documented, wire-unverified tier (byte offsets/scaling are candidates).",
       "confidence": "community",
       "sources": [
         0,
-        1
+        1,
+        8,
+        9
       ]
     },
     "bench": {
@@ -213,10 +223,11 @@
     "security": {
       "diag_read": "unknown",
       "flash_write": "unknown",
-      "notes": "The stock EGS52 has diagnostic security-access levels (the Ultimate-NAG52 notes name a 'Siemens level' access for a service function); what a complete read or a write over diagnostics needs is not publicly documented. OpenTune ships no OEM key.",
+      "notes": "KWP2000 provides securityAccess (service 0x27). The stock EGS52 has diagnostic security-access levels (the Ultimate-NAG52 notes name a 'Siemens level' access for a service function); the demonstrated 21 33 live read (Mohseninia) did not establish a family-wide security prerequisite, and the protected function does not establish the policy for reading flash. Authorization is therefore unknown PER OPERATION, and what a complete read or a write over diagnostics needs is not publicly documented. OpenTune ships no OEM key.",
       "confidence": "community",
       "sources": [
-        7
+        7,
+        8
       ]
     }
   }

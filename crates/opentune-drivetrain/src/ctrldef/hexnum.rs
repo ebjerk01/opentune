@@ -99,6 +99,18 @@ pub mod u16_hex {
     }
 }
 
+/// `u8` as number or hex string; serialized as `"0x…"`.
+pub mod u8_hex {
+    use super::*;
+    pub fn serialize<S: Serializer>(v: &u8, s: S) -> Result<S::Ok, S::Error> {
+        s.serialize_str(&format!("0x{v:02X}"))
+    }
+    pub fn deserialize<'de, D: Deserializer<'de>>(d: D) -> Result<u8, D::Error> {
+        let v = parse(NumOrStr::deserialize(d)?).map_err(serde::de::Error::custom)?;
+        u8::try_from(v).map_err(|_| serde::de::Error::custom(format!("{v} does not fit in 8 bits")))
+    }
+}
+
 #[cfg(test)]
 mod tests {
     #[test]

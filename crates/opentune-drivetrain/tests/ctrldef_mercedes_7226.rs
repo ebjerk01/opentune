@@ -54,7 +54,10 @@ fn only_the_egs51_set_is_shipped() {
     let d = def();
     let sets: Vec<&str> = d.buses.iter().map(|b| b.name.as_str()).collect();
     assert_eq!(sets, vec!["egs51"]);
-    assert!(d.diagnostics.is_empty());
+    // The EGS52 diagnostic profile declares two read channels; the EGS51 CAN
+    // frame set stays the only bus (EGS52 frames are still not shipped).
+    let chans: Vec<&str> = d.diagnostics.iter().map(|c| c.name.as_str()).collect();
+    assert_eq!(chans, vec!["kwp-kline", "kwp-isotp"]);
     // One set: no --bus needed, and other set names are refused.
     assert!(Decoder::new(&d, None).is_ok());
     assert!(Decoder::new(&d, Some("egs53")).is_err());
@@ -223,6 +226,99 @@ fn summary_tracks_live_channels() {
     assert_eq!(gs418.signals["GIC"].counts["D1"], 1);
     assert_eq!(gs418.first_ts, Some(0.0));
     assert_eq!(gs418.last_ts, Some(0.04));
+}
+
+#[test]
+fn egs52_identity_matches_part_and_diag_number() {
+    let d = def();
+    // The physical MB part number and the 10-digit diagnostic number (the part
+    // with the leading 'A' removed) both match the EGS52 identity.
+    assert!(d.matches("A0305454032"), "physical part number");
+    assert!(
+        d.matches("0305454032"),
+        "diagnostic number (part minus 'A')"
+    );
+    assert!(d.identify.matches_part("A0305454032"));
+    assert!(d.identify.matches_part("0305454032"));
+    // Leading zeroes are kept: the key is a string, not a number.
+    assert!(d.identify.part_numbers.iter().any(|p| p == "0305454032"));
+    // The documented function-software / data-set example codes match.
+    assert!(d.identify.matches_sw("azin"));
+    assert!(d.identify.matches_sw("fe1z"));
+    // Family codes still match; an unrelated number does not.
+    assert!(d.matches("722.6") && d.matches("NAG1"));
+    assert!(!d.matches("1234567890"));
+}
+
+#[test]
+fn kwp_21_33_live_block_decodes_a_synthetic_record() {
+    use opentune_drivetrain::ctrldef::LiveSource;
+    let d = def();
+    // A SYNTHETIC 21 33 response record (a fixture, NOT a real capture): the
+    // documented display values placed at the definition's CANDIDATE offsets.
+    // The kwp_local_id decoder reads each field big-endian.
+    let mut rec = [0u8; 15];
+    rec[0..2].copy_from_slice(&1785u16.to_be_bytes()); // shift pressure, mbar
+    rec[2..4].copy_from_slice(&1000u16.to_be_bytes()); // modulating pressure, mbar
+    rec[4..6].copy_from_slice(&698u16.to_be_bytes()); // shift-press reg target, mA
+    rec[6..8].copy_from_slice(&702u16.to_be_bytes()); // shift-press reg actual, mA
+    rec[8..10].copy_from_slice(&784u16.to_be_bytes()); // mod-press reg target, mA
+    rec[10..12].copy_from_slice(&787u16.to_be_bytes()); // mod-press reg actual, mA
+    rec[12] = 1; // shift valve commanded state
+    rec[13] = 0; // shift valve actual state
+    rec[14] = 120; // oil temp raw: 120 - 40 = 80 degC
+
+    let src = |name: &str| -> &LiveSource {
+        &d.live
+            .iter()
+            .find(|c| c.name == name)
+            .unwrap_or_else(|| panic!("no live channel {name}"))
+            .source
+    };
+    let dec = |name: &str| src(name).decode_kwp_record(&rec);
+
+    assert_eq!(dec("shift pressure (21 33)"), Some(1785.0));
+    assert_eq!(dec("modulating pressure (21 33)"), Some(1000.0));
+    assert_eq!(
+        dec("shift-pressure regulator target current (21 33)"),
+        Some(698.0)
+    );
+    assert_eq!(
+        dec("shift-pressure regulator actual current (21 33)"),
+        Some(702.0)
+    );
+    assert_eq!(
+        dec("modulating-pressure regulator target current (21 33)"),
+        Some(784.0)
+    );
+    assert_eq!(
+        dec("modulating-pressure regulator actual current (21 33)"),
+        Some(787.0)
+    );
+    assert_eq!(dec("shift valve commanded state (21 33)"), Some(1.0));
+    assert_eq!(dec("shift valve actual state (21 33)"), Some(0.0));
+    assert_eq!(dec("transmission oil temperature (21 33)"), Some(80.0));
+
+    // Every 21 33 channel reads service 0x21 local id 0x33, and there are nine.
+    let localid: Vec<&str> = d
+        .live
+        .iter()
+        .filter_map(|c| match &c.source {
+            LiveSource::KwpLocalId { local_id, .. } => {
+                assert_eq!(*local_id, 0x33, "{}", c.name);
+                Some(c.name.as_str())
+            }
+            _ => None,
+        })
+        .collect();
+    assert_eq!(localid.len(), 9);
+    // A CAN-signal source is not a KWP record.
+    assert_eq!(src("engine speed").decode_kwp_record(&rec), None);
+    // A record too short for the field decodes to None, not a panic.
+    assert_eq!(
+        src("transmission oil temperature (21 33)").decode_kwp_record(&rec[..10]),
+        None
+    );
 }
 
 #[test]

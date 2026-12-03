@@ -49,18 +49,22 @@ emissions defeat, odometer fraud, or theft.
   `autoscan` engine/desktop panel; **confirmed on a car 2026-11-30** — OBD mode
   03 + UDS `0x19` read over an OpenPort 2.0 on a Passat CC EDC17, no stored
   emissions DTCs but 65 in the manufacturer fault memory)*.
-- `[M]` **auto-scan over VW TP2.0 / KWP2000** — the full-vehicle scan is UDS/OBD
-  only, so on a PQ-era VAG it reaches only the UDS engine. Add a KWP2000-over-
-  TP2.0 module type so it scans the DSG, Haldex and other pre-UDS modules
-  *(design noted; the shared `ModuleAddr`/`Protocol` model + a KWP DTC shape are
-  the work)*.
-- `[S]` **Haldex Gen4 identification record** — on a car the Gen4 did not answer
-  the DSG's `0x1A 0x9B` record; find and wire the identification request it does
-  answer (needs a trace from a car).
-- `[M]` **DQ250 02E measuring-group labels** — only group 019 (fluid temp) has a
-  licence-compatible public source so far; grow the labelled set from public VAG
-  measuring-block documentation (own-car raw sweeps validate the values, not the
-  labels).
+- `[M]` *(done: autoscan scans VW TP2.0 / KWP2000 modules)* **auto-scan over VW TP2.0 /
+  KWP2000** — the full-vehicle scan reached only the UDS engine on a PQ-era VAG; it
+  now also scans the DSG, Haldex and other pre-UDS modules over KWP2000-over-TP2.0,
+  with per-module unreachable isolation (an absent module no longer aborts the
+  scan) and an EDC16 KWP `0x18` DTC fallback chain *(validated on a Golf EDC16 over
+  an OpenPort 2.0; the extra `0x18` DTC forms are unverified candidates)*.
+- `[S]` *(in progress)* **Haldex Gen4 identification record** — the shared VAG `1A 9B`
+  parser (`opentune-core::protocol::vagident`) is now wired into the Gen4 identify
+  path (surfacing coding + workshop), and a one-channel-reuse fix made the on-car
+  read reliable; but the generic `1A 9B` layout's fit to a real `0AY`/`0BR` Gen4
+  reply is still **unverified** (no public Gen4 raw trace yet).
+- `[M]` *(mostly done)* **DQ250 02E measuring-group labels** — grown from just group
+  019 (fluid temp) to ~30 groups from Škoda SSP 094 (factory, PDF-verified) plus a
+  lower-confidence `community-02e` tier (J743/ATSG table + SSP 308 valve ids);
+  own-car raw sweeps still validate the values, not the labels. Remaining: groups
+  with no licence-compatible public breakdown stay unconfirmed.
 - `[M]` **Grow the vehicle catalog** beyond opendbc; add Mercedes/BMW (not in opendbc) from
   public part-number data.
 - `[S]` **VIN / part-number decoder** in the app *(done: `opentune-vin`, CLI `vin`/`decode-part`,
