@@ -478,6 +478,74 @@ pub enum LiveSource {
         #[serde(default)]
         offset: f64,
     },
+    /// A field of a KWP2000 `0x21` readDataByLocalIdentifier record — the stock
+    /// Mercedes EGS52 live block `21 33`. The record's byte layout is a
+    /// **candidate**: no raw capture has confirmed the offsets or scaling, so the
+    /// meaning and unit label the UI while the wire decode stays to be validated
+    /// on a real read (see the controller def's honesty notes).
+    KwpLocalId {
+        /// Local identifier read with service `0x21` (e.g. `0x33`).
+        #[serde(with = "hexnum::u8_hex")]
+        local_id: u8,
+        /// Candidate byte offset of the field in the response record.
+        #[serde(default)]
+        byte: u16,
+        /// Candidate field length in bytes (1..=4).
+        len: u8,
+        /// Two's-complement signed.
+        #[serde(default)]
+        signed: bool,
+        /// physical = raw * factor + offset (candidate scaling).
+        #[serde(default = "one")]
+        factor: f64,
+        /// See `factor`.
+        #[serde(default)]
+        offset: f64,
+    },
+}
+
+impl LiveSource {
+    /// Decode a `kwp_local_id` field from the data bytes of a KWP2000 `0x21`
+    /// response record (the record after the echoed service / local id),
+    /// applying the candidate big-endian `byte`/`len`/`signed`/`factor`/`offset`.
+    /// Returns `None` for any other source kind, a zero or over-long length, or a
+    /// record too short to hold the field. The layout is unverified — see
+    /// [`LiveSource::KwpLocalId`].
+    pub fn decode_kwp_record(&self, record: &[u8]) -> Option<f64> {
+        let LiveSource::KwpLocalId {
+            byte,
+            len,
+            signed,
+            factor,
+            offset,
+            ..
+        } = self
+        else {
+            return None;
+        };
+        let (start, n) = (*byte as usize, *len as usize);
+        if n == 0 || n > 8 {
+            return None;
+        }
+        let end = start.checked_add(n)?;
+        let bytes = record.get(start..end)?;
+        let mut raw: u64 = 0;
+        for &b in bytes {
+            raw = (raw << 8) | u64::from(b);
+        }
+        let value = if *signed && n < 8 {
+            let bits = (n * 8) as u32;
+            let signed_raw = if raw & (1 << (bits - 1)) != 0 {
+                raw as i64 - (1i64 << bits)
+            } else {
+                raw as i64
+            };
+            signed_raw as f64
+        } else {
+            raw as f64
+        };
+        Some(value * factor + offset)
+    }
 }
 
 /// What an adaptation entry does.

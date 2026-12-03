@@ -31,6 +31,24 @@ section (alpha/bench builds) until they are vehicle-tested.
   (rpm×boost→mg/stroke) and the CR injector energising-time characteristic
   (rail-pressure×IQ→µs) — as heuristic candidate labels only, with tests. No
   Mercedes-specific addresses were added to the signature library.
+- **Stock Mercedes 722.6 EGS52 diagnostic profile** on the
+  `mercedes-egs5x-7226` controller def: EGS52 identity matching (part
+  `A0305454032` and the 10-digit diagnostic number `0305454032` = part minus
+  the leading `A`, leading zeroes kept; function-software/data-set example
+  codes), KWP2000 `0x1A` `0x86`/`0x87` identification, two read-access channels
+  (W210/W211 K-line and W211 KWP2000-over-ISO-TP @ 500 kbit/s via the gateway),
+  the `21 33` live-data block (shift/modulating pressure, regulator
+  target/actual currents, shift-valve states, oil temperature) via a new
+  `kwp_local_id` live source, and the HHT adaptation UI labels (fill-pressure
+  1→2/2→3 in mbar, fill-time K1-2nd/K2/K3/B1/B2/K1-4th in cycles, shift-time in
+  Nm). The passive EGS51 CAN decode is unchanged. The EGS52 diagnostic tier is
+  **documented but wire-unverified** (the `21 33` byte offsets/scaling are
+  candidates, adaptation wire IDs are unknown, OBD flash/cal read is
+  unverified, security `0x27` is unknown per operation), kept distinct from the
+  hardware-confirmed CAN decode and the real-image-tested `egs52` flash
+  checksum. The unit `mercedes-egs52-7226` access profile and
+  `docs/MERCEDES-722.6.md` are updated (incl. correcting the stale
+  "flash checksum unknown" note). See `docs/MERCEDES-722.6.md`.
 - **Labelled engine measuring blocks for the 1.9 TDI PD (BKC) + a datalogger
   definition.** New data-driven engine measuring-block label format
   (`enginedefs/*.json`, `opentune_core::enginedef`): each entry maps a KWP

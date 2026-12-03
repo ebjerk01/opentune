@@ -53,7 +53,7 @@ addressing. Shipped set:
 | `borgwarner-haldex-gen5` | Haldex Gen5 (MQB) | checksum `haldex` | synthetic-tested |
 | `openhaldex-c6` | OpenHaldex controller | — | synthetic-tested |
 | `zf-8hp-gen1` | ZF 8HP first generation | checksum `zf8hp`, unit `zf-8hp-gen1` | synthetic-tested |
-| `mercedes-egs5x-7226` | Mercedes 722.6 (NAG1), EGS / EGS51 (EGS52 frames deliberately not included) | unit `mercedes-egs52-7226` (pinout) | synthetic-tested — see [MERCEDES-722.6.md](MERCEDES-722.6.md) |
+| `mercedes-egs5x-7226` | Mercedes 722.6 (NAG1): EGS / EGS51 passive CAN decode + a stock EGS52 diagnostic profile (identity, K-line / ISO-TP routes, `21 33` live block, HHT adaptation labels; EGS52 CAN frames deliberately not included) | unit `mercedes-egs52-7226` (pinout) | synthetic-tested CAN; EGS52 diagnostics documented, wire-unverified — see [MERCEDES-722.6.md](MERCEDES-722.6.md) |
 
 The Haldex definitions are the hand-written `opentune-drivetrain` decoder written
 down as data: `crates/opentune-drivetrain/tests/haldex_ctrldef_parity.rs` decodes 300+
@@ -137,6 +137,11 @@ A source that counts bits from the MSB of the frame read as a big-endian
 - `can_signal` — `{bus, frame, signal}` of this definition;
 - `kwp_measuring_block` — `{group, cell}` of a KWP2000 `0x21` block (VAG
   3-byte cells, scaled by the engine's formula table);
+- `kwp_local_id` — `{local_id, byte, len (1..4), signed, factor, offset}`, a
+  field of a KWP2000 `0x21` readDataByLocalIdentifier record (e.g. the Mercedes
+  EGS52 `21 33` block). The byte layout is a **candidate** decoder: ship it only
+  with the meaning and unit, flagged unverified in `notes`, until a raw capture
+  confirms the offsets and scaling;
 - `uds_did` — `{did, byte, len (1..4), signed, factor, offset}`.
 
 Names are unique per bus set (the same channel may come from two alternative
@@ -218,7 +223,8 @@ errors fail CI, warnings are shown with `--warnings`.
 | `live.duplicate` | error | live name used twice for the same source set. |
 | `live.ref` | error | a `can_signal` source names an existing bus/frame/signal. |
 | `live.uds_len` | error | UDS value length 1..4. |
-| `live.scaling` | error | UDS factor finite and non-zero. |
+| `live.localid_len` | error | KWP local-id field length 1..4. |
+| `live.scaling` | error | UDS / KWP local-id factor finite and non-zero. |
 | `live.kwp_duplicate` | error | a measuring-block `(group, cell)` is named by one live entry only. |
 | `adaptation.duplicate` | error | adaptation name used twice. |
 | `adaptation.table` | error | `table` names an existing table. |
