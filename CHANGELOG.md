@@ -109,80 +109,6 @@ section (alpha/bench builds) until they are vehicle-tested.
   rpm x injected-quantity family (so several candidate labels may be offered for
   one region). No per-ECU addresses are claimed; add shapes by appending a
   `DieselSignature` to the table, no code changes needed.
-
-### Fixed
-- **Autoscan no longer hard-aborts on an absent module, and reads EDC16 KWP
-  DTCs** (`opentune-diag::autoscan`, `opentune autoscan`), from the first on-car
-  run (Golf, Bosch EDC16, 1.9 TDI; engine `03G906021PL` answered KWP2000 over VW
-  TP2.0 at logical `0x01`). Two findings: (1) probing a module that isn't on the
-  bus (the instrument cluster `0x17`, or the gearbox `0x02` on a manual car)
-  made the *whole* scan abort with `open openport2: protocol error: ... TP2.0
-  channel setup ... logical address 0x02 did not answer within 1000 ms`. A
-  per-module transport/channel open failure is now contained at the per-module
-  boundary (new `autoscan::scan_each` + `ModuleResult::unreachable`): the module
-  is recorded **unreachable** (`present = false`, with the reason) and the scan
-  **continues** to the other modules. (2) The engine's KWP DTC read
-  (readDTCByStatus, `0x18`) got `negative response 0x12 to service 0x18`
-  (subFunctionNotSupported). Autoscan now sends the documented VAG form
-  `18 02 FF 00` (statusMask `0x02`, group `0xFF00`), and on NRC `0x12`/`0x11`/
-  `0x31` falls back to the alternate all-codes form `18 00 FF 00`; if both are
-  refused it reports *"DTC read unsupported in this format"* rather than
-  erroring the module out (the module still appears, present, with its
-  identity). The UDS DTC path is unchanged. New sim tests in
-  `autoscan_sim.rs` + unit tests in `autoscan`.
-- **Haldex Gen4 read now reuses one TP2.0 channel for the whole session**
-  (`opentune-drivetrain::haldex::gen4`, `opentune haldex gen4`). On-car the read
-  was flaky: group 1/126 read but identification, trouble codes and group 3/125
-  failed with *"TP2.0 setup rejected by 0x0A on 0x20A: no free resources"*. A VW
-  TP2.0 channel is torn down after any failed exchange, so a reader that just
-  moved on made the next operation silently re-set-up a channel the one-channel
-  Haldex refuses. The new `Gen4Reader` (mirroring the DSG `Dq250Reader`) opens
-  one channel/session and, on a session-loss symptom (`is_session_loss`),
-  restarts the session on the re-opened channel and retries once
-  (`Gen4Report.reestablished`) instead of churning a channel per operation. The
-  multi-frame identification reply also gets a longer timeout
-  (`Gen4ReadOptions::id_timeout_ms`, default 5000 ms, CLI `--id-timeout-ms`): it
-  timed out at 2000 ms on-car while group reads on the same channel answered.
-  Addressing is documented and pinned — TP2.0 logical `0x0A` (the working value,
-  unchanged) is a different layer from VCDS's "Address 22 — AWD" (KWP diagnostic
-  `0x22`, `gen4::VAG_DIAGNOSTIC_ADDRESS`, never on the wire). New
-  `tests/haldex_gen4_faults.rs`; see `docs/HALDEX.md`.
-- **ecudef corrections from on-car findings.** `bosch-edc16u34` now declares its
-  transport as **KWP2000 over VW TP2.0** (`protocol: vwtp20`, `diag_layer:
-  kwp2000`) instead of ISO-TP over CAN, which the OpenPort audit and on-car work
-  established is wrong for the EDC16U34; `tx_id`/`rx_id` now carry the TP2.0
-  logical address (engine `0x01`) and the core default answer id (`0x300`), as
-  the sibling TP2.0 definitions do. `bosch-edc17cp14` adds the Passat CC
-  hardware part number `03L907309N` to its recognised part list (it was "no
-  exact ecudefs match" on-car).
-- **TP2.0 / KWP refusals now name the NRC, not just its hex.** The K-line
-  startDiagnosticSession and StartCommunication refusals (`j2534-openport`)
-  and the extended-diagnostic-session refusal (`opentune-hub`) route the
-  negative-response code through `opentune-core::protocol::diag::nrc_name`, so
-  a refusal reads `serviceNotSupported (NRC 0x11)` instead of a bare
-  `NRC 0x11`. Message text only; behaviour is unchanged.
-- **VAG measuring-block formula `0x21` now uses the ratio rule `100*b/a` %**
-  (`opentune-core::protocol::vagmeas`). It previously used the product rule
-  `0.01*a*b`, which is wrong for the general case. Both GPL sources use the
-  ratio — `jazdw/vag-blocks` (GPL-3.0) and `domnulvlad/KLineKWP1281Lib`
-  (GPL-3.0) — and a discriminating real capture confirms it: Blafusel, ECU
-  `030-906-032E`, `a=133 b=133` reads **100%** (ratio), not 176.9% (product)
-  (<https://www.blafusel.de/obd/obd2_kw1281.html>). A zero guard returns
-  `100*b` when `a==0`. Where OpenHaldex-C6's Gen4 cells use `a=100` the ratio
-  and the old product coincide (`100*b/100 == 0.01*100*b`), so the Haldex Gen4
-  values are unchanged; no other formula byte is affected.
-
-### Changed
-- **DSG identification reuses the shared VAG-9B parser.**
-  `opentune-drivetrain::dsg::parse_vag_record` now decodes a full-length
-  `0x9B` record through `opentune-core::protocol::vagident::parse_vag_9b`
-  instead of re-slicing the bytes itself, so the field offsets live in one
-  place. Behaviour is unchanged: the part number, software version and
-  component text are identical, the DSG-specific `extra_hex` (the 10 opaque
-  bytes the shared parser splits into marker/coding/workshop) is preserved,
-  and a short record still keeps whatever leading fields it has.
-
-### Added
 - **Mercedes-Benz W210 / W211 diesel ECU identification profiles.** OpenTune
   now recognises these ECUs by Bosch and Mercedes part number (identify-first;
   no read/flash claims beyond honest capability flags):
@@ -430,6 +356,14 @@ section (alpha/bench builds) until they are vehicle-tested.
   block offset.
 
 ### Changed
+- **DSG identification reuses the shared VAG-9B parser.**
+  `opentune-drivetrain::dsg::parse_vag_record` now decodes a full-length
+  `0x9B` record through `opentune-core::protocol::vagident::parse_vag_9b`
+  instead of re-slicing the bytes itself, so the field offsets live in one
+  place. Behaviour is unchanged: the part number, software version and
+  component text are identical, the DSG-specific `extra_hex` (the 10 opaque
+  bytes the shared parser splits into marker/coding/workshop) is preserved,
+  and a short record still keeps whatever leading fields it has.
 - The workspace's declared minimum Rust version is now 1.82 (the pure-Rust
   bzip2 backend needs it); the repository builds with the stable toolchain.
 - **One read-only allow-list for every read path.** The list of services a
@@ -465,6 +399,68 @@ section (alpha/bench builds) until they are vehicle-tested.
     either validated on real dumps or gated as above. (Tests use a separate,
     test-only algorithm.)
   Each is promoted back once a real dump validates it.
+
+### Fixed
+- **Autoscan no longer hard-aborts on an absent module, and reads EDC16 KWP
+  DTCs** (`opentune-diag::autoscan`, `opentune autoscan`), from the first on-car
+  run (Golf, Bosch EDC16, 1.9 TDI; engine `03G906021PL` answered KWP2000 over VW
+  TP2.0 at logical `0x01`). Two findings: (1) probing a module that isn't on the
+  bus (the instrument cluster `0x17`, or the gearbox `0x02` on a manual car)
+  made the *whole* scan abort with `open openport2: protocol error: ... TP2.0
+  channel setup ... logical address 0x02 did not answer within 1000 ms`. A
+  per-module transport/channel open failure is now contained at the per-module
+  boundary (new `autoscan::scan_each` + `ModuleResult::unreachable`): the module
+  is recorded **unreachable** (`present = false`, with the reason) and the scan
+  **continues** to the other modules. (2) The engine's KWP DTC read
+  (readDTCByStatus, `0x18`) got `negative response 0x12 to service 0x18`
+  (subFunctionNotSupported). Autoscan now sends the documented VAG form
+  `18 02 FF 00` (statusMask `0x02`, group `0xFF00`), and on NRC `0x12`/`0x11`/
+  `0x31` falls back to the alternate all-codes form `18 00 FF 00`; if both are
+  refused it reports *"DTC read unsupported in this format"* rather than
+  erroring the module out (the module still appears, present, with its
+  identity). The UDS DTC path is unchanged. New sim tests in
+  `autoscan_sim.rs` + unit tests in `autoscan`.
+- **Haldex Gen4 read now reuses one TP2.0 channel for the whole session**
+  (`opentune-drivetrain::haldex::gen4`, `opentune haldex gen4`). On-car the read
+  was flaky: group 1/126 read but identification, trouble codes and group 3/125
+  failed with *"TP2.0 setup rejected by 0x0A on 0x20A: no free resources"*. A VW
+  TP2.0 channel is torn down after any failed exchange, so a reader that just
+  moved on made the next operation silently re-set-up a channel the one-channel
+  Haldex refuses. The new `Gen4Reader` (mirroring the DSG `Dq250Reader`) opens
+  one channel/session and, on a session-loss symptom (`is_session_loss`),
+  restarts the session on the re-opened channel and retries once
+  (`Gen4Report.reestablished`) instead of churning a channel per operation. The
+  multi-frame identification reply also gets a longer timeout
+  (`Gen4ReadOptions::id_timeout_ms`, default 5000 ms, CLI `--id-timeout-ms`): it
+  timed out at 2000 ms on-car while group reads on the same channel answered.
+  Addressing is documented and pinned — TP2.0 logical `0x0A` (the working value,
+  unchanged) is a different layer from VCDS's "Address 22 — AWD" (KWP diagnostic
+  `0x22`, `gen4::VAG_DIAGNOSTIC_ADDRESS`, never on the wire). New
+  `tests/haldex_gen4_faults.rs`; see `docs/HALDEX.md`.
+- **ecudef corrections from on-car findings.** `bosch-edc16u34` now declares its
+  transport as **KWP2000 over VW TP2.0** (`protocol: vwtp20`, `diag_layer:
+  kwp2000`) instead of ISO-TP over CAN, which the OpenPort audit and on-car work
+  established is wrong for the EDC16U34; `tx_id`/`rx_id` now carry the TP2.0
+  logical address (engine `0x01`) and the core default answer id (`0x300`), as
+  the sibling TP2.0 definitions do. `bosch-edc17cp14` adds the Passat CC
+  hardware part number `03L907309N` to its recognised part list (it was "no
+  exact ecudefs match" on-car).
+- **TP2.0 / KWP refusals now name the NRC, not just its hex.** The K-line
+  startDiagnosticSession and StartCommunication refusals (`j2534-openport`)
+  and the extended-diagnostic-session refusal (`opentune-hub`) route the
+  negative-response code through `opentune-core::protocol::diag::nrc_name`, so
+  a refusal reads `serviceNotSupported (NRC 0x11)` instead of a bare
+  `NRC 0x11`. Message text only; behaviour is unchanged.
+- **VAG measuring-block formula `0x21` now uses the ratio rule `100*b/a` %**
+  (`opentune-core::protocol::vagmeas`). It previously used the product rule
+  `0.01*a*b`, which is wrong for the general case. Both GPL sources use the
+  ratio — `jazdw/vag-blocks` (GPL-3.0) and `domnulvlad/KLineKWP1281Lib`
+  (GPL-3.0) — and a discriminating real capture confirms it: Blafusel, ECU
+  `030-906-032E`, `a=133 b=133` reads **100%** (ratio), not 176.9% (product)
+  (<https://www.blafusel.de/obd/obd2_kw1281.html>). A zero guard returns
+  `100*b` when `a==0`. Where OpenHaldex-C6's Gen4 cells use `a=100` the ratio
+  and the old product coincide (`100*b/100 == 0.01*100*b`), so the Haldex Gen4
+  values are unchanged; no other formula byte is affected.
 
 ## [1.0.0-beta.1] - 2026-11-20
 

@@ -2,8 +2,11 @@
 
 > ⚠️ **Status: early alpha.** The offline tooling works on a `.bin`; the **native desktop
 > app** is a public beta pre-release (v1.0.0-beta.1; the earlier Tauri app is v0.7.0 with signed
-> auto-update) and the Android app is unreleased. Only a first
-> read-only identity read has been done on a real car — don't flash a real vehicle yet.
+> auto-update) and the Android app is unreleased. **Read-only diagnostics now have real-car
+> validation** on two VAGs over an OpenPort 2.0 — a Passat CC (engine EDC17 identify + fault
+> codes + live data + CALID/CVN over UDS; read-only DSG DQ250 and Haldex Gen4 over VW TP2.0) and
+> a Golf (EDC16 1.9 TDI engine identify + live measuring blocks over VW TP2.0) — but coding,
+> adaptation and flashing remain vehicle-untested. Don't flash a real vehicle yet.
 > Expect breaking changes.
 
 **Where it stands:** the **offline toolkit** — identify, checksums, map viewing/editing,
@@ -11,8 +14,11 @@ calibration-definition import/export, diffing, flash containers, controller defi
 CLI + desktop apps — works today on a flash image and is largely feature-complete. The service
 engines (coding, adaptation incl. VAG KWP2000, service functions, auto-scan, logging with GPS,
 read-only DSG/Haldex diagnostics) run against simulators over every transport (CAN, K-line,
-TP2.0, DoIP). The **frontier is on-car validation**: the ELM327 driver has done its first real
-read-only identity read (2026-11-18); everything else live is still unproven on a vehicle.
+TP2.0, DoIP). **On-car validation** has now reached the read-only diagnostic layer: over an OpenPort
+2.0, a Passat CC (EDC17 engine over UDS; DSG DQ250 and Haldex Gen4 over VW TP2.0) and a Golf (EDC16
+1.9 TDI engine over VW TP2.0) read identity, fault codes, live data / measuring blocks and CALID/CVN
+(the first real read-only identity read was the ELM327 on 2026-11-18). Coding, adaptation, service
+functions and every write/flash path are still unproven on a vehicle.
 Android and open hardware are the reach goals; see the **build order** at the end.
 
 **Suite direction (Phase 5):** OpenTune is growing from a tuning toolkit into a full **diagnostic
@@ -58,7 +64,8 @@ Everything here operates on a flash `.bin`.
 - [x] `opentune identify` + ECU-def `identify` keys + a **1034-entry catalog** (998 opendbc + 36 hand-curated European entries: VAG/Mercedes/BMW/Ford/PSA/Opel/Fiat/Volvo/Renault, with VAG part-number match keys)
 - [x] **VIN / VAG+Bosch part-number decoder** (`opentune-vin`)
 - [x] **Signature-based recognition** (`opentune-scan` `recognize/`) — Bosch (ME7/ME9/MED9/EDC15/16/17, MED17/ME17/MD1/MG1, M7, MP, M1–M5 …), Siemens/Continental (SIMOS, SID, PPD, PCR2.1, MS4x, SIMTEC), Delphi, Magneti Marelli, Denso; each with a high/medium/low tier and byte evidence. Sample library: files with a known family 84 → 260 of 835, fixtures 133/133, 0 contested. Containers (DCM/DAMOS text, WinOLS projects, zip) are classified, never searched.
-- [ ] 🔒 read the real identity DIDs live from an ECU
+- [x] **Mercedes W210/W211 diesel ECU identification profiles** — EDC16C2 (CR3; OM646/647/648 CDI), EDC15C6 (W210 OM611/612/613 CDI) and early EDC15C0/C5 (OM611) matched by Bosch/Mercedes part number; identify-first, checksum left null where unverified (Mercedes CR3 needs an owner dump)
+- [x] read the real identity DIDs live from an ECU — on a Passat CC (EDC17, UDS) and a Golf (EDC16 1.9 TDI, KWP2000 over VW TP2.0), over an OpenPort 2.0
 
 ### Safety, flash orchestration & diagnostics
 - [x] Flash orchestrator state machine (voltage gate → verified backup → write → read-back verify)
@@ -81,7 +88,7 @@ Everything here operates on a flash `.bin`.
 
 | Family | Example engines | Checksum | Identify | Real maps | Bus |
 |---|---|---|---|---|---|
-| **EDC16** (MPC56x) | VAG 1.9/2.0 TDI PD, BMW/KIA | ✅ solved | ✅ keys | ✅ EDC16U34 (18 maps) | OBD/CAN |
+| **EDC16** (MPC56x) | VAG 1.9/2.0 TDI PD, BMW/KIA | ✅ solved (cal read bench/boot) | ✅ keys (live: Golf 1.9 TDI) | ✅ EDC16U34 (18 maps) | KWP2000/TP2.0 |
 | **EDC17** (TriCore) | later CR diesels incl. VAG | ✅ solved (+`--reference`) | def | — | OBD (bench/boot for full read) |
 | **Simos PCR2.1** | VAG 1.6 TDI CR | ✅ solved | def | 🔄 47 raw tables (diff-confirmed, no axes) | OBD (bench/boot) |
 | **EDC15** (VAG TDI) | VAG 1.9 TDI | ✅ solved (clean-room) | — | — | K-line/OBD |
@@ -91,7 +98,7 @@ Everything here operates on a flash `.bin`.
 | **DQ250 TCU** (MQB) | VAG 6-sp DSG | 🔄 JAMCRC, synthetic-only | — | — | OBD/CAN |
 | **ZF-8HP TCU** (AL551) | BMW/VAG 8-sp auto | 🔄 CAL CRC-32, synthetic-only (`correct` needs a stock reference) | — | — | OBD/CAN |
 | **Haldex Gen5** | VAG 4Motion AWD | 🔄 word-sum, synthetic-only | — | — | OBD/CAN |
-| **Siemens MS41/42/43** | BMW petrol | — | def | ✅ imported (ms4x-net XDF, GPL-3) | OBD/K-line |
+| **Siemens MS4x (MS41/42/43)** | BMW petrol | ✅ MS42/MS43 (CRC-16/ARC, real-image; MS41 refused) | def | ✅ imported (ms4x-net XDF, GPL-3) | OBD/K-line |
 
 **Validation states** (distinct — a primitive existing ≠ a family supported): *implemented* → *synthetic-tested* →
 *real-image-tested* (verify==stored + correct round-trip on a genuine dump) → 🔒 *bench-tested* → 🔒 *vehicle-tested*.
@@ -99,19 +106,28 @@ Nothing here is past *real-image*. "✅ real-image" means the checksum is valida
 authorise flashing. The VAG *signed* high-entropy EDC16 block is a separate, unsolved scheme. Checksum work derived
 from proprietary tools is re-derived and validated independently before it ships.
 
+**On-car (2026, read-only):** a Golf 1.9 TDI EDC16 engine was identified and its **live measuring
+blocks** read over VW TP2.0; a Passat CC EDC17 engine was identified with fault codes, live data and
+CALID/CVN over UDS. These validate the *diagnostic* paths only — the EDC16/EDC17 **calibration read**
+stays SecurityAccess-gated (bench/boot), so no on-car calibration read has happened.
+
 ---
 
 ## Phase 2 — On the car 🔒 (hardware-gated — the frontier)
-The code is written; only a **first read-only identity read** (ELM327, 2026-11-18) is proven on a
-car so far. The rest unblocks with car sessions, an interface and a bench ECU.
+The code is written; the **read-only diagnostic layer is now proven on real cars** over an OpenPort
+2.0 — a Passat CC (EDC17 engine identify + fault codes + live data + CALID/CVN over UDS; read-only
+DSG DQ250 and Haldex Gen4 over VW TP2.0) and a Golf (EDC16 1.9 TDI engine identify + live measuring
+blocks over VW TP2.0); the first identity read was the ELM327 on 2026-11-18. Coding, adaptation,
+service functions and every write/flash path still unblock with more car sessions and a bench ECU.
 
 - [x] Protocol layer: ISO-TP (BS/STmin/wait/overflow hardened), UDS, KWP2000, **VW TP2.0**
-- [~] **Interface drivers implemented, awaiting on-car test** — OpenPort 2.0 (J2534/CDC-ACM), SocketCAN, slcan, ELM327, KKL 409.1 (raw K-line), Arduino K-line bridge, ESP32-S3, **generic J2534 PassThru** (Mongoose/VNCI/SVCI; Windows FFI gated), **gs_usb/candleLight USB-CAN**, **ELM327-over-WiFi/Bluetooth**, **EFI EFP02C USB-CAN** (`efp02c`: 1 Mbit/s, 11-bit, writes disabled; built from captures of the owner's own unit, to be re-confirmed against a vendor-software capture), **ESP32 ISO-TP BLE bridge** (`isotp-ble`: host driver for the open Switchleg1 firmware; BLE backend behind an optional feature)
+- [~] **Interface drivers** — **OpenPort 2.0 (J2534/CDC-ACM) is now car-validated read-only** (UDS over ISO-TP and KWP2000 over VW TP2.0, on a Passat CC and a Golf); the rest are implemented, awaiting on-car test — SocketCAN, slcan, ELM327, KKL 409.1 (raw K-line), Arduino K-line bridge, ESP32-S3, **generic J2534 PassThru** (Mongoose/VNCI/SVCI; Windows FFI gated), **gs_usb/candleLight USB-CAN**, **ELM327-over-WiFi/Bluetooth**, **EFI EFP02C USB-CAN** (`efp02c`: 1 Mbit/s, 11-bit, writes disabled; built from captures of the owner's own unit, to be re-confirmed against a vendor-software capture), **ESP32 ISO-TP BLE bridge** (`isotp-ble`: host driver for the open Switchleg1 firmware; BLE backend behind an optional feature)
 - [ ] Verify cheap/clone adapters on real hardware (OpenPort/ELM327 clones, CANable) — `docs/CHEAP-INTERFACES.md`
+- [x] **Adapter onboarding UX** — an adapter-matrix guide, in-app driver install, **auto-detect + one-click driver install**, and a **one-click dump** flow (read N / verify / archive to the vault); native + desktop
 - [~] **ELM327 OBD read driver** (`opentune-driver-elm327-obd`, CLI `elm327obd`) — serial ELM init (HS-CAN `SP6` / MS-CAN `SPB` + physical switch), ISO-TP, and a UDS read client: live identify (VIN 0xF190 + part/HW/SW/supplier DIDs), DTC read (0x19 sub 0x02) + decode, clear (0x14), OBD mode-01 live PIDs (RPM/coolant/speed) + mode-03 fallback, battery (`ATRV`). 15 tests vs scripted ELM responses; **read-only** (no ECU writes). *First on-car session 2026-11-17 (auto-debug wizard): handshake, 13.2 V battery, live RPM + coolant PIDs **pass**; the transport-backed reads (supported PIDs, VIN, DTCs) failed with "no diagnostic transport" — a missing `Interface::diag()` override, fixed in `b0b7273`. **Re-tested 2026-11-18 on a VW 1.6 TDI CR (EA189; public sources put its hardware in Simos PCR2.1 — unconfirmed until an image is read), HS-CAN 7E0/7E8: `info`/`identify` read battery voltage, ECU name, part number and VIN over the transport-backed UDS path — first real-ECU identity read, passes.** DTC read/clear, mode-01 over the transport and block reads still need a car session.*
 - [x] **Live-path hardening (2026-11-17, offline-tested)** — one shared ELM327 reply parser (`opentune_core::protocol::elm`: responsePending 0x78 in both adapter behaviours, truncated multi-frame rejected, `BUS BUSY`/`LV RESET`/`ERRxx`/`?` errors, adapter-reset detection, >7-byte CAN requests refused before sending); `Interface::diag()` on every driver; desktop **AdapterHub** (one adapter owner, app-wide busy lock, connection reuse); **per-module addressing** (scan/clear re-bind per module; writes, routines, actuators and service runs refuse an unknown target); writes run `10 03` → op → `10 01` in one connection with an explicit ack.
-- [~] **Live identify + full OBD read** (EDC16 first) — live identify verified on a real VAG 1.6 TDI CR engine ECU (2026-11-18, `elm327obd`; matched by an identification-only def); full OBD read (DTCs, readiness, freeze frame) still needs on-car verification
-- [~] **Live DTC read/clear** (OBD mode 0x03/0x07, UDS 0x19) — decoder + driver read path done, needs a live bus
+- [~] **Live identify + full OBD read** (EDC16 first) — live identify verified on a real VAG 1.6 TDI CR engine ECU (2026-11-18, `elm327obd`; matched by an identification-only def); then on a **Passat CC EDC17 over an OpenPort 2.0** (identify + stored/manufacturer DTCs + live data + CALID/CVN over UDS) and a **Golf EDC16 1.9 TDI over VW TP2.0** (`identify --transport auto|tp20-kwp` falls back to KWP2000 at logical `0x01`; new `obd engine` reads identity + measuring blocks). EDC16 **calibration** read stays SecurityAccess-gated (bench/boot only); readiness/freeze-frame over UDS still need on-car verification
+- [~] **Live DTC read/clear** (OBD mode 0x03/0x07, UDS 0x19) — **UDS `0x19` read confirmed on a Passat CC EDC17** (2026-11-30: no stored emissions DTCs, 65 in the manufacturer fault memory); the EDC16 KWP `0x18` DTC forms (`18 02 FF 00` / `18 00 FF 00` / `18 02 FF FF` / `18 02`) are **unverified candidates** — the Golf refused all with NRC 0x12; clear (0x14) still needs a live bus
 - [x] Battery-voltage read exposed as a safety gate
 - [x] Security access: `SeedKey` trait + the 0x27 handshake wired into **every driver's read/write path** — refuses to write unlocked when security is required but no algorithm is set (user supplies the algorithm)
 - [ ] **Flash path**: `requestDownload`/`transferData`/`transferExit` → calibration-region write → read-back verify → **EDC16 end-to-end on the bench, then in-car**
@@ -141,6 +157,11 @@ permissive (liftable with attribution); **GPL-3.0** combine fine; non-OSS repos 
 All `[ ]` = planned.
 
 ### New checksum families — shipped (see validation states above)
+- [x] **Siemens MS4x (BMW MS41/MS42/MS43)** flash checksum — CRC-16/ARC over descriptor-defined blocks, per-section init from the firmware-ID strings; **real-image-validated on the owner's MS42 (32/32) and MS43 (13/13) stock dumps**, MS41 refused (unvalidated); `needs_reference`.
+- [x] **EDC17 constants for VAG CFGB + Hyundai/Kia ME17.9.x** — per-block checksum constants validated against multiple dumps incl. own stock reads.
+- [x] **ME7 validated on VAZ/Lada ME7.9.7** — plus a VAZ K-line / ST10 BSL access profile.
+- [x] **EDC16-diesel access profiles** (Opel/Vauxhall, Alfa/Fiat/Lancia, PSA) for EDC16C39/C9/C34, public-sourced; OBD/boot/security scope left `unknown` where no public source establishes it (Renault skipped).
+- [x] **Data-driven descriptor-CRC engine (CHK-10)** — the EGS-style descriptor families expressed as shipped JSON (`datadriven`); additive, the hardcoded engines unchanged.
 - [x] **ME7** (Bosch Motronic petrol; VAG/Porsche) — verify+correct **real-image-validated** (33/33 blocks
   on a real Passat ME7.5): ROMSYS 16-bit word-sums + multipoint block descriptors, located by data-independent
   signature. The CAL-CRC32 block is firmware-specific — exposed as an extension point, **not** auto-located (documented limit). Ref: nyetlabs/ME7Sum (BSD).
@@ -178,10 +199,10 @@ All `[ ]` = planned.
 ### Drivetrain control units — TCU + AWD/4WD (new target class)
 See `docs/IDEAS.md` "Drivetrain control units" for the per-brand target list. Each needs its own
 defs + checksum; the flash/UDS transport is shared.
-- [~] **Haldex Gen4** (BorgWarner, e.g. VW Passat CC 4Motion) — KWP2000 over VW TP2.0 (address 0x0A), not UDS. Landed: KWP 0x21/0x18/0x14 in core, `opentune-haldex` Gen4 identify + measuring groups (formulas match a public capture), passive `Allrad_1` 0x2C0 decode (two public captures), unit + definition entries, car-test Stage H. Checksum stays null (no public basis, no dumps in the library). **TP2.0 now in socketcan/slcan/gsusb** (`transport=tp20`, keep-alive, disconnect; synthetic-tested) → active Gen4 read with a raw-CAN adapter (CANable/candleLight); ELM327 clones stay passive-only.
+- [~] **Haldex Gen4** (BorgWarner, e.g. VW Passat CC 4Motion) — KWP2000 over VW TP2.0 (address 0x0A), not UDS. Landed: KWP 0x21/0x18/0x14 in core, `opentune-haldex` Gen4 identify + measuring groups (formulas match a public capture), passive `Allrad_1` 0x2C0 decode (two public captures), unit + definition entries, car-test Stage H. Checksum stays null (no public basis, no dumps in the library). **TP2.0 now in socketcan/slcan/gsusb** (`transport=tp20`, keep-alive, disconnect; synthetic-tested) → active Gen4 read with a raw-CAN adapter (CANable/candleLight); ELM327 clones stay passive-only. **On-car (Passat CC, OpenPort 2.0): read-only Gen4 identify + measuring groups validated over VW TP2.0** after a one-channel-reuse fix (`Gen4Reader` holds one TP2.0 channel/session, restarts on session loss); measuring-group labels for groups 4/5/6/10/125/126 added from public documentation (not a hardware capture). TP2.0 logical `0x0A` is pinned, distinct from VCDS's 'Address 22'. `0x0A`/`0x22` addressing documented.
 - [~] **OpenHaldex** support — backend + CLI landed (`opentune haldex decode|status|mode`; UDS 0xFDA2 mode write with read-back, confirm-gated; CAN-log decode); desktop **Haldex AWD** panel (Bench tier: OpenHaldex status + confirmed mode change, Gen4 read — refused on hardware until a TP2.0 driver exists, CAN-log charts + CSV export) that talks to an OpenHaldex unit: lock modes, status, CAN log; clean-room from its docs and CAN behaviour (OpenHaldex-C6/S3/Due/App are MIT; OpenHaldexT4 has no licence file, so facts only). Longer term: a Haldex controller mode on the OpenTune ESP32 interface (dual CAN, passthrough or modified lock request). Refs: openhaldex.pages.dev, Forbes-Automotive/OpenHaldex-C6, ABangingDonk/OpenHaldexDue + OpenHaldexT4. *(in progress)*
 - [ ] **Haldex Gen5** word-sum — validate on a real dump when one appears (synthetic-only today).
-- [~] **VAG DSG** — landed: **`opentune-dsg`** read-only DQ250 02E over KWP2000/TP2.0 0x02 (identify 1A, DTCs 18, measuring groups 21 as raw/formula cells marked unconfirmed — meanings parked until a capture; CLI `opentune dsg identify|dtcs|groups`; never run on a real 02E yet); `temic-dq250-02e` (PowerPC) with its own checksum `dq250-02e` (13 CRC-16/MCRF4XX sector values, **real-image-tested 78/78** on 6 reads) and 30 shift-schedule tables (raw, MEDIUM); `temic-dq250-02e-tricore` (20 shift tables, no checksum found); DQ250 MQB / DQ200 / DL382 identify + units + recognition. No stock/tuned DSG pair in the library yet; torque/clutch/launch tables not identified. Original plan: **DQ250 PQ `02E` first** (the owner's Passat CC 4Motion, if DSG), then DQ250 MQB, DQ200 (`0AM`), DL382; flash over the UDS module-flash path once that is validated. Refs: dspl1236/vag-tcu-tools (MIT), TheFlashBold/DQ250-MQB-Bench-Flash (GPL-3), bri3d/VW_Flash, bri3d/mqb-flash-rs. *(in progress)*
+- [~] **VAG DSG** — landed: **`opentune-dsg`** read-only DQ250 02E over KWP2000/TP2.0 0x02 (identify 1A, DTCs 18, measuring groups 21 as raw/formula cells marked unconfirmed — meanings parked until a capture; CLI `opentune dsg identify|dtcs|groups`; never run on a real 02E yet); `temic-dq250-02e` (PowerPC) with its own checksum `dq250-02e` (13 CRC-16/MCRF4XX sector values, **real-image-tested 78/78** on 6 reads) and 30 shift-schedule tables (raw, MEDIUM); `temic-dq250-02e-tricore` (20 shift tables, no checksum found); DQ250 MQB / DQ200 / DL382 identify + units + recognition. No stock/tuned DSG pair in the library yet; torque/clutch/launch tables not identified. Original plan: **DQ250 PQ `02E` first** (the owner's Passat CC 4Motion, if DSG), then DQ250 MQB, DQ200 (`0AM`), DL382; flash over the UDS module-flash path once that is validated. Refs: dspl1236/vag-tcu-tools (MIT), TheFlashBold/DQ250-MQB-Bench-Flash (GPL-3), bri3d/VW_Flash, bri3d/mqb-flash-rs. **On-car (Passat CC, OpenPort 2.0): read-only DQ250 02E identify + DTCs + measuring groups validated over VW TP2.0.** Measuring-group labels now cover ~30 SSP 094 groups (factory, PDF-verified) plus a lower-confidence `community-02e` tier (J743/ATSG table + SSP 308 valve ids); the own-car sweep stays the only real-capture anchor. *(in progress)*
 - [ ] **DQ250 MQB JAMCRC** — validate on a real `0D9` dump (synthetic-only today; it does not apply to `02E`). DQ381 boot reads + TCU seed/key research stay in the private Bench plugin.
 - [~] **Mercedes 722.6 (NAG1) TCU** — `ctrldefs/mercedes-egs5x-7226.json`: EGS51 CAN frame decode, live channels, gear ratios and the Ultimate-NAG52 map *structures* (no values), `opentune controller decode`; synthetic-tested only (`docs/MERCEDES-722.6.md`). The EGS52 frame layout is left out on provenance grounds until it can be re-derived from a capture of the owner's own W210. Original plan: control logic + maps (shift profiles, clutch-fill adaptation, per-gear TCC pressure) from **rnd-ash/ultimate-nag52-fw** (GPL-3, C++ — mine the logic/maps); reusable **Rust** crates (`egs_can`, `diag_common`, `flasher`, KWP2000-over-CAN `bootloader`) from **ultimate-nag52-fw-rs** / **-config-app** (GPL-3 — directly liftable).
 - [x] **Controller definitions** (`opentune-ctrldef`, `ctrldefs/`, `docs/CONTROLLER-DEFS.md`) — one data-defined schema for TCU/AWD units (identity patterns, UDS/KWP/TP2.0 channels, DBC-style CAN broadcast sets, live channels, adaptations, tables, gear sets, safety notes, sources); DQ250 02E/MQB, DQ381, Haldex Gen4/Gen5, OpenHaldex, ZF 8HP and 722.6 shipped as data; Haldex generic-vs-handwritten decode parity on 300+ frames; CLI `opentune controller list|show|validate|match|decode`. Next: a `controllers/` pack kind and a desktop panel.
@@ -212,9 +233,9 @@ unit-testable offline; the live paths are 🔒 (need a car/adapter).
 
 ### Service & diagnostics
 - [~] *(`opentune-servicefn` engine + CLI `service` (plan/dry-run) + desktop panel, udssim-tested; script library + live 🔒)* **Service functions** — declarative, safe UDS scripts (session → security → routine → verify): EPB, DPF regen, oil/service reset, SAS calibration, throttle align, injector coding, battery registration, brake bleed. Script library grows as data.
-- [~] *(`opentune-autoscan` + CLI `autoscan` + desktop panel: data-defined module list, ping → identity → DTCs, read-only; live 🔒 open)* **Full-vehicle auto-scan** — enumerate all modules, read every module's DTCs + identity (ForScan/VCDS-style), freeze-frame + readiness.
+- [~] *(`opentune-autoscan` + CLI `autoscan` + desktop panel: data-defined module list, ping → identity → DTCs, read-only; now scans **VW TP2.0 / KWP2000** modules (DSG/Haldex/PQ) as well as UDS/OBD, with per-module unreachable isolation; **autoscan validated on a Golf EDC16 over an OpenPort 2.0**)* **Full-vehicle auto-scan** — enumerate all modules, read every module's DTCs + identity (ForScan/VCDS-style), freeze-frame + readiness.
 
-- [~] **OBD inspection** (`opentune_core::obd::inspect`, CLI `obd readiness|freeze|info|dtcs`, desktop Inspection panel) — MIL + readiness monitors, freeze frame, mode 09 VIN/CALID/CVN/ECU name, stored/pending/permanent DTCs, per-module or all 7E0–7E7; `obdsim` answers all of it. Live 🔒.
+- [~] **OBD inspection** (`opentune_core::obd::inspect`, CLI `obd readiness|freeze|info|dtcs`, desktop Inspection panel) — MIL + readiness monitors, freeze frame, mode 09 VIN/CALID/CVN/ECU name with a **stock-vs-modified CVN verdict** (community `opentune-cvnref` CALID→known-stock-CVN table — stock/modified/unknown, never invents a stock CVN; ships empty of real-vehicle data), stored/pending/permanent DTCs, per-module or all 7E0–7E7; `obdsim` answers all of it. CALID/CVN read on-car (Passat CC); readiness/freeze-frame over UDS still 🔒.
 - [x] **Virtual car** (`opentune-driver-vcar`, `packs/vcar-demo`, `docs/VIRTUAL-CAR.md`) — six simulated modules on a virtual CAN bus (engine, gearbox, ABS, airbag, body, cluster) with identity, DTCs, coding, adaptation, routines, IO control, OBD and synthetic CAN traffic; every vehicle panel works offline end to end.
 
 ### Live data & logging
