@@ -12,6 +12,25 @@ section (alpha/bench builds) until they are vehicle-tested.
 ## [Unreleased]
 
 ### Added
+- **Mercedes diesel map authoring reference (`docs/MERCEDES-DIESEL-MAPS.md`) +
+  `findmaps` coverage for the Mercedes-relevant common-rail shapes.** OpenTune
+  has no W211 EDC16C2 flash dump, so instead of a fabricated address-bearing
+  def this ships an honest authoring guide: the Bosch EDC-CR tuning-map families
+  (driver-wish → torque → injected-quantity → limits flow, with axes, units,
+  typical dims and generic A2L label names) for W211 EDC16C2 (OM646/647/648)
+  and W210 EDC15C6 (OM611/612/613 CDI), how to build the W211 map def from an
+  owner dump with `findmaps` + the diesel signature library, and the public
+  third-party OM648 offset catalog recorded explicitly as **UNVERIFIED**
+  hypotheses (copyright-flagged, not OpenTune-verified, never shipped). Confirms
+  Mercedes CDI is common-rail (not PD) and points to the already-shipped
+  `bosch-edc15c6.json` as the worked example. No verified Mercedes map address
+  was invented. The `mapfind` diesel signature library
+  (`crates/opentune-definitions/src/mapfind/diesel.rs`) gains three generic,
+  public common-rail shapes it did not previously name — boost/charge-pressure
+  target (rpm×IQ→hPa), boost-pressure-indexed smoke/IQ limiter
+  (rpm×boost→mg/stroke) and the CR injector energising-time characteristic
+  (rail-pressure×IQ→µs) — as heuristic candidate labels only, with tests. No
+  Mercedes-specific addresses were added to the signature library.
 - **Labelled engine measuring blocks for the 1.9 TDI PD (BKC) + a datalogger
   definition.** New data-driven engine measuring-block label format
   (`enginedefs/*.json`, `opentune_core::enginedef`): each entry maps a KWP
