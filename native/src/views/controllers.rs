@@ -397,6 +397,18 @@ fn live_source(s: &LiveSource) -> String {
             if *signed { " signed" } else { "" },
             linear(*factor, *offset)
         ),
+        LiveSource::KwpLocalId {
+            local_id,
+            byte,
+            len,
+            signed,
+            factor,
+            offset,
+        } => format!(
+            "KWP 0x21 0x{local_id:02X} · byte {byte}, {len} B{} · {} · candidate, unverified",
+            if *signed { " signed" } else { "" },
+            linear(*factor, *offset)
+        ),
     }
 }
 

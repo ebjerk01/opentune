@@ -1,20 +1,47 @@
 {
   "id": "mercedes-egs5x-7226",
-  "name": "Mercedes 722.6 5-speed automatic (NAG1) - EGS / EGS51 TCU",
+  "name": "Mercedes 722.6 5-speed automatic (NAG1) - EGS51 / EGS52 TCU",
   "kind": "tcu",
   "maker": "Siemens",
-  "family": "722.6 EGS51",
+  "family": "722.6 EGS5x",
   "vehicles": [
-    "Mercedes W210 E-Class (1996-2002, pre-2000 TCU)",
+    "Mercedes W210 E-Class (1996-2002): EGS / EGS51 (pre-2000 TCU) or EGS52",
     "W202 C-Class",
+    "Mercedes W211 E-Class (2002+): EGS52 (Siemens 5WP200xx, e.g. A0305454032)",
+    "W203 / later 722.6 applications with a Siemens EGS52 TCU",
     "other pre-2000 722.6 applications with an EGS / EGS51 TCU"
   ],
   "validation": "synthetic-tested",
-  "notes": "External (body-mounted) TCU of the 722.6 five-speed automatic. One CAN generation is defined: 'egs51' (pre-2000 EGS/EGS51 cars, 500 kbit/s), transcribed from the Ultimate-NAG52 project's hand-made EGS51 matrix. The frame layout of the later EGS52 (CAN-C, 2000+) cars is deliberately NOT included: it will be re-derived from a listen-only capture of the owner's own car. A W210 can be either generation; docs/MERCEDES-722.6.md describes how to tell them apart from a capture (by CAN ids, and by the gear coding in 0x218, which on EGS51 is R = 6 / P = 8). Everything here is passive CAN decode plus documentation: OpenTune does not transmit to this TCU, read its flash or know its checksum. Diagnostics: pre-2000 units are diagnosed on the K-line (C1 pin 1, see the database unit) with a protocol the cited sources do not document, so no diagnostic channel is declared. Tables describe the calibration structure of the open Ultimate-NAG52 replacement firmware (shift schedules, shift time, fill, TCC and adaptation maps), not the stock EGS flash layout, which is not publicly documented; no values are shipped. Validation: synthetic CAN frames built from the published layout only - nothing has been checked against a capture from a real car yet.",
-  "identify": {"part_numbers": [], "sw_numbers": [], "gearbox_codes": ["722.6", "NAG1", "W5A"]},
+  "notes": "External (body-mounted) TCU of the 722.6 five-speed automatic, in two hardware generations. EGS / EGS51 (W210-era, Siemens 5WK339xx, SEC51C810): passive CAN decode only. EGS52 (W211 and later W210, Siemens 5WP200xx e.g. A0305454032, SAK-C167 + AM29F400BB 512 KiB flash + 95320 EEPROM): adds a stock diagnostic profile. CAN DECODE: one set is defined, 'egs51' (pre-2000 EGS/EGS51 cars, 500 kbit/s), transcribed from the Ultimate-NAG52 project's hand-made EGS51 matrix; the EGS52 CAN-C (2000+) FRAME layout is deliberately NOT included and will be re-derived from a listen-only capture of the owner's car (docs/MERCEDES-722.6.md tells the generations apart by CAN ids and the 0x218 gear coding, which on EGS51 is R = 6 / P = 8). DIAGNOSTIC TIER (EGS52): the identity (KWP 0x1A 0x86/0x87, the diag-number == part-number-minus-'A' mapping), the K-line and ISO-TP read-access routes, the 21 33 live block and the HHT adaptation labels are written from cited documents at a 'documented, wire-unverified' level, DISTINCT from the hardware-confirmed CAN decode and the real-image-tested egs52 flash checksum. A KWP2000-over-ISO-TP 21 33 read is demonstrated on a physical EGS52 (Mohseninia), but the 21 33 byte offsets and scaling are candidates NOT verified against a raw response, and the HHT adaptation wire local-identifiers are unknown (UI meaning/units only, no service). OBD flash/cal read is unverified (external/boot read is vendor-documented, full read is bench); security 0x27 is unknown per operation. Tables describe the calibration structure of the open Ultimate-NAG52 replacement firmware, not the stock EGS flash layout; no values are shipped. Facts restated from the cited docs (DaimlerChrysler KWP (C), StarTuned, ATSG, Mohseninia thesis), no verbatim copying; OpenVehicleDiag (GPL-3.0) is a method reference for KWP identification (0x86/0x87) and ISO-TP. Validation: the EGS51 CAN frames are synthetic-tested; nothing has been checked against a capture from a real car yet.",
+  "identify": {
+    "part_numbers": ["0305454032", "A0305454032"],
+    "sw_numbers": ["azin", "fe1z"],
+    "gearbox_codes": ["722.6", "NAG1", "W5A"]
+  },
   "ecudefs": [],
   "units": ["mercedes-egs52-7226"],
-  "diagnostics": [],
+  "diagnostics": [
+    {
+      "name": "kwp-kline",
+      "transport": "iso14230_kline",
+      "layer": "kwp2000",
+      "bitrate": 10400,
+      "identification": "1A87",
+      "validation": "implemented",
+      "notes": "EGS52 dedicated K-line diagnosis (KWP2000). W210: the TCU's own K-line on the round 38-pin diagnostic connector (Mercedes connector table X11/4 socket 10 = 5-speed ETC; ATSG TCU connector C1 pin 1, see database unit mercedes-egs52-7226). W211: MaxiECU lists an ISO14230-4 KWP EGS52 entry beside the CAN one. readEcuIdentification is service 0x1A with DaimlerChrysler option 0x86 (DCS) or 0x87 (DCX/MMC); the 10-digit diagnostic number equals the physical MB part number without the leading 'A' (diag 0305454032 == part A0305454032), leading zeroes kept. K-line target address, init/addressing and baud are not in the cited sources (10400 is the KWP2000 default, unconfirmed for this unit). Documented route, wire-unverified; no test exercises it. EGS51 K-line init/addressing/protocol are not documented, so only the EGS52 route is declared."
+    },
+    {
+      "name": "kwp-isotp",
+      "transport": "iso_tp",
+      "layer": "kwp2000",
+      "bitrate": 500000,
+      "tx_id": "0x7E1",
+      "rx_id": "0x7E9",
+      "identification": "1A86",
+      "validation": "implemented",
+      "notes": "EGS52 KWP2000 over ISO-TP on a 500 kbit/s CAN bus. W211: MaxiECU lists an ISO15765-4 CAN EGS52 entry; Mercedes training routes the 16-pin X11/4 diagnostic CAN through central gateway N93. A real stock read is documented: Mohseninia drove a physical Siemens EGS52 this way on a W203-style desk harness (diagnostic variant 'Diagversion51') and read local-data block 21 33 (service 0x21, local id 0x33). The ids here are the conventional OBD-II transmission physical-addressing pair (0x7E1 request / 0x7E9 response); the demonstrated read's actual ids are not published, so they are UNCONFIRMED for EGS52. Identification is KWP 0x1A 0x86 (DCS) / 0x87 (DCX). Documented route, wire-unverified; no test exercises the channel."
+    }
+  ],
   "buses": [
     {
       "name": "egs51",
@@ -976,6 +1003,60 @@
       "name": "TCU limp mode",
       "unit": "",
       "source": {"kind": "can_signal", "bus": "egs51", "frame": "GS_218", "signal": "LIMP_MODE"}
+    },
+    {
+      "name": "shift pressure (21 33)",
+      "unit": "mbar",
+      "source": {"kind": "kwp_local_id", "local_id": "0x33", "byte": 0, "len": 2},
+      "notes": "EGS52 stock live block 21 33 (service 0x21, local id 0x33; diagnostic variant 'Diagversion51'). Mohseninia fig. A.25 displays ~1785 mbar. ECU-reported. CANDIDATE byte offset/scaling, NOT verified against a raw response - to validate on a real capture."
+    },
+    {
+      "name": "modulating pressure (21 33)",
+      "unit": "mbar",
+      "source": {"kind": "kwp_local_id", "local_id": "0x33", "byte": 2, "len": 2},
+      "notes": "EGS52 21 33 block. Mohseninia fig. A.25 displays ~1000 mbar. ECU-reported. CANDIDATE byte offset/scaling, NOT verified - to validate on a real capture."
+    },
+    {
+      "name": "shift-pressure regulator target current (21 33)",
+      "unit": "mA",
+      "source": {"kind": "kwp_local_id", "local_id": "0x33", "byte": 4, "len": 2},
+      "notes": "EGS52 21 33 block. Mohseninia fig. A.25 shows target ~698 mA for the shift-pressure regulator. Kept separate from the actual current. CANDIDATE byte offset/scaling, NOT verified - to validate on a real capture."
+    },
+    {
+      "name": "shift-pressure regulator actual current (21 33)",
+      "unit": "mA",
+      "source": {"kind": "kwp_local_id", "local_id": "0x33", "byte": 6, "len": 2},
+      "notes": "EGS52 21 33 block. Mohseninia fig. A.25 shows actual ~702 mA for the shift-pressure regulator. CANDIDATE byte offset/scaling, NOT verified - to validate on a real capture."
+    },
+    {
+      "name": "modulating-pressure regulator target current (21 33)",
+      "unit": "mA",
+      "source": {"kind": "kwp_local_id", "local_id": "0x33", "byte": 8, "len": 2},
+      "notes": "EGS52 21 33 block. Mohseninia fig. A.25 shows target ~784 mA for the modulating-pressure regulator. CANDIDATE byte offset/scaling, NOT verified - to validate on a real capture."
+    },
+    {
+      "name": "modulating-pressure regulator actual current (21 33)",
+      "unit": "mA",
+      "source": {"kind": "kwp_local_id", "local_id": "0x33", "byte": 10, "len": 2},
+      "notes": "EGS52 21 33 block. Mohseninia fig. A.25 shows actual ~787 mA for the modulating-pressure regulator. CANDIDATE byte offset/scaling, NOT verified - to validate on a real capture."
+    },
+    {
+      "name": "shift valve commanded state (21 33)",
+      "unit": "",
+      "source": {"kind": "kwp_local_id", "local_id": "0x33", "byte": 12, "len": 1},
+      "notes": "EGS52 21 33 block. Mohseninia fig. A.25 reports commanded shift-valve states. Raw state code. CANDIDATE byte offset, NOT verified - to validate on a real capture."
+    },
+    {
+      "name": "shift valve actual state (21 33)",
+      "unit": "",
+      "source": {"kind": "kwp_local_id", "local_id": "0x33", "byte": 13, "len": 1},
+      "notes": "EGS52 21 33 block. Mohseninia fig. A.25 reports actual shift-valve states beside the commanded ones. Raw state code. CANDIDATE byte offset, NOT verified - to validate on a real capture."
+    },
+    {
+      "name": "transmission oil temperature (21 33)",
+      "unit": "degC",
+      "source": {"kind": "kwp_local_id", "local_id": "0x33", "byte": 14, "len": 1, "offset": -40.0},
+      "notes": "EGS52 21 33 block. Oil temperature in degC, selector-position dependent (MaxiECU describes the W211 EGS52 reading for R/D; ATSG notes the conductor-plate sensor is in series with the park/neutral contact, so the TCM uses engine temperature in P/N). CANDIDATE byte offset/scaling (raw - 40), NOT verified - to validate on a real capture."
     }
   ],
   "adaptations": [
@@ -1028,6 +1109,96 @@
       "table": "shift pressure offset adaptation",
       "validation": "implemented",
       "notes": "Learned by the Ultimate-NAG52 firmware and edited through its configuration app. The stock EGS51/52 adaptation services are not publicly documented, so OpenTune declares no service to read or reset them."
+    },
+    {
+      "name": "fill-pressure correction 1-2 (HHT 17)",
+      "kind": "adaptation",
+      "service": "",
+      "writes": false,
+      "requires_security": false,
+      "table": null,
+      "validation": "implemented",
+      "notes": "Stock EGS52 HHT adaptation display item 17: learned fill-pressure correction for the 1->2 shift, in mbar (signed; ATSG shows negative values). UI meaning and unit only - the KWP wire local identifier and byte layout are unknown, so no service is declared. To validate on a raw capture. Source: ATSG adaptation screens, 722.6 diagnostic guide."
+    },
+    {
+      "name": "fill-pressure correction 2-3 (HHT 18)",
+      "kind": "adaptation",
+      "service": "",
+      "writes": false,
+      "requires_security": false,
+      "table": null,
+      "validation": "implemented",
+      "notes": "Stock EGS52 HHT adaptation display item 18: learned fill-pressure correction for the 2->3 shift, in mbar (signed). UI meaning and unit only - wire local identifier and byte layout unknown, no service declared. To validate on a raw capture. Source: ATSG adaptation screens, 722.6 diagnostic guide."
+    },
+    {
+      "name": "fill-time correction K1 in 2nd (HHT 19)",
+      "kind": "adaptation",
+      "service": "",
+      "writes": false,
+      "requires_security": false,
+      "table": null,
+      "validation": "implemented",
+      "notes": "Stock EGS52 HHT adaptation display item 19: learned fill-time correction for clutch K1 in 2nd, in cycles. The two K1 entries (item 19 and item 24) are kept distinct. UI meaning and unit only - wire local identifier and byte layout unknown, no service declared. To validate on a raw capture. Source: 722.6 diagnostic guide HHT screens."
+    },
+    {
+      "name": "fill-time correction K2 (HHT 20)",
+      "kind": "adaptation",
+      "service": "",
+      "writes": false,
+      "requires_security": false,
+      "table": null,
+      "validation": "implemented",
+      "notes": "Stock EGS52 HHT adaptation display item 20: learned fill-time correction for clutch K2, in cycles. UI meaning and unit only - wire local identifier and byte layout unknown, no service declared. To validate on a raw capture. Source: 722.6 diagnostic guide HHT screens."
+    },
+    {
+      "name": "fill-time correction K3 (HHT 21)",
+      "kind": "adaptation",
+      "service": "",
+      "writes": false,
+      "requires_security": false,
+      "table": null,
+      "validation": "implemented",
+      "notes": "Stock EGS52 HHT adaptation display item 21: learned fill-time correction for clutch K3, in cycles. UI meaning and unit only - wire local identifier and byte layout unknown, no service declared. To validate on a raw capture. Source: 722.6 diagnostic guide HHT screens."
+    },
+    {
+      "name": "fill-time correction B1 (HHT 22)",
+      "kind": "adaptation",
+      "service": "",
+      "writes": false,
+      "requires_security": false,
+      "table": null,
+      "validation": "implemented",
+      "notes": "Stock EGS52 HHT adaptation display item 22: learned fill-time correction for brake band B1, in cycles. UI meaning and unit only - wire local identifier and byte layout unknown, no service declared. To validate on a raw capture. Source: 722.6 diagnostic guide HHT screens."
+    },
+    {
+      "name": "fill-time correction B2 (HHT 23)",
+      "kind": "adaptation",
+      "service": "",
+      "writes": false,
+      "requires_security": false,
+      "table": null,
+      "validation": "implemented",
+      "notes": "Stock EGS52 HHT adaptation display item 23: learned fill-time correction for brake band B2, in cycles. UI meaning and unit only - wire local identifier and byte layout unknown, no service declared. To validate on a raw capture. Source: 722.6 diagnostic guide HHT screens."
+    },
+    {
+      "name": "fill-time correction K1 in 4th (HHT 24)",
+      "kind": "adaptation",
+      "service": "",
+      "writes": false,
+      "requires_security": false,
+      "table": null,
+      "validation": "implemented",
+      "notes": "Stock EGS52 HHT adaptation display item 24: learned fill-time correction for clutch K1 in 4th, in cycles. Distinct from item 19 (K1 in 2nd). UI meaning and unit only - wire local identifier and byte layout unknown, no service declared. To validate on a raw capture. Source: 722.6 diagnostic guide HHT screens."
+    },
+    {
+      "name": "shift-time adaptation",
+      "kind": "adaptation",
+      "service": "",
+      "writes": false,
+      "requires_security": false,
+      "table": null,
+      "validation": "implemented",
+      "notes": "Stock EGS52 HHT 'shift-time' adaptation: the learned correction is displayed in Nm (NOT ms), grouped by shift and by acceleration/deceleration condition. Despite the menu wording 'time', converting it to milliseconds would mislabel the torque correction. UI meaning and unit only - wire local identifier and byte layout unknown, no service declared. To validate on a raw capture. Source: 722.6 diagnostic guide adaptation definitions."
     }
   ],
   "tables": [
@@ -1308,6 +1479,54 @@
       "url": "https://en.wikipedia.org/wiki/Mercedes-Benz_5G-Tronic_transmission",
       "license": "facts",
       "used_for": "gear ratios per variant"
+    },
+    {
+      "title": "A. Mohseninia, 'Open-source vehicle ECU diagnostics and testing platform' (thesis), test setup s3.1 and result s4, fig. A.25",
+      "url": "https://hps.vi4io.org/_media/research/theses/ashcon_mohseninia_open_source_vehicle_ecu_diagnostics_and_testing_platform.pdf",
+      "license": "cited as published evidence (no redistribution licence)",
+      "used_for": "demonstrated stock EGS52 KWP2000-over-ISO-TP read at 500 kbit/s (diagnostic variant 'Diagversion51'), the 21 33 local-data block and its displayed shift/modulating pressures, regulator target/actual currents and shift-valve states"
+    },
+    {
+      "title": "Mercedes-Benz StarTuned, 'Control Units Go Back To School' (211.065 EGS52 diagnostic screen), pp. 17-23",
+      "url": "https://automotivetechinfo.com/wp-content/uploads/2008/12/Control-Units-Go-Back-To-School.pdf",
+      "license": "cited as published evidence (no redistribution licence)",
+      "used_for": "EGS52 identity example (MB object number 0305454032, function software 'azin', data set 'fe1z'); the diagnostic-number == part-number-minus-'A' mapping; reading coding/adaptation during controller replacement"
+    },
+    {
+      "title": "MaxiECU Mercedes coverage table (W211 EGS52), p. 246",
+      "url": "https://letoltes.diagbolt.hu/letoltes/maxiecu/MERCEDES.pdf",
+      "license": "cited as published evidence (no redistribution licence)",
+      "used_for": "W211 EGS52 read routes (ISO14230-4 KWP and ISO15765-4 CAN), identity fields (MB number, supplier, HW/SW status) and the oil-temperature-for-R/D live reading"
+    },
+    {
+      "title": "DaimlerChrysler KWP2000 requirements (c)2000-2002 DaimlerChrysler, service 0x1A, p. 31",
+      "url": "https://andrewrevill.co.uk/ReferenceLibrary/OBDII%20Specifications%20-%20KWP2000%20DaimlerChrysler%202002.pdf",
+      "license": "(c) DaimlerChrysler; facts restated, no verbatim copying",
+      "used_for": "KWP2000 service 0x1A readEcuIdentification with options 0x86 (DCS) / 0x87 (DCX/MMC), service 0x21 readDataByLocalIdentifier, service 0x27 securityAccess"
+    },
+    {
+      "title": "ATSG 722.6 adaptation information screens and sensor description",
+      "url": "https://asavage.dyndns.org/MB/W210/Trans-722.6/Adaptation%20Information.pdf",
+      "license": "cited as published evidence (no redistribution licence)",
+      "used_for": "HHT fill-pressure corrections (items 17/18, signed mbar) and the conductor-plate oil-temperature sensor behaviour (series with park/neutral contact)"
+    },
+    {
+      "title": "722.6 Diagnostic Guide (HHT adaptation screens and definitions)",
+      "url": "https://spookies-w202.de/wp-content/uploads/2022/07/722.6-Diagnostic-Guide.pdf",
+      "license": "cited as published evidence (no redistribution licence)",
+      "used_for": "HHT fill-time corrections (items 19-24: K1-2nd, K2, K3, B1, B2, K1-4th, in cycles) and the shift-time adaptation displayed in Nm (not ms)"
+    },
+    {
+      "title": "rnd-ash/OpenVehicleDiag KWP2000 read_ecu_identification and ISO-TP client",
+      "url": "https://github.com/rnd-ash/OpenVehicleDiag/blob/main/app_rust/src/commapi/protocols/kwp2000/read_ecu_identification.rs",
+      "license": "GPL-3.0",
+      "used_for": "method reference for KWP 0x1A 0x86/0x87 identification parsing and KWP-over-ISO-TP; no OEM definition data copied"
+    },
+    {
+      "title": "OBDSTAR component/access list for the Mercedes Siemens/Continental EGS52 board",
+      "url": "https://www.obdstar.com/News_2744.html",
+      "license": "cited as published evidence (no redistribution licence)",
+      "used_for": "EGS52 hardware (SAK-C167, AM29F400BB 512 KiB external flash, 95320 EEPROM) and the vendor-documented boot-mode flash/EEPROM read"
     }
   ]
 }

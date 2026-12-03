@@ -549,6 +549,18 @@ impl ControllerDef {
                         );
                     }
                 }
+                LiveSource::KwpLocalId { len, factor, .. } => {
+                    if !(1..=4).contains(len) {
+                        o.err(
+                            "live.localid_len",
+                            &loc,
+                            "KWP local-id field length is 1..=4 bytes",
+                        );
+                    }
+                    if !factor.is_finite() || *factor == 0.0 {
+                        o.err("live.scaling", &loc, "factor must be finite and non-zero");
+                    }
+                }
             }
         }
 

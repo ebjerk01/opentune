@@ -1,7 +1,13 @@
-# Mercedes 722.6 (NAG1) — EGS51
+# Mercedes 722.6 (NAG1) — EGS51 / EGS52
 
 The 722.6 five-speed automatic (Mercedes "5G-Tronic", Chrysler "NAG1") with
-its external Siemens TCU (EGS). Definition:
+its external Siemens TCU (EGS). Two hardware generations: **EGS / EGS51**
+(W210-era, Siemens 5WK339xx, SEC51C810) and **EGS52** (W211 and later W210,
+Siemens 5WP200xx e.g. `A0305454032`, SAK-C167 + AM29F400BB 512 KiB flash +
+95320 EEPROM). OpenTune ships a passive CAN decode for EGS51 and a stock
+**EGS52 diagnostic profile** (identity, read-access routes, the `21 33` live
+block and HHT adaptation labels — see [Diagnostics](#diagnostics)).
+Definition:
 [`ctrldefs/mercedes-egs5x-7226.json`](../ctrldefs/mercedes-egs5x-7226.json)
 (format: [CONTROLLER-DEFS.md](CONTROLLER-DEFS.md)); bench pinout:
 `database/units/mercedes-egs52-7226.json` (pinout only).
@@ -10,8 +16,14 @@ its external Siemens TCU (EGS). Definition:
 frames (TCU ↔ engine / ABS / selector / climate), the Ultimate-NAG52 map
 structures and the public gear ratios — all **synthetic-tested** (frames
 built from the published layout). Nothing has been checked against a real
-car yet. OpenTune does not transmit to this TCU, read or write its flash, or
-know its checksum.
+car yet, and OpenTune does not transmit to this TCU or read/write its flash
+over the bus. The EGS52 **flash checksum IS known**: OpenTune's
+`opentune-checksum` `egs52` module (`crates/opentune-checksum/src/egs.rs`)
+verifies and corrects the NAG flash-module checksums and is validated across
+real EGS52 (and EGS53) images — a reflected CRC-16/ARC, not an unknown. The
+stock EGS52 diagnostic profile added to the definition (identity, routes,
+`21 33` live block, adaptation labels) is **documented but wire-unverified**:
+a tier below the hardware-confirmed CAN decode and the checksum.
 
 **EGS52 is deliberately not included.** The frame layout of the 2000+ CAN-C
 cars (EGS52) is not part of OpenTune. It will be re-derived from a
@@ -115,9 +127,54 @@ services are not public, so no service is declared.
 
 ## Diagnostics
 
-Pre-2000 units are diagnosed on the K-line (C1 pin 1, database unit) with a
-protocol the cited sources do not describe, so no diagnostic channel is
-declared.
+The definition declares a stock **EGS52** diagnostic profile. It is written
+from cited documents at a **documented, wire-unverified** tier, kept distinct
+from the hardware-confirmed CAN decode and the real-image-tested `egs52` flash
+checksum. OpenTune does not yet talk to the TCU; these are the read side only.
+
+**Identity.** KWP2000 `readEcuIdentification` (service `0x1A`) with the
+DaimlerChrysler options `0x86` (DCS) or `0x87` (DCX/MMC). The 10-digit
+diagnostic number equals the physical MB part number with the leading `A`
+removed — diagnostic `0305454032` ↔ part `A0305454032`, **leading zeroes
+kept**. The `identify` block carries `0305454032` (which matches both forms)
+and the function-software / data-set example codes `azin` / `fe1z` from the
+Mercedes 211.065 EGS52 screen.
+
+**Read-access routes** (`diagnostics[]`):
+
+| Channel | Transport | Route |
+|---|---|---|
+| `kwp-kline` | ISO 14230 K-line, KWP2000 | W210 dedicated K-line on the round 38-pin connector (X11/4 socket 10; ATSG C1 pin 1); also the W211 ISO14230-4 KWP entry. Address/baud not documented (10400 is the KWP2000 default, unconfirmed). |
+| `kwp-isotp` | ISO-TP @ 500 kbit/s, KWP2000 | W211 ISO15765-4 CAN via central gateway N93. A **real stock read** is documented (Mohseninia, physical EGS52, variant `Diagversion51`, block `21 33`). CAN ids are the conventional OBD TCM pair `0x7E1`/`0x7E9`, **unconfirmed for EGS52**. |
+
+**Live block `21 33`** (`live[]`, `kwp_local_id` source). Service `0x21`,
+local id `0x33`. The channels (shift pressure, modulating pressure, shift- and
+modulating-pressure regulator target/actual currents, shift-valve
+commanded/actual states, oil temperature) carry the ECU-reported meanings and
+units from Mohseninia fig. A.25. **The byte offsets and scaling are
+candidates, not verified against a raw response** — every channel's `notes`
+says so, and the decoder is to be validated on a real capture. Oil temperature
+is selector-position dependent (read for R/D; the TCM uses engine temperature
+in P/N).
+
+**Adaptation labels** (`adaptations[]`). The stock HHT adaptation readouts are
+shipped as **UI meaning + unit only, no service**, because the KWP wire local
+identifiers and byte layouts are unknown: fill-pressure corrections 1→2 / 2→3
+(signed, mbar; HHT items 17/18), fill-time corrections K1-in-2nd / K2 / K3 /
+B1 / B2 / K1-in-4th (cycles; items 19–24), and the shift-time adaptation
+(displayed in **Nm, not ms** — converting it to time would mislabel the torque
+correction).
+
+**Unverified / out of scope.** The `21 33` byte decode (candidate only);
+adaptation wire IDs (unknown); OBD read of the full flash or calibration
+(unverified — external-reader flash read is firsthand-documented and boot-mode
+read is vendor-documented, but a complete read over the diagnostic socket is
+not); security access `0x27` (unknown per operation). The EGS51 K-line init,
+addressing and application protocol are not documented, so only the EGS52
+routes are declared.
+
+See [Sources and provenance](#sources-and-provenance); the controller
+definition's `sources[]` cite each fact.
 
 ## Capturing your own car (planned, read-only)
 
@@ -146,7 +203,12 @@ car, the capture is the evidence an EGS52 set will be derived from.
 | EGS52 frames | not included (to be derived from an own capture) |
 | Map structures | structure only (documented upstream; no values) |
 | Gear ratios | public facts |
-| Diagnostics, flash, checksum, adaptations on the stock EGS | none |
+| EGS52 flash checksum (`egs52`) | real-image-tested offline (see below), **not** unknown |
+| EGS52 identity + read-access routes | documented, wire-unverified (no test on a car) |
+| EGS52 `21 33` live block | documented meanings/units; byte decode is a candidate, unverified |
+| EGS52 HHT adaptation labels | UI meaning/units only; wire IDs unknown |
+| EGS52 OBD flash/cal read, security `0x27` | unverified / unknown per operation |
+| Diagnostics on the stock EGS51 | none (init/addressing/protocol not documented) |
 
 ## Safety
 
@@ -174,8 +236,12 @@ car, the capture is the evidence an EGS52 set will be derived from.
 
 The 42-byte variant coding record belongs to the coding engine and its
 `opentune coding` CLI. Its CRC covers the first 40 bytes and occupies the
-last two bytes, least significant byte first. The EGS52 flash checksum
-algorithm remains unknown.
+last two bytes, least significant byte first. This coding CRC is separate from
+the **EGS52 flash-module checksum**, which IS known and implemented: the
+`egs52` algorithm in `crates/opentune-checksum/src/egs.rs` (a reflected
+CRC-16/ARC over the table-driven descriptor ranges) is validated across real
+EGS52/EGS53 images. Earlier revisions of this guide called the flash checksum
+unknown; that is stale.
 
     opentune coding egs52-crc coding.bin
     opentune coding egs52-crc coding.bin --out candidate.bin --allow-unconfirmed

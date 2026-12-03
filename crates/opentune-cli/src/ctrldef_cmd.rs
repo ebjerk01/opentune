@@ -309,6 +309,11 @@ fn show(d: &ControllerDef, signals: bool, json: bool) -> Result<()> {
                 LiveSource::UdsDid { did, byte, len, .. } => {
                     format!("UDS 0x22 0x{did:04X} byte {byte} len {len}")
                 }
+                LiveSource::KwpLocalId {
+                    local_id, byte, len, ..
+                } => {
+                    format!("KWP 0x21 0x{local_id:02X} byte {byte} len {len} (candidate, unverified)")
+                }
             };
             println!("  {:<28} {:<6} {src}", l.name, l.unit);
         }
