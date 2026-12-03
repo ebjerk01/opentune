@@ -336,7 +336,9 @@ mod tests {
             16,
             16,
         );
-        assert!(sigs.iter().any(|s| s.a2l_name.contains("boost-pressure indexed")));
+        assert!(sigs
+            .iter()
+            .any(|s| s.a2l_name.contains("boost-pressure indexed")));
         assert!(sigs.iter().all(|s| !s.a2l_name.contains("EngPrt_trqLimP")));
     }
 
@@ -349,7 +351,9 @@ mod tests {
             16,
             20,
         );
-        assert!(sigs.iter().any(|s| s.a2l_name.contains("injector characteristic")));
+        assert!(sigs
+            .iter()
+            .any(|s| s.a2l_name.contains("injector characteristic")));
         // pressure x load is unique to the injector characteristic in the table.
         assert_eq!(sigs.len(), 1);
     }

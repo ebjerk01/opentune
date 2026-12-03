@@ -234,7 +234,10 @@ fn egs52_identity_matches_part_and_diag_number() {
     // The physical MB part number and the 10-digit diagnostic number (the part
     // with the leading 'A' removed) both match the EGS52 identity.
     assert!(d.matches("A0305454032"), "physical part number");
-    assert!(d.matches("0305454032"), "diagnostic number (part minus 'A')");
+    assert!(
+        d.matches("0305454032"),
+        "diagnostic number (part minus 'A')"
+    );
     assert!(d.identify.matches_part("A0305454032"));
     assert!(d.identify.matches_part("0305454032"));
     // Leading zeroes are kept: the key is a string, not a number.
@@ -312,7 +315,10 @@ fn kwp_21_33_live_block_decodes_a_synthetic_record() {
     // A CAN-signal source is not a KWP record.
     assert_eq!(src("engine speed").decode_kwp_record(&rec), None);
     // A record too short for the field decodes to None, not a panic.
-    assert_eq!(src("transmission oil temperature (21 33)").decode_kwp_record(&rec[..10]), None);
+    assert_eq!(
+        src("transmission oil temperature (21 33)").decode_kwp_record(&rec[..10]),
+        None
+    );
 }
 
 #[test]
