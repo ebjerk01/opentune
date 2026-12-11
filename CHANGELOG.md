@@ -20,7 +20,10 @@ section (alpha/bench builds) until they are vehicle-tested.
   native (the desktop AppImage still ships as a downloadable asset). The native
   app's car-facing panels stay tier-gated until vehicle-tested, so regular users
   get the tested offline tooling. Windows/macOS updater targets are unchanged
-  (the native self-updater is Linux/AppImage only).
+  (the native self-updater is Linux/AppImage only). Versioning: the native app
+  now follows the 0.x release line; the hand-installed `1.0.0-beta.1` native
+  preview ranks above `0.8.0` in semver and is not offered this update, so
+  reinstall it by hand.
 - **Mercedes diesel map authoring reference (`docs/MERCEDES-DIESEL-MAPS.md`) +
   `findmaps` coverage for the Mercedes-relevant common-rail shapes.** OpenTune
   has no W211 EDC16C2 flash dump, so instead of a fabricated address-bearing

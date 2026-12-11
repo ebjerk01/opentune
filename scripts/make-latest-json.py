@@ -278,6 +278,14 @@ def build(args):
 
     if not found:
         raise Fail(f"no updater bundles (.AppImage/.deb/.rpm/-setup.exe/.msi/.app.tar.gz) in {args.assets}")
+    # Fail closed: with the flip on, the desktop AppImage was skipped, so a
+    # missing native AppImage would silently publish a manifest with no Linux
+    # AppImage target (installed apps would stop updating).
+    if args.native_frontend and not any(
+            osname == "linux" and "appimage" in slot for (osname, _), slot in found.items()):
+        raise Fail("--native-frontend: no native Linux AppImage "
+                   "(OpenTune-native-<version>-<arch>.AppImage) in "
+                   f"{args.assets}; refusing to write latest.json without the Linux target")
 
     platforms = {}
     for (osname, arch), slot in sorted(found.items()):

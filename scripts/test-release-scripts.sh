@@ -107,6 +107,15 @@ assert p["linux-x86_64"]["url"].endswith("/OpenTune-native-9.9.9-x86_64.AppImage
 PY
 ok "native-frontend flip picks the native AppImage as the Linux target"
 
+# The flip fails closed when the native AppImage is missing (the desktop
+# AppImage is skipped, so there would be no Linux AppImage target at all).
+F2="$T/flip-missing"; mkdir -p "$F2"
+printf test >"$F2/OpenTune_9.9.9_amd64.AppImage"; printf '%s' "$SIG" >"$F2/OpenTune_9.9.9_amd64.AppImage.sig"
+if gen --assets "$F2" --no-verify --native-frontend --out "$T/flip-missing.json" >/dev/null 2>&1; then
+    fail "--native-frontend accepted assets without a native AppImage"
+fi
+ok "native-frontend flip refuses assets without the native AppImage"
+
 mkdir -p "$T/stale" && printf test >"$T/stale/OpenTune_9.9.8_amd64.AppImage" && printf '%s' "$SIG" >"$T/stale/OpenTune_9.9.8_amd64.AppImage.sig"
 if gen --assets "$T/stale" --no-verify >/dev/null 2>&1; then fail "stale-version bundle accepted"; fi
 ok "rejects a bundle from another version"

@@ -51,9 +51,12 @@ sole, auto-updating ("Latest") frontend with a single, deliberate switch:
 1. **Version source of truth — done.** `scripts/bump-version.sh` now sets and
    `--check`s `native/Cargo.toml`'s `[package]` version and its `Cargo.lock`
    entries in lockstep with the release tag, exactly like the desktop crate.
-   `native` and the release version therefore never drift (both are
-   `1.0.0-beta.1` today), so the updater's version comparison is always
-   meaningful.
+   `native` and the release version therefore never drift (both are `0.8.0`
+   as of v0.8.0), so the updater's version comparison is always meaningful.
+   Note: the earlier native preview was the hand-installed pre-release
+   `1.0.0-beta.1`, which semver ranks **above** `0.8.0`, so a native
+   `1.0.0-beta.1` install is not offered 0.8.0 by its updater; reinstall it by
+   hand from the release page (it then follows the normal 0.x line).
 
 2. **AppImage built, signed and attached — done.** `release.yml` has a `native`
    job that builds the Linux AppImage (`native/packaging/build-appimage.sh`),
