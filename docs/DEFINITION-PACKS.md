@@ -45,7 +45,8 @@ The repository ships starter packs in [`packs/`](../packs/) (listed with their
 sources in [`packs/README.md`](../packs/README.md)): `generic-obd2`,
 `iso14229-identification`, `vag-modules`, `vcar-demo` (definitions for the
 `vcar` virtual car's demo profile), the first community pack
-`community-drivetrain` and the coding-label pack `vag-mib2-coding`. The desktop app bundles that folder
+`community-drivetrain` and the coding-label packs `vag-mib2-coding` and
+`vag-mqb-gateway-coding`. The desktop app bundles that folder
 as a resource.
 
 In the desktop app, the Coding, Adaptation, Service fn, Auto-scan and Live log
@@ -207,8 +208,8 @@ evidence, pull request), worked through on `packs/community-drivetrain/`.
      `adaptation` modules ([`ADAPTATION.md`](ADAPTATION.md), UDS and VAG
      KWP2000 channel kinds) and [`ECU-DEFS.md`](ECU-DEFS.md). Open,
      license-compatible coding data is rare and vendor label files are
-     off-limits; `vag-mib2-coding` (UDS) and `ultimate-nag52` (KWP2000, an
-     open TCU) are the coding packs so far
+     off-limits; `vag-mib2-coding`, `vag-mqb-gateway-coding` (UDS) and
+     `ultimate-nag52` (KWP2000, an open TCU) are the coding packs so far
      ([`CODING.md`](CODING.md) lists its sources and the ones rejected).
 4. **Check it.** `opentune packs validate packs/<your-id>` must report 0
    errors (it also runs on a fork: point it at any pack folder), and

@@ -162,6 +162,7 @@ checked and not used.
 | Project | Stars (approx) | Licence | What OpenTune learned |
 |---|---|---|---|
 | [jilleb/mib2-toolbox](https://github.com/jilleb/mib2-toolbox) | — | MIT | Licence checked 2026-11-19. `Toolbox/GEM/mqb-coding.esd` @ `a8e2f08`: the MIB2 High (module 5F) long-coding table (byte, mask, label, options), converted one-to-one into the `vag-mib2-coding` pack with its MIT notice. |
+| [jilleb/MQB-FPA](https://github.com/jilleb/MQB-FPA) | — | GPL-3.0 | Licence checked 2026-11-27. `fpa_dataset.bt` @ `7a302c0`, `getLongCodingByteName`: the MQB gateway (module 19) long-coding byte/bit of each drive-profile system, converted one-to-one into the `vag-mqb-gateway-coding` pack. |
 | [bri3d/VW_Flash](https://github.com/bri3d/VW_Flash) | ~450 | BSD-2-Clause | `lib/constants.py`: DID `0x0600` "VW Coding Value". |
 | [carp3/AsBuilt-Browser](https://github.com/carp3/AsBuilt-Browser) | — | MIT | Licence checked 2026-11-19. The Ford As-Built line checksum and its test vector (`ChecksumCalculator.tsx` + test) and the `.ab` XML structure (`types.ts`, comparer tests). Own implementation in `opentune_diag::coding::asbuilt`. |
 | [consp/apim-asbuilt-decode](https://github.com/consp/apim-asbuilt-decode) | — | GPL-3.0 | Licence checked 2026-11-19. Format only: the same checksum, 5-byte lines and block `n` = DID `0xDE00 + n - 1`. Its label data is **not** used (stated to come from OEM binaries and forum sheets). |

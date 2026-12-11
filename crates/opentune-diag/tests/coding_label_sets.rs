@@ -1,6 +1,6 @@
 //! Brand coding-label sets and formats, end to end over the `opentune-udssim`
 //! UDS server (via `SimTransport` + `CoreDiag`): the shipped VAG MIB2 long-coding
-//! pack, Ford As-Built blocks (format only, synthetic labels) and a CCF
+//! pack, the VAG MQB gateway drive-profile pack, Ford As-Built blocks (format only, synthetic labels) and a CCF
 //! descriptor import (synthetic descriptor). Every coding value here is
 //! invented; nothing claims a real car's coding.
 
@@ -250,6 +250,103 @@ fn imported_ccf_descriptor_round_trips_over_the_uds_sim() {
     let after = read_coding(&mut diag, &def).unwrap();
     assert_eq!(after.blocks[0].bytes, vec![0xFF, 0x04, 0xFF]);
     assert_eq!(decode(&def, &after).unwrap()[0].label, "Mode B");
+}
+
+fn gateway_def() -> CodingDef {
+    let path = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../packs/vag-mqb-gateway-coding/coding/gateway-19-fpa.json");
+    let def = CodingDef::from_json(&std::fs::read_to_string(path).unwrap()).unwrap();
+    def.validate().unwrap();
+    def
+}
+
+/// Synthetic 20-byte MQB gateway long coding. Bytes outside 9-12 are an
+/// invented filler pattern the pack must never touch; byte 9 = HHC, byte 11 =
+/// EPS + ACC, byte 12 = AGA, ESP, MO, GE, ALR.
+fn gateway_bytes() -> Vec<u8> {
+    let mut b = vec![0xA5u8; 20];
+    b[9] = 0x02;
+    b[10] = 0x00;
+    b[11] = 0x18;
+    b[12] = 0x3B;
+    b
+}
+
+#[test]
+fn gateway_pack_names_exactly_bytes_9_to_12() {
+    let def = gateway_def();
+    assert_eq!(def.addressing.dids(), &[0x0600]);
+    assert_eq!(def.params.len(), 32);
+    let mut used = std::collections::HashSet::new();
+    for p in &def.params {
+        assert_eq!((p.len, p.kind), (1, ParamKind::Bool), "{}", p.name);
+        assert!((9..=12).contains(&p.byte), "{} outside bytes 9-12", p.name);
+        assert!(
+            used.insert(p.byte * 8 + p.bit as usize),
+            "{} overlaps",
+            p.name
+        );
+    }
+    assert_eq!(used.len(), 32, "every bit of bytes 9-12 is named once");
+}
+
+#[test]
+fn gateway_every_bit_toggles_alone() {
+    let def = gateway_def();
+    let base = opentune_diag::coding::Coding {
+        blocks: vec![opentune_diag::coding::CodingBlock {
+            did: 0x0600,
+            bytes: gateway_bytes(),
+        }],
+    };
+    for p in &def.params {
+        let cur = get(&def, &base, &p.name).unwrap();
+        let edited = set(&def, &base, &p.name, cur ^ 1).unwrap();
+        assert_eq!(get(&def, &edited, &p.name).unwrap(), cur ^ 1, "{}", p.name);
+        let changed = opentune_diag::coding::diff_params(&def, &base, &edited).unwrap();
+        assert_eq!(changed.len(), 1, "{}", p.name);
+        // Bytes outside 9-12 are never touched.
+        let (a, b) = (&base.blocks[0].bytes, &edited.blocks[0].bytes);
+        for i in (0..9).chain(13..20) {
+            assert_eq!(a[i], b[i], "{} touched byte {i}", p.name);
+        }
+    }
+}
+
+#[test]
+fn gateway_coding_round_trips_over_the_uds_sim() {
+    let def = gateway_def();
+    let mut server = UdsServer::new();
+    server.set_did(0x0600, gateway_bytes());
+    let mut sim = SimTransport::new(server);
+    {
+        let mut diag = CoreDiag::new(&mut sim, 1000);
+        let current = read_coding(&mut diag, &def).unwrap();
+        let d = decode(&def, &current).unwrap();
+        let label = |n: &str| d.iter().find(|p| p.name == n).unwrap().label.clone();
+        assert_eq!(label("HHC (Hill Hold Control)"), "on");
+        assert_eq!(label("PDC (Park Distance Control)"), "off");
+        assert_eq!(label("ACC (Adaptive Cruise Control)"), "on");
+        assert_eq!(label("ALR (All Wheel Drive)"), "on");
+        assert_eq!(label("DR (Damper Control / DCC)"), "off");
+
+        let desired = set(&def, &current, "DR (Damper Control / DCC)", 1).unwrap();
+        let rep = write_coding(
+            &mut diag,
+            &def,
+            &current,
+            &desired,
+            &WriteOptions::default(),
+        )
+        .unwrap();
+        assert!(rep.is_verified(), "{:?}", rep.outcome);
+        assert_eq!(rep.byte_changes.len(), 1);
+        assert_eq!(rep.byte_changes[0].byte, 12);
+        assert_eq!(rep.backup.blocks[0].bytes, gateway_bytes());
+    }
+    let mut want = gateway_bytes();
+    want[12] = 0xBB;
+    assert_eq!(sim.server().did(0x0600), Some(&want[..]));
 }
 
 fn serde_json_roundtrip(def: &CodingDef) -> String {
