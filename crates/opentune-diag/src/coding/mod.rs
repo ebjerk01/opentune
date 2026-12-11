@@ -5,17 +5,22 @@
 //! parameter, see a before/after diff, and write the change back — all driven by
 //! a **data-defined coding-label set** ([`CodingDef`]) so new modules are new
 //! *data*, not new code. This is the generic engine behind the suite's "Coding"
-//! pillar (VAG long-coding, Ford As-Built/CCC, and any UDS-config module).
+//! pillar (VAG long-coding, Ford As-Built/CCC, any UDS-config module, and
+//! KWP2000 modules that keep their configuration behind a local identifier).
 //!
 //! ## Design
 //!
 //! * The **pure engine** (decode / get / set / diff, [`read_field`] /
 //!   [`write_field`]) has no I/O and no transport dependency — it is total and
 //!   unit-testable on plain byte buffers.
-//! * The **I/O layer** ([`read_coding`] / [`write_coding`]) talks UDS over a tiny
+//! * The **I/O layer** ([`read_coding`] / [`write_coding`]) talks over a tiny
 //!   [`RawDiag`] request abstraction (one `request(&[u8]) -> Vec<u8>`), which the
 //!   app adapts to `opentune-core`'s `DiagTransport` at integration. This keeps
 //!   the crate standalone and lets tests drive it with a scripted responder.
+//!   The definition's [`Addressing`] picks the services: UDS DIDs (`22` / `2E`)
+//!   or KWP2000 local identifiers (`21` / `3B`, ISO 14230-3). The engine never
+//!   picks a transport: KWP2000 runs over whatever `DiagTransport` the caller
+//!   opened (ISO-TP on CAN, VW TP2.0, K-line).
 //!
 //! ## Safety
 //!
@@ -23,8 +28,11 @@
 //! therefore **reads a backup first**, applies only the changed blocks, and
 //! **reads back to verify**, returning the backup and a diff for one-click
 //! restore. It also supports [`WriteOptions::dry_run`] to produce the plan
-//! without writing. Security access (UDS 0x27) is the caller's responsibility and
-//! is signalled by [`CodingDef::requires_security`].
+//! without writing. Security access (0x27) is the caller's responsibility and
+//! is signalled by [`CodingDef::requires_security`]. So is the diagnostic
+//! session: a UDS caller enters its extended session, a KWP2000 caller starts
+//! the session the definition names ([`Addressing::kwp_session`]) the way the
+//! KWP adaptation path does (`opentune_diag::adaptation::kwp::establish`).
 //!
 //! ## Bit-field convention
 //!
@@ -78,7 +86,8 @@ pub enum CodingError {
     /// field, bad block reference, …). Deserialization alone does not validate.
     InvalidDef(String),
     /// The coding data to write does not match the definition's block layout
-    /// (wrong DID, wrong order/count, or a block length that changed under us).
+    /// (wrong block id, wrong order/count, a block length that changed under us,
+    /// or a record whose length is not the one the definition declares).
     ShapeMismatch(String),
     /// The live value drifted from the baseline the edit was made against, at a
     /// byte the edit would overwrite (optimistic-concurrency conflict).
@@ -88,7 +97,8 @@ pub enum CodingError {
         /// Byte offset within the block.
         byte: usize,
     },
-    /// A UDS request returned a negative response (0x7F) or an unexpected SID.
+    /// A request returned a negative response (0x7F), an unexpected SID or a
+    /// response that does not echo the block id.
     Protocol(String),
     /// The transport itself failed.
     Transport(String),
@@ -127,7 +137,7 @@ impl std::fmt::Display for CodingError {
                 f,
                 "stale baseline: live value at block 0x{did:04X} byte {byte} changed since the edit"
             ),
-            CodingError::Protocol(s) => write!(f, "UDS protocol error: {s}"),
+            CodingError::Protocol(s) => write!(f, "diagnostic protocol error: {s}"),
             CodingError::Transport(s) => write!(f, "transport error: {s}"),
             CodingError::VerifyMismatch { did } => {
                 write!(f, "read-back verify mismatch for block 0x{did:04X}")
@@ -146,7 +156,8 @@ pub type Result<T> = std::result::Result<T, CodingError>;
 // Definition format (data)
 // ---------------------------------------------------------------------------
 
-/// How a module's configuration bytes are addressed over UDS.
+/// How a module's configuration bytes are addressed: UDS Data Identifiers or
+/// KWP2000 local identifiers.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case")]
 pub enum Addressing {
@@ -158,16 +169,111 @@ pub enum Addressing {
         /// The configuration DIDs, in block order.
         dids: Vec<u16>,
     },
+    /// One or more KWP2000 (ISO 14230-3) local identifiers, each read with
+    /// readDataByLocalIdentifier (`21 <id>` → `61 <id> <record>`) and written
+    /// with writeDataByLocalIdentifier (`3B <id> <record>` → `7B <id>`). The
+    /// positive responses must echo the identifier.
+    KwpLocalId {
+        /// The configuration local identifiers, in block order.
+        local_ids: Vec<u8>,
+        /// The diagnostic session a write needs (`10 <session>`). The engine
+        /// does not send it: the caller starts it (and SecurityAccess, when
+        /// [`CodingDef::requires_security`]) before [`write_coding`]. A
+        /// programming session (0x85) is refused by [`CodingDef::validate`]:
+        /// coding never enters one.
+        session: u8,
+        /// The record length of each block, in block order (empty = any). A
+        /// read of another length is refused ([`CodingError::ShapeMismatch`]):
+        /// a module whose record is a different size is likely running a
+        /// different layout, and its bytes must not be decoded or written
+        /// with this one.
+        #[serde(default)]
+        lengths: Vec<usize>,
+        /// The module stores a written record but keeps running on the old one
+        /// until it restarts, so a read straight after the write still shows
+        /// the old record. With this set, such a read-back is
+        /// [`WriteOutcome::PendingRestart`] instead of a verify failure.
+        #[serde(default)]
+        applies_after_restart: bool,
+    },
+}
+
+/// The diagnostic protocol a definition's blocks are addressed in.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Protocol {
+    /// UDS (ISO 14229): DIDs, `22` / `2E`.
+    Uds,
+    /// KWP2000 (ISO 14230): local identifiers, `21` / `3B`.
+    Kwp2000,
 }
 
 impl Addressing {
-    /// The DIDs backing each block, in order.
+    /// The UDS DIDs backing each block, in order; **empty** for KWP2000
+    /// addressing (use [`block_ids`](Self::block_ids) for either).
     pub fn dids(&self) -> &[u16] {
         match self {
             Addressing::Did { dids } => dids,
+            Addressing::KwpLocalId { .. } => &[],
+        }
+    }
+
+    /// The id of each block, in order: the DID, or the KWP2000 local
+    /// identifier widened to `u16`. This is what [`CodingBlock::did`] holds.
+    pub fn block_ids(&self) -> Vec<u16> {
+        match self {
+            Addressing::Did { dids } => dids.clone(),
+            Addressing::KwpLocalId { local_ids, .. } => {
+                local_ids.iter().map(|&l| u16::from(l)).collect()
+            }
+        }
+    }
+
+    /// The protocol the blocks are read and written in.
+    pub fn protocol(&self) -> Protocol {
+        match self {
+            Addressing::Did { .. } => Protocol::Uds,
+            Addressing::KwpLocalId { .. } => Protocol::Kwp2000,
+        }
+    }
+
+    /// The KWP2000 session a write needs (`None` for UDS addressing).
+    pub fn kwp_session(&self) -> Option<u8> {
+        match self {
+            Addressing::Did { .. } => None,
+            Addressing::KwpLocalId { session, .. } => Some(*session),
+        }
+    }
+
+    /// Whether the module applies a written record only after a restart.
+    pub fn applies_after_restart(&self) -> bool {
+        matches!(
+            self,
+            Addressing::KwpLocalId {
+                applies_after_restart: true,
+                ..
+            }
+        )
+    }
+
+    /// The declared record length of block `i`, if any.
+    pub fn block_len(&self, i: usize) -> Option<usize> {
+        match self {
+            Addressing::Did { .. } => None,
+            Addressing::KwpLocalId { lengths, .. } => lengths.get(i).copied(),
+        }
+    }
+
+    /// A block id as people read it: `DID 0x0600` or `LID 0xFE`.
+    pub fn block_name(&self, id: u16) -> String {
+        match self {
+            Addressing::Did { .. } => format!("DID 0x{id:04X}"),
+            Addressing::KwpLocalId { .. } => format!("LID 0x{id:02X}"),
         }
     }
 }
+
+/// The ISO 14230 programming session; coding never enters it.
+const KWP_PROGRAMMING_SESSION: u8 = 0x85;
 
 /// What a parameter's value represents, for presentation.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Serialize, Deserialize)]
@@ -196,7 +302,7 @@ pub struct CodingOption {
 pub struct CodingParam {
     /// Display name.
     pub name: String,
-    /// Which block (index into [`Addressing::dids`]). Defaults to 0.
+    /// Which block (index into [`Addressing::block_ids`]). Defaults to 0.
     #[serde(default)]
     pub block: usize,
     /// Byte offset of the field's low bit within the block.
@@ -232,7 +338,7 @@ pub struct CodingDef {
     /// Module/platform note (free text).
     #[serde(default)]
     pub module: String,
-    /// Whether writing requires UDS SecurityAccess (0x27) to be unlocked first.
+    /// Whether writing requires SecurityAccess (0x27) to be unlocked first.
     /// The engine does not perform the unlock; it is advisory for the caller and
     /// surfaced in the write plan.
     #[serde(default)]
@@ -256,18 +362,44 @@ impl CodingDef {
 
     /// Semantically validate the definition. `serde` deserialization only proves
     /// the JSON shape; this checks the invariants the engine relies on: at least
-    /// one block, **unique** DIDs, **unique** parameter names, every parameter's
-    /// `block` in range, `bit < 8`, `1 <= len <= 64`, and every enum option value
-    /// fitting in `len` bits. Called before any write.
+    /// one block, **unique** block ids (DIDs / local identifiers), **unique**
+    /// parameter names, every parameter's `block` in range, `bit < 8`,
+    /// `1 <= len <= 64`, and every enum option value fitting in `len` bits. For
+    /// KWP2000 addressing also: not the programming session, and `lengths`
+    /// either empty or one non-zero length per block with every parameter inside
+    /// its block. Called before any write.
     pub fn validate(&self) -> Result<()> {
-        let dids = self.addressing.dids();
-        if dids.is_empty() {
-            return Err(CodingError::InvalidDef("no blocks (DIDs) declared".into()));
+        let ids = self.addressing.block_ids();
+        if ids.is_empty() {
+            return Err(CodingError::InvalidDef("no blocks declared".into()));
         }
-        let mut seen_did = std::collections::HashSet::new();
-        for &d in dids {
-            if !seen_did.insert(d) {
-                return Err(CodingError::InvalidDef(format!("duplicate DID 0x{d:04X}")));
+        let mut seen_id = std::collections::HashSet::new();
+        for &d in &ids {
+            if !seen_id.insert(d) {
+                return Err(CodingError::InvalidDef(format!(
+                    "duplicate block {}",
+                    self.addressing.block_name(d)
+                )));
+            }
+        }
+        if let Addressing::KwpLocalId {
+            session, lengths, ..
+        } = &self.addressing
+        {
+            if *session == KWP_PROGRAMMING_SESSION {
+                return Err(CodingError::InvalidDef(format!(
+                    "session 0x{session:02X} is the programming session; coding never enters it"
+                )));
+            }
+            if !lengths.is_empty() && lengths.len() != ids.len() {
+                return Err(CodingError::InvalidDef(format!(
+                    "{} length(s) declared for {} block(s)",
+                    lengths.len(),
+                    ids.len()
+                )));
+            }
+            if lengths.contains(&0) {
+                return Err(CodingError::InvalidDef("a declared length is 0".into()));
             }
         }
         let mut seen_name = std::collections::HashSet::new();
@@ -278,12 +410,12 @@ impl CodingDef {
                     p.name
                 )));
             }
-            if p.block >= dids.len() {
+            if p.block >= ids.len() {
                 return Err(CodingError::InvalidDef(format!(
                     "`{}` references block {} but only {} declared",
                     p.name,
                     p.block,
-                    dids.len()
+                    ids.len()
                 )));
             }
             if p.bit >= 8 {
@@ -297,6 +429,15 @@ impl CodingDef {
                     "`{}` len {} is not 1..=64",
                     p.name, p.len
                 )));
+            }
+            if let Some(n) = self.addressing.block_len(p.block) {
+                let top = p.byte + (p.bit as usize + p.len as usize - 1) / 8;
+                if top >= n {
+                    return Err(CodingError::InvalidDef(format!(
+                        "`{}` reaches byte {top} but block {} is {n} byte(s)",
+                        p.name, p.block
+                    )));
+                }
             }
             for o in &p.options {
                 if p.len < 64 && o.value >= (1u64 << p.len) {
@@ -318,7 +459,8 @@ impl CodingDef {
 /// One block of configuration bytes read from (or to be written to) a module.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct CodingBlock {
-    /// The DID this block came from / goes to.
+    /// The block id this block came from / goes to: the UDS DID, or the
+    /// KWP2000 local identifier (`0x00..=0xFF`) — see [`Addressing::block_ids`].
     pub did: u16,
     /// The raw bytes.
     pub bytes: Vec<u8>,
@@ -327,7 +469,7 @@ pub struct CodingBlock {
 /// A module's current configuration: the bytes of each block, in definition order.
 #[derive(Debug, Clone, PartialEq, Eq, Default)]
 pub struct Coding {
-    /// Blocks in the same order as [`Addressing::dids`].
+    /// Blocks in the same order as [`Addressing::block_ids`].
     pub blocks: Vec<CodingBlock>,
 }
 
@@ -509,7 +651,7 @@ pub fn set(def: &CodingDef, coding: &Coding, name: &str, value: u64) -> Result<C
 pub struct ByteChange {
     /// Block index.
     pub block: usize,
-    /// DID of the block.
+    /// Id of the block (DID or KWP2000 local identifier).
     pub did: u16,
     /// Byte offset within the block.
     pub byte: usize,
@@ -570,7 +712,7 @@ pub fn diff_params(def: &CodingDef, old: &Coding, new: &Coding) -> Result<Vec<Pa
 }
 
 // ---------------------------------------------------------------------------
-// I/O layer (UDS over a tiny transport abstraction)
+// I/O layer (UDS / KWP2000 over a tiny transport abstraction)
 // ---------------------------------------------------------------------------
 
 /// The request→response seam and its core-transport adapter now live in
@@ -578,11 +720,12 @@ pub fn diff_params(def: &CodingDef, old: &Coding, new: &Coding) -> Result<Vec<Pa
 /// exported here for backward compatibility.
 pub use opentune_core::{CoreDiag, RawDiag};
 
-/// Check a UDS response against the request's service id (`req_sid`): accept a
+/// Check a response against the request's service id (`req_sid`): accept a
 /// positive response (`req_sid + 0x40`), and map a negative response (0x7F) to a
 /// descriptive error — rejecting a truncated 0x7F and one that echoes a
-/// *different* requested service (a mis-correlated response).
-fn check(req_sid: u8, resp: &[u8]) -> Result<()> {
+/// *different* requested service (a mis-correlated response). KWP2000
+/// negative-response codes are named from the ISO 14230-3 table.
+fn check(req_sid: u8, resp: &[u8], protocol: Protocol) -> Result<()> {
     if resp.is_empty() {
         return Err(CodingError::Protocol("empty response".into()));
     }
@@ -596,10 +739,17 @@ fn check(req_sid: u8, resp: &[u8]) -> Result<()> {
                 resp[1]
             )));
         }
-        return Err(CodingError::Protocol(format!(
-            "negative response 0x{:02X} to service 0x{req_sid:02X}",
-            resp[2]
-        )));
+        return Err(CodingError::Protocol(match protocol {
+            Protocol::Uds => format!(
+                "negative response 0x{:02X} to service 0x{req_sid:02X}",
+                resp[2]
+            ),
+            Protocol::Kwp2000 => format!(
+                "negative response 0x{:02X} ({}) to KWP2000 service 0x{req_sid:02X}",
+                resp[2],
+                opentune_core::protocol::kwp2000::kwp_nrc_name(resp[2])
+            ),
+        }));
     }
     let want = req_sid.wrapping_add(0x40);
     if resp[0] != want {
@@ -615,7 +765,7 @@ fn check(req_sid: u8, resp: &[u8]) -> Result<()> {
 fn read_did(diag: &mut dyn RawDiag, did: u16) -> Result<Vec<u8>> {
     let req = [0x22, (did >> 8) as u8, did as u8];
     let resp = diag.request(&req).map_err(CodingError::Transport)?;
-    check(0x22, &resp)?;
+    check(0x22, &resp, Protocol::Uds)?;
     if resp.len() < 3 || resp[1] != (did >> 8) as u8 || resp[2] != did as u8 {
         return Err(CodingError::Protocol(format!(
             "0x22 response did not echo DID 0x{did:04X}"
@@ -632,7 +782,7 @@ fn write_did(diag: &mut dyn RawDiag, did: u16, data: &[u8]) -> Result<()> {
     req.extend_from_slice(&[0x2E, (did >> 8) as u8, did as u8]);
     req.extend_from_slice(data);
     let resp = diag.request(&req).map_err(CodingError::Transport)?;
-    check(0x2E, &resp)?;
+    check(0x2E, &resp, Protocol::Uds)?;
     if resp.len() < 3 || resp[1] != (did >> 8) as u8 || resp[2] != did as u8 {
         return Err(CodingError::Protocol(format!(
             "0x2E response did not echo DID 0x{did:04X}"
@@ -641,14 +791,77 @@ fn write_did(diag: &mut dyn RawDiag, did: u16, data: &[u8]) -> Result<()> {
     Ok(())
 }
 
-/// Read a module's full coding (every block DID in the definition).
+/// KWP2000 `readDataByLocalIdentifier` service id.
+const KWP_READ_LOCAL_ID: u8 = 0x21;
+/// KWP2000 `writeDataByLocalIdentifier` service id.
+const KWP_WRITE_LOCAL_ID: u8 = 0x3B;
+
+/// Read one local identifier with readDataByLocalIdentifier (`21 <id>`). The
+/// positive response must echo the identifier (`61 <id> <record>`).
+fn read_local_id(diag: &mut dyn RawDiag, id: u8) -> Result<Vec<u8>> {
+    let resp = diag
+        .request(&[KWP_READ_LOCAL_ID, id])
+        .map_err(CodingError::Transport)?;
+    check(KWP_READ_LOCAL_ID, &resp, Protocol::Kwp2000)?;
+    if resp.len() < 2 || resp[1] != id {
+        return Err(CodingError::Protocol(format!(
+            "0x21 response did not echo local identifier 0x{id:02X}"
+        )));
+    }
+    Ok(resp[2..].to_vec())
+}
+
+/// Write one local identifier with writeDataByLocalIdentifier
+/// (`3B <id> <record>`). Requires the positive response to **echo the
+/// identifier** (`7B <id>`) — a bare `7B` or one for another identifier is
+/// rejected, so a mis-correlated ack can't be taken as success.
+fn write_local_id(diag: &mut dyn RawDiag, id: u8, data: &[u8]) -> Result<()> {
+    let mut req = Vec::with_capacity(2 + data.len());
+    req.extend_from_slice(&[KWP_WRITE_LOCAL_ID, id]);
+    req.extend_from_slice(data);
+    let resp = diag.request(&req).map_err(CodingError::Transport)?;
+    check(KWP_WRITE_LOCAL_ID, &resp, Protocol::Kwp2000)?;
+    if resp.len() < 2 || resp[1] != id {
+        return Err(CodingError::Protocol(format!(
+            "0x3B response did not echo local identifier 0x{id:02X}"
+        )));
+    }
+    Ok(())
+}
+
+/// Read one block in the definition's protocol.
+fn read_block(diag: &mut dyn RawDiag, a: &Addressing, id: u16) -> Result<Vec<u8>> {
+    match a.protocol() {
+        Protocol::Uds => read_did(diag, id),
+        Protocol::Kwp2000 => read_local_id(diag, id as u8),
+    }
+}
+
+/// Write one block in the definition's protocol.
+fn write_block(diag: &mut dyn RawDiag, a: &Addressing, id: u16, data: &[u8]) -> Result<()> {
+    match a.protocol() {
+        Protocol::Uds => write_did(diag, id, data),
+        Protocol::Kwp2000 => write_local_id(diag, id as u8, data),
+    }
+}
+
+/// Read a module's full coding (every block in the definition: `22 <did>` or
+/// `21 <local id>`). A block whose length differs from the one the definition
+/// declares ([`Addressing::block_len`]) is a [`CodingError::ShapeMismatch`].
 pub fn read_coding(diag: &mut dyn RawDiag, def: &CodingDef) -> Result<Coding> {
     let mut blocks = Vec::new();
-    for &did in def.addressing.dids() {
-        blocks.push(CodingBlock {
-            did,
-            bytes: read_did(diag, did)?,
-        });
+    for (i, did) in def.addressing.block_ids().into_iter().enumerate() {
+        let bytes = read_block(diag, &def.addressing, did)?;
+        if let Some(n) = def.addressing.block_len(i) {
+            if bytes.len() != n {
+                return Err(CodingError::ShapeMismatch(format!(
+                    "{} is {} byte(s), the definition expects {n} (a different record layout?)",
+                    def.addressing.block_name(did),
+                    bytes.len()
+                )));
+            }
+        }
+        blocks.push(CodingBlock { did, bytes });
     }
     Ok(Coding { blocks })
 }
@@ -681,6 +894,12 @@ pub enum WriteOutcome {
         /// The block (DID) that failed to verify.
         did: u16,
     },
+    /// Every changed block was written and acknowledged, but the module still
+    /// reads back its old record: the definition says it applies a written
+    /// record only after a restart ([`Addressing::applies_after_restart`]).
+    /// **Not verified** — restart the module and read it again; a module that
+    /// ignored the write looks the same until then.
+    PendingRestart,
     /// A write failed partway. [`WriteReport::written`] holds the acknowledged
     /// DIDs; this DID's outcome is **unknown** and must not be blindly retried.
     WriteError {
@@ -720,10 +939,10 @@ impl WriteReport {
     }
 }
 
-/// Confirm a coding's blocks match the definition's DIDs (count + order), and
-/// optionally that each block is the same length as a reference coding's.
+/// Confirm a coding's blocks match the definition's block ids (count + order),
+/// and optionally that each block is the same length as a reference coding's.
 fn check_layout(def: &CodingDef, c: &Coding, what: &str, reference: Option<&Coding>) -> Result<()> {
-    let dids = def.addressing.dids();
+    let dids = def.addressing.block_ids();
     if c.blocks.len() != dids.len() {
         return Err(CodingError::ShapeMismatch(format!(
             "{what} has {} block(s), definition declares {}",
@@ -734,9 +953,19 @@ fn check_layout(def: &CodingDef, c: &Coding, what: &str, reference: Option<&Codi
     for (i, (&did, b)) in dids.iter().zip(c.blocks.iter()).enumerate() {
         if b.did != did {
             return Err(CodingError::ShapeMismatch(format!(
-                "{what} block {i} is DID 0x{:04X}, definition says 0x{did:04X}",
-                b.did
+                "{what} block {i} is {}, definition says {}",
+                def.addressing.block_name(b.did),
+                def.addressing.block_name(did)
             )));
+        }
+        if let Some(n) = def.addressing.block_len(i) {
+            if b.bytes.len() != n {
+                return Err(CodingError::ShapeMismatch(format!(
+                    "{what} {} is {} byte(s), the definition expects {n}",
+                    def.addressing.block_name(did),
+                    b.bytes.len()
+                )));
+            }
         }
         if let Some(r) = reference {
             if r.blocks[i].bytes.len() != b.bytes.len() {
@@ -759,15 +988,20 @@ fn check_layout(def: &CodingDef, c: &Coding, what: &str, reference: Option<&Codi
 /// read — so a value that drifted elsewhere since the edit is never clobbered. If
 /// the live value drifted at a byte the edit *overwrites*, that is a
 /// [`CodingError::StaleBaseline`] conflict unless [`WriteOptions::force_overwrite`].
-/// Changed blocks are written (0x2E) then read back to verify.
+/// Changed blocks are written (`2E <did>` or KWP2000 `3B <local id>`, whole
+/// records) then read back to verify. For a module that applies a record only
+/// after a restart ([`Addressing::applies_after_restart`]), a read-back that is
+/// still the old record is [`WriteOutcome::PendingRestart`].
 ///
 /// Returns `Err` only when **nothing was written** (invalid definition, shape
 /// mismatch, stale-baseline conflict, or the initial read failed). Once writing
 /// starts, the result is `Ok(report)` whose [`WriteReport::outcome`] records
 /// success, a verify failure or a partial write — always with the `backup`.
 ///
-/// This does **not** perform SecurityAccess; when `def.requires_security` the
-/// caller must already have unlocked the module (the report flags it).
+/// This does **not** perform SecurityAccess or start a diagnostic session;
+/// when `def.requires_security` the caller must already have unlocked the
+/// module (the report flags it), and a KWP2000 caller must have started
+/// [`Addressing::kwp_session`].
 pub fn write_coding(
     diag: &mut dyn RawDiag,
     def: &CodingDef,
@@ -785,7 +1019,7 @@ pub fn write_coding(
 
     // Merge the intended edits (desired vs baseline) onto the fresh live read,
     // rejecting drift at any byte the edit would overwrite.
-    let dids = def.addressing.dids().to_vec();
+    let dids = def.addressing.block_ids();
     let mut target = live.clone();
     for bi in 0..dids.len() {
         let base = &baseline.blocks[bi].bytes;
@@ -835,7 +1069,7 @@ pub fn write_coding(
     // so far, and marks the failing DID uncertain (do not blindly retry).
     for &bi in &changed_blocks {
         let block = &target.blocks[bi];
-        match write_did(diag, block.did, &block.bytes) {
+        match write_block(diag, &def.addressing, block.did, &block.bytes) {
             Ok(()) => report.written.push(block.did),
             Err(e) => {
                 report.outcome = WriteOutcome::WriteError {
@@ -852,15 +1086,26 @@ pub fn write_coding(
         return Ok(report);
     }
     let after = read_coding(diag, def)?;
+    let after_restart = def.addressing.applies_after_restart();
+    let mut pending = false;
     for &bi in &changed_blocks {
         let want = &target.blocks[bi];
         let got = after.blocks.get(bi).ok_or(CodingError::MissingBlock(bi))?;
-        if got.bytes != want.bytes {
-            report.outcome = WriteOutcome::VerifyFailed { did: want.did };
-            return Ok(report);
+        if got.bytes == want.bytes {
+            continue;
         }
+        if after_restart && got.bytes == live.blocks[bi].bytes {
+            pending = true; // stored, not yet running: only a restart tells
+            continue;
+        }
+        report.outcome = WriteOutcome::VerifyFailed { did: want.did };
+        return Ok(report);
     }
-    report.outcome = WriteOutcome::Verified;
+    report.outcome = if pending {
+        WriteOutcome::PendingRestart
+    } else {
+        WriteOutcome::Verified
+    };
     Ok(report)
 }
 
@@ -1378,5 +1623,294 @@ mod tests {
             read_coding(&mut diag, &def),
             Err(CodingError::Transport(_))
         ));
+    }
+
+    // -- KWP2000 local identifiers ------------------------------------------
+
+    fn kwp_def(after_restart: bool) -> CodingDef {
+        CodingDef {
+            id: "kwp-test".into(),
+            name: "KWP test module".into(),
+            module: "synthetic".into(),
+            requires_security: false,
+            addressing: Addressing::KwpLocalId {
+                local_ids: vec![0xFE],
+                session: 0x92,
+                lengths: vec![4],
+                applies_after_restart: after_restart,
+            },
+            params: vec![
+                CodingParam {
+                    name: "Mode".into(),
+                    block: 0,
+                    byte: 0,
+                    bit: 0,
+                    len: 8,
+                    kind: ParamKind::Enum,
+                    options: vec![
+                        CodingOption {
+                            value: 0,
+                            label: "a".into(),
+                        },
+                        CodingOption {
+                            value: 1,
+                            label: "b".into(),
+                        },
+                    ],
+                    note: String::new(),
+                },
+                CodingParam {
+                    name: "Ratio".into(),
+                    block: 0,
+                    byte: 1,
+                    bit: 0,
+                    len: 16,
+                    kind: ParamKind::Number,
+                    options: vec![],
+                    note: String::new(),
+                },
+            ],
+        }
+    }
+
+    /// Scripted KWP2000 module: `21`/`3B` on a local-id store. With
+    /// `after_restart`, a write is stored but reads keep answering the running
+    /// copy until `restart()`.
+    struct KwpScript {
+        running: std::collections::HashMap<u8, Vec<u8>>,
+        stored: std::collections::HashMap<u8, Vec<u8>>,
+        after_restart: bool,
+        bare_ack: bool,
+        log: Vec<Vec<u8>>,
+    }
+    impl KwpScript {
+        fn new(id: u8, rec: Vec<u8>, after_restart: bool) -> Self {
+            let m: std::collections::HashMap<u8, Vec<u8>> = [(id, rec)].into_iter().collect();
+            KwpScript {
+                running: m.clone(),
+                stored: m,
+                after_restart,
+                bare_ack: false,
+                log: Vec::new(),
+            }
+        }
+        fn restart(&mut self) {
+            self.running = self.stored.clone();
+        }
+    }
+    impl RawDiag for KwpScript {
+        fn request(&mut self, req: &[u8]) -> std::result::Result<Vec<u8>, String> {
+            self.log.push(req.to_vec());
+            match req[0] {
+                0x21 => match self.running.get(&req[1]) {
+                    Some(d) => {
+                        let mut r = vec![0x61, req[1]];
+                        r.extend_from_slice(d);
+                        Ok(r)
+                    }
+                    None => Ok(vec![0x7F, 0x21, 0x31]),
+                },
+                0x3B => {
+                    self.stored.insert(req[1], req[2..].to_vec());
+                    if !self.after_restart {
+                        self.running.insert(req[1], req[2..].to_vec());
+                    }
+                    Ok(if self.bare_ack {
+                        vec![0x7B]
+                    } else {
+                        vec![0x7B, req[1]]
+                    })
+                }
+                _ => Ok(vec![0x7F, req[0], 0x11]),
+            }
+        }
+    }
+
+    #[test]
+    fn kwp_def_parses_and_validates() {
+        let js = r#"{"id":"k","name":"K","addressing":{"kind":"kwp_local_id",
+            "local_ids":[254],"session":146,"lengths":[4],"applies_after_restart":true},
+            "params":[{"name":"X","byte":3,"len":8,"kind":"number"}]}"#;
+        let def = CodingDef::from_json(js).unwrap();
+        def.validate().unwrap();
+        assert_eq!(def.addressing.protocol(), Protocol::Kwp2000);
+        assert_eq!(def.addressing.block_ids(), vec![0x00FE]);
+        assert!(def.addressing.dids().is_empty());
+        assert_eq!(def.addressing.kwp_session(), Some(0x92));
+        assert!(def.addressing.applies_after_restart());
+        assert_eq!(def.addressing.block_name(0xFE), "LID 0xFE");
+        // A local id does not fit in u8 -> parse error; defaults apply.
+        assert!(CodingDef::from_json(&js.replace("[254]", "[256]")).is_err());
+        let plain = js.replace(r#","lengths":[4],"applies_after_restart":true"#, "");
+        let d2 = CodingDef::from_json(&plain).unwrap();
+        assert!(!d2.addressing.applies_after_restart());
+        assert_eq!(d2.addressing.block_len(0), None);
+        assert_eq!(sample_def().addressing.kwp_session(), None);
+        assert_eq!(sample_def().addressing.protocol(), Protocol::Uds);
+    }
+
+    #[test]
+    fn kwp_def_validate_catches_bad_defs() {
+        let mut d = kwp_def(false);
+        if let Addressing::KwpLocalId { session, .. } = &mut d.addressing {
+            *session = 0x85;
+        }
+        assert!(
+            matches!(d.validate(), Err(CodingError::InvalidDef(m)) if m.contains("programming"))
+        );
+        let mut d = kwp_def(false);
+        if let Addressing::KwpLocalId { lengths, .. } = &mut d.addressing {
+            *lengths = vec![4, 4];
+        }
+        assert!(matches!(d.validate(), Err(CodingError::InvalidDef(_))));
+        let mut d = kwp_def(false);
+        d.params[1].byte = 3; // 16 bits from byte 3 reach byte 4 of a 4-byte record
+        assert!(
+            matches!(d.validate(), Err(CodingError::InvalidDef(m)) if m.contains("reaches byte 4"))
+        );
+        let mut d = kwp_def(false);
+        if let Addressing::KwpLocalId { local_ids, .. } = &mut d.addressing {
+            *local_ids = vec![0xFE, 0xFE];
+            // lengths now mismatch too; the duplicate is reported first
+        }
+        assert!(matches!(d.validate(), Err(CodingError::InvalidDef(m)) if m.contains("duplicate")));
+    }
+
+    #[test]
+    fn kwp_read_write_verifies_and_sends_only_21_and_3b() {
+        let def = kwp_def(false);
+        let mut io = KwpScript::new(0xFE, vec![0x00, 0xE8, 0x03, 0x77], false);
+        let current = read_coding(&mut io, &def).unwrap();
+        assert_eq!(current.blocks[0].did, 0x00FE);
+        assert_eq!(get(&def, &current, "Ratio").unwrap(), 1000); // LSB first
+        let desired = set(&def, &current, "Ratio", 3070).unwrap();
+        let rep =
+            write_coding(&mut io, &def, &current, &desired, &WriteOptions::default()).unwrap();
+        assert_eq!(rep.outcome, WriteOutcome::Verified);
+        assert_eq!(rep.written, vec![0x00FE]);
+        assert_eq!(io.running[&0xFE], vec![0x00, 0xFE, 0x0B, 0x77]); // byte 3 kept
+        let sids: Vec<u8> = io.log.iter().map(|r| r[0]).collect();
+        assert_eq!(sids, vec![0x21, 0x21, 0x3B, 0x21]);
+        assert_eq!(io.log[2], vec![0x3B, 0xFE, 0x00, 0xFE, 0x0B, 0x77]); // whole record
+    }
+
+    #[test]
+    fn kwp_write_requires_the_local_id_echo() {
+        let def = kwp_def(false);
+        let mut io = KwpScript::new(0xFE, vec![0, 0, 0, 0], false);
+        io.bare_ack = true;
+        let current = read_coding(&mut io, &def).unwrap();
+        let desired = set(&def, &current, "Mode", 1).unwrap();
+        let rep =
+            write_coding(&mut io, &def, &current, &desired, &WriteOptions::default()).unwrap();
+        assert!(matches!(
+            rep.outcome,
+            WriteOutcome::WriteError {
+                uncertain_did: 0x00FE,
+                ..
+            }
+        ));
+        // A read echoing another local id is refused too.
+        let mut wrong = |_r: &[u8]| -> std::result::Result<Vec<u8>, String> {
+            Ok(vec![0x61, 0xFD, 0, 0, 0, 0])
+        };
+        assert!(matches!(
+            read_coding(&mut wrong, &def),
+            Err(CodingError::Protocol(_))
+        ));
+    }
+
+    #[test]
+    fn kwp_record_of_another_length_is_refused() {
+        let def = kwp_def(false);
+        let mut io = KwpScript::new(0xFE, vec![0, 0, 0], false); // 3 bytes, def says 4
+        assert!(matches!(
+            read_coding(&mut io, &def),
+            Err(CodingError::ShapeMismatch(m)) if m.contains("LID 0xFE")
+        ));
+        // A baseline of the wrong length is refused before any I/O.
+        let short = Coding {
+            blocks: vec![CodingBlock {
+                did: 0xFE,
+                bytes: vec![0, 0, 0],
+            }],
+        };
+        io.log.clear();
+        assert!(matches!(
+            write_coding(&mut io, &def, &short, &short, &WriteOptions::default()),
+            Err(CodingError::ShapeMismatch(_))
+        ));
+        assert!(io.log.is_empty());
+    }
+
+    #[test]
+    fn kwp_after_restart_module_reports_pending_restart_not_verified() {
+        let def = kwp_def(true);
+        let mut io = KwpScript::new(0xFE, vec![0, 0, 0, 0], true);
+        let current = read_coding(&mut io, &def).unwrap();
+        let desired = set(&def, &current, "Mode", 1).unwrap();
+        let rep =
+            write_coding(&mut io, &def, &current, &desired, &WriteOptions::default()).unwrap();
+        assert_eq!(rep.outcome, WriteOutcome::PendingRestart);
+        assert!(!rep.is_verified());
+        assert_eq!(rep.written, vec![0x00FE]);
+        io.restart();
+        assert_eq!(
+            get(&def, &read_coding(&mut io, &def).unwrap(), "Mode").unwrap(),
+            1
+        );
+
+        // Without the flag, the same module is a verify failure.
+        let strict = kwp_def(false);
+        let mut io = KwpScript::new(0xFE, vec![0, 0, 0, 0], true);
+        let current = read_coding(&mut io, &strict).unwrap();
+        let desired = set(&strict, &current, "Mode", 1).unwrap();
+        let rep = write_coding(
+            &mut io,
+            &strict,
+            &current,
+            &desired,
+            &WriteOptions::default(),
+        )
+        .unwrap();
+        assert_eq!(rep.outcome, WriteOutcome::VerifyFailed { did: 0x00FE });
+
+        // With the flag, a read-back that is neither old nor new still fails.
+        let mut calls = 0;
+        let mut odd = |req: &[u8]| -> std::result::Result<Vec<u8>, String> {
+            match req[0] {
+                0x21 => {
+                    calls += 1;
+                    let rec: [u8; 4] = if calls <= 1 { [0; 4] } else { [9, 9, 9, 9] };
+                    let mut r = vec![0x61, 0xFE];
+                    r.extend_from_slice(&rec);
+                    Ok(r)
+                }
+                _ => Ok(vec![0x7B, 0xFE]),
+            }
+        };
+        let base = Coding {
+            blocks: vec![CodingBlock {
+                did: 0xFE,
+                bytes: vec![0; 4],
+            }],
+        };
+        let desired = set(&def, &base, "Mode", 1).unwrap();
+        let rep = write_coding(&mut odd, &def, &base, &desired, &WriteOptions::default()).unwrap();
+        assert_eq!(rep.outcome, WriteOutcome::VerifyFailed { did: 0x00FE });
+    }
+
+    #[test]
+    fn kwp_negative_response_is_named() {
+        let def = kwp_def(false);
+        let mut io =
+            |req: &[u8]| -> std::result::Result<Vec<u8>, String> { Ok(vec![0x7F, req[0], 0x80]) };
+        match read_coding(&mut io, &def) {
+            Err(CodingError::Protocol(m)) => assert!(
+                m.contains("serviceNotSupportedInActiveDiagnosticSession"),
+                "{m}"
+            ),
+            other => panic!("{other:?}"),
+        }
     }
 }

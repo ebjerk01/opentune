@@ -20,6 +20,20 @@
 //! | Write parameter — 3. backup | none | `Host::backup` (refused when empty) | ALL coding blocks read in step 2, concatenated in block order (label names each DID) |
 //! | Write parameter — 4. write | (`ack.target() == module` re-checked first, else nothing is sent) `10 03`; `27 <lvl>`, `27 <lvl+1> <key>` (only when a seed/key id is entered, via `Host::unlocker_for`; a rejected key is never retried); `22 <did>` per block (must equal the backup byte for byte, else NOTHING is written); `22 <did>` per block (the engine's fresh baseline); `2E <did> <block>` per CHANGED block; `22 <did>` per written block (verify); `10 01` (best effort) | `mutate` (the `Ack`'s module; receipt must match the step-2 bytes: CRC + length) | as step 3 |
 //!
+//! **KWP2000 definitions** (`addressing.kind = "kwp_local_id"`, e.g. the
+//! Ultimate-NAG52 pack) run the same confirm → pre-read → backup → mutate
+//! pipeline with KWP2000 services instead:
+//!
+//! | Operation | SIDs sent (in order) | Path | Backup source |
+//! |---|---|---|---|
+//! | Read coding / preview | `21 <local id>` per block (in the module's current session) | `read` | n/a (read only) |
+//! | Write parameter — 1. confirm / 2. pre-read / 3. backup | as above (pre-read is `21 <local id>` per block) | as above | ALL records read in step 2, concatenated in block order (label names each `LID`) |
+//! | Write parameter — 4. write | (`ack.target() == module` re-checked first, else nothing is sent) `10 <session>` (the definition's session, through the KWP adaptation path's `kwp::establish`; never `85`); `27 <lvl>`, `27 <lvl+1> <key>` (only when a seed/key id is entered, handler from `Unlocker::seed_key`, default level 03; never retried); `21 <local id>` per block (must equal the backup byte for byte, else NOTHING is written); `21 <local id>` per block (the engine's fresh baseline); `3B <local id> <record>` per CHANGED block (whole record, `7B <local id>` echo required); `21 <local id>` per written block (verify). No session exit is sent (like the KWP adaptation path; the module falls back on its own) | `mutate` (the `Ack`'s module; receipt must match the step-2 bytes: CRC + length) | as step 3 |
+//!
+//! A module that applies a written record only after a restart
+//! (`applies_after_restart`) ends **pending restart**, not verified: the
+//! panel says to restart it and read again. OpenTune never resets it.
+//!
 //! Not ported: a one-click "restore from backup" (the vault keeps the old
 //! blocks; re-applying them is a normal write of the old parameter values).
 
@@ -38,7 +52,7 @@ use crate::widgets::packs::{PackKind, PackPicker};
 use eframe::egui::{self, RichText};
 use opentune_core::RawDiag;
 use opentune_diag::coding::{
-    decode, read_coding, set, write_coding, Coding, CodingDef, ParamKind, WriteOptions,
+    decode, read_coding, set, write_coding, Coding, CodingDef, ParamKind, Protocol, WriteOptions,
     WriteOutcome, WriteReport,
 };
 use std::path::{Path, PathBuf};
@@ -115,12 +129,20 @@ pub(crate) fn backup_blob(c: &Coding) -> Vec<u8> {
     c.blocks.iter().flat_map(|b| b.bytes.clone()).collect()
 }
 
-/// The vault label: definition, module and the DID:length of each block.
+/// The vault label: definition, module and the block id:length of each block
+/// (`DID0600x2`, or `LIDFEx28` for a KWP2000 local identifier).
 pub(crate) fn backup_label(def: &CodingDef, module: DiagTarget, c: &Coding) -> String {
+    let kwp = def.addressing.protocol() == Protocol::Kwp2000;
     let blocks: Vec<String> = c
         .blocks
         .iter()
-        .map(|b| format!("DID{:04X}x{}", b.did, b.bytes.len()))
+        .map(|b| {
+            if kwp {
+                format!("LID{:02X}x{}", b.did, b.bytes.len())
+            } else {
+                format!("DID{:04X}x{}", b.did, b.bytes.len())
+            }
+        })
         .collect();
     format!("coding {} tx{:X} {}", def.id, module.tx, blocks.join(" "))
 }
@@ -163,35 +185,80 @@ pub(crate) fn write_op(
 
 /// The write itself, inside `mutate`.
 fn write_body(d: &mut dyn RawDiag, args: WriteArgs) -> Result<WriteReport, String> {
+    if let Some(session) = args.def.addressing.kwp_session() {
+        return kwp_write_body(d, session, args);
+    }
     opentune_hub::adapter::enter_extended_session(d)?;
     let r = (|| {
         if let Some((u, level)) = &args.unlock {
             u.unlock_uds(d, *level)?;
         }
-        let live = read_coding(d, &args.def).map_err(err)?;
-        if live != args.old {
-            return Err(
-                "the module's coding changed since it was backed up; nothing was written \
-                 (read it again)"
-                    .to_string(),
-            );
-        }
-        let want = set(&args.def, &live, &args.name, args.value).map_err(err)?;
-        write_coding(d, &args.def, &live, &want, &WriteOptions::default()).map_err(err)
+        compare_and_write(d, &args)
     })();
     opentune_hub::adapter::leave_session(d);
     r
 }
 
-fn outcome_text(o: &WriteOutcome) -> (Tone, String) {
+/// A KWP2000 definition's write: the definition's session and, with a seed/key
+/// id, SecurityAccess — through the KWP adaptation path's `establish`, so the
+/// session sequence is the same — then the shared compare-and-write. No
+/// session exit (the KWP path sends none; the module falls back on its own).
+fn kwp_write_body(
+    d: &mut dyn RawDiag,
+    session: u8,
+    args: WriteArgs,
+) -> Result<WriteReport, String> {
+    use opentune_diag::adaptation::kwp::{self, KwpLogin};
+    let handler = match &args.unlock {
+        Some((u, _)) => Some(u.seed_key()?),
+        None => None,
+    };
+    let login = KwpLogin {
+        session: Some(session),
+        security_level: args
+            .unlock
+            .as_ref()
+            .map(|(_, l)| *l)
+            .unwrap_or(kwp::VAG_SECURITY_LEVEL),
+        seed_key: handler.as_deref(),
+    };
+    kwp::establish(d, &login).map_err(err)?;
+    compare_and_write(d, &args)
+}
+
+/// Re-read, refuse when the module no longer matches the backup, then write.
+fn compare_and_write(d: &mut dyn RawDiag, args: &WriteArgs) -> Result<WriteReport, String> {
+    let live = read_coding(d, &args.def).map_err(err)?;
+    if live != args.old {
+        return Err(
+            "the module's coding changed since it was backed up; nothing was written \
+             (read it again)"
+                .to_string(),
+        );
+    }
+    let want = set(&args.def, &live, &args.name, args.value).map_err(err)?;
+    write_coding(d, &args.def, &live, &want, &WriteOptions::default()).map_err(err)
+}
+
+fn outcome_text(o: &WriteOutcome, a: &opentune_diag::coding::Addressing) -> (Tone, String) {
     match o {
         WriteOutcome::Planned => (Tone::Muted, "planned (dry run): nothing written".into()),
         WriteOutcome::NoChange => (Tone::Muted, "no change: nothing written".into()),
         WriteOutcome::Verified => (Tone::Ok, "written and verified".into()),
         WriteOutcome::Unverified => (Tone::Warn, "written, not verified".into()),
+        WriteOutcome::PendingRestart => (
+            Tone::Warn,
+            "written and acknowledged, NOT yet verified: this module applies its \
+             configuration after a restart. Switch the ignition off and on, then read the \
+             coding again to verify (the backup is in the vault)"
+                .into(),
+        ),
         WriteOutcome::VerifyFailed { did } => (
             Tone::Crit,
-            format!("VERIFY FAILED on DID 0x{did:04X}: the module reads back something else"),
+            format!(
+                "VERIFY FAILED on {}: the module reads back something else",
+                a.block_name(*did)
+            ),
         ),
         WriteOutcome::WriteError {
             uncertain_did,
@@ -199,8 +266,9 @@ fn outcome_text(o: &WriteOutcome) -> (Tone, String) {
         } => (
             Tone::Crit,
             format!(
-                "write error on DID 0x{uncertain_did:04X} (its state is UNKNOWN, do not retry \
-                 blindly): {message}"
+                "write error on {} (its state is UNKNOWN, do not retry \
+                 blindly): {message}",
+                a.block_name(*uncertain_did)
             ),
         ),
     }
@@ -342,7 +410,11 @@ impl CodingView {
                 "choose a backup folder first: the old coding must be kept".into(),
             ));
         }
-        let unlock = match self.security.resolve(host, 0x01) {
+        let default_level = match l.def.addressing.protocol() {
+            Protocol::Uds => 0x01,
+            Protocol::Kwp2000 => opentune_diag::adaptation::kwp::VAG_SECURITY_LEVEL,
+        };
+        let unlock = match self.security.resolve(host, default_level) {
             Ok(u) => u,
             Err(e) => return self.msg = Some((Tone::Crit, e)),
         };
@@ -428,7 +500,13 @@ impl CodingView {
                 None => Step::Write(job, receipt),
                 Some(r) => {
                     self.msg = Some(match &r {
-                        Ok(rep) => outcome_text(&rep.outcome),
+                        Ok(rep) => match self.loaded.as_ref() {
+                            Some(l) => outcome_text(&rep.outcome, &l.def.addressing),
+                            None => outcome_text(
+                                &rep.outcome,
+                                &opentune_diag::coding::Addressing::Did { dids: Vec::new() },
+                            ),
+                        },
                         Err(e) => (Tone::Crit, format!("write failed: {e}")),
                     });
                     if let Ok(rep) = &r {
@@ -635,7 +713,11 @@ impl NativeView for CodingView {
                         pl::mono(
                             ui,
                             host,
-                            &format!("DID {:04X}: {}", b.did, pl::hex(&b.bytes)),
+                            &format!(
+                                "{}: {}",
+                                l.def.addressing.block_name(b.did),
+                                pl::hex(&b.bytes)
+                            ),
                         );
                     }
                     ui.add_space(6.0);
@@ -700,8 +782,11 @@ impl NativeView for CodingView {
                                 ui,
                                 host,
                                 &format!(
-                                    "DID {:04X} byte {}: {:02X} → {:02X}",
-                                    c.did, c.byte, c.old, c.new
+                                    "{} byte {}: {:02X} → {:02X}",
+                                    l.def.addressing.block_name(c.did),
+                                    c.byte,
+                                    c.old,
+                                    c.new
                                 ),
                             );
                         }
@@ -1011,5 +1096,124 @@ mod tests {
         fx.host(BCM, |h| v.request_write(h, "DRL".into(), 1));
         assert!(matches!(v.step, Step::Idle));
         assert!(bus.wire().is_empty());
+    }
+
+    // -- KWP2000 (the Ultimate-NAG52 pack) ----------------------------------
+
+    const TCU: DiagTarget = DiagTarget::can(0x7E1, 0x7E9);
+
+    fn nag52_def() -> PathBuf {
+        PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../packs/ultimate-nag52/coding/un52-tcm-config.json")
+    }
+
+    /// A 28-byte configuration record (invented values; diff ratio 1000).
+    fn nag52_record() -> Vec<u8> {
+        let mut r = vec![0u8; 28];
+        r[1..3].copy_from_slice(&1000u16.to_le_bytes());
+        r
+    }
+
+    /// A TCU that speaks KWP2000 sessions 0x81 / 0x92 and accepts `3B` only
+    /// in 0x92, next to a UDS engine.
+    fn kwp_bus() -> Bus {
+        let mut tcu = UdsServer::with_config(ServerConfig {
+            supported_sessions: vec![0x01, 0x81, 0x92],
+            ..Default::default()
+        });
+        tcu.set_local_id(0xFE, nag52_record());
+        tcu.restrict_service_to_sessions(0x3B, &[0x92]);
+        Bus::default()
+            .uds(0x7E0, 0x7E8, server([0x00, 0x11]))
+            .uds(0x7E1, 0x7E9, tcu)
+    }
+
+    fn lid(bus: &Bus) -> Vec<u8> {
+        bus.with_uds(0x7E1, 0x7E9, |s| s.local_id(0xFE).unwrap().to_vec())
+    }
+
+    #[test]
+    fn kwp_reads_and_previews_send_only_21() {
+        let bus = kwp_bus();
+        let a = bus.access("sim");
+        let l = load(&nag52_def()).unwrap();
+        assert_eq!(l.module, Some(TCU));
+        let c = read_op(&a, TCU, l.def.clone()).unwrap();
+        assert_eq!(c.blocks[0].bytes, nag52_record());
+        let p = preview_op(&a, TCU, l.def.clone(), "Default profile".into(), 2).unwrap();
+        assert_eq!(p.outcome, WriteOutcome::Planned);
+        assert!(
+            bus.wire().iter().all(|(_, r)| r == &vec![0x21, 0xFE]),
+            "{:02X?}",
+            bus.wire()
+        );
+        assert_eq!(lid(&bus), nag52_record(), "a preview writes nothing");
+        assert_eq!(
+            backup_label(&l.def, TCU, &c),
+            "coding un52-tcm-config tx7E1 LIDFEx28"
+        );
+    }
+
+    #[test]
+    fn kwp_write_runs_confirm_backup_and_the_definitions_session() {
+        let bus = kwp_bus();
+        let mut fx = Fixture::new("coding-kwp");
+        fx.adapter = Some(bus.access("sim"));
+        let mut v = CodingView {
+            records: pl::Records::in_dir(&fx.dir),
+            ..Default::default()
+        };
+        v.set_def(&nag52_def());
+        fx.host(ENGINE, |h| v.request_write(h, "Default profile".into(), 2));
+        let Step::Confirm(_, p) = &v.step else {
+            panic!("expected the confirmation: {:?}", v.msg)
+        };
+        assert_eq!(p.module, TCU);
+        fx.host(ENGINE, |h| v.tick(h));
+        assert!(bus.wire().is_empty(), "nothing before the confirmation");
+        fx.confirms
+            .answer(&pl::confirm_key("coding-write", TCU), true);
+        run(&mut v, &mut fx, ENGINE);
+        let rep = v.last.take().unwrap().unwrap();
+        // The simulator applies at once, so the read-back verifies.
+        assert_eq!(rep.outcome, WriteOutcome::Verified, "{:?}", v.msg);
+        // The vault holds the OLD record, the module the new one.
+        let backup = v.last_backup.clone().unwrap();
+        assert_eq!(std::fs::read(&backup).unwrap(), nag52_record());
+        let mut want = nag52_record();
+        want[10] = 2;
+        assert_eq!(lid(&bus), want);
+        // Only the TCU was addressed, with KWP2000 services only, and the
+        // session the definition names came before the write.
+        assert!(bus.sent_to(0x7E0).is_empty());
+        let tcu = bus.sent_to(0x7E1);
+        assert_eq!(tcu[0], vec![0x21, 0xFE], "pre-read first");
+        let ses = tcu.iter().position(|r| r == &vec![0x10, 0x92]).unwrap();
+        let wr = tcu.iter().position(|r| r[0] == 0x3B).unwrap();
+        assert!(ses < wr);
+        assert!(
+            tcu.iter().all(|r| [0x10, 0x21, 0x3B].contains(&r[0])),
+            "{tcu:02X?}"
+        );
+        assert!(!tcu.contains(&vec![0x10, 0x03]) && !tcu.contains(&vec![0x10, 0x01]));
+        assert_eq!(tcu[wr].len(), 2 + 28, "the whole record");
+    }
+
+    #[test]
+    fn kwp_pending_restart_is_reported_not_verified() {
+        let (tone, text) = outcome_text(
+            &WriteOutcome::PendingRestart,
+            &load(&nag52_def()).unwrap().def.addressing,
+        );
+        assert_eq!(tone, Tone::Warn);
+        assert!(
+            text.contains("NOT yet verified") && text.contains("restart"),
+            "{text}"
+        );
+        let (_, e) = outcome_text(
+            &WriteOutcome::VerifyFailed { did: 0xFE },
+            &load(&nag52_def()).unwrap().def.addressing,
+        );
+        assert!(e.contains("LID 0xFE"), "{e}");
     }
 }

@@ -1,6 +1,7 @@
 # Module coding
 
-The `opentune-diag` coding engine (the `coding` module) reads a module's configuration bytes over UDS,
+The `opentune-diag` coding engine (the `coding` module) reads a module's configuration bytes over UDS
+(DIDs) or KWP2000 (local identifiers, see [KWP2000 addressing](#kwp2000-addressing)),
 decodes them with a **coding-label set** (a `CodingDef`: named bit fields with
 options), previews an edit as a byte and parameter diff, and writes it back
 safely: it re-reads the module first (that read is the backup), merges only the
@@ -13,7 +14,8 @@ comes from, what was tested, and what is missing.
 
 ## Field convention
 
-A parameter is `byte`, `bit`, `len` inside one block (DID). Bit 0 is the
+A parameter is `byte`, `bit`, `len` inside one block (a DID or a KWP2000 local
+identifier). Bit 0 is the
 least-significant bit of `byte`; wider fields continue into higher bits and
 higher bytes. Label tables usually give a byte and a **mask**: a mask such as
 `0x30` is `bit = 4, len = 2`, and option values are the field value *after*
@@ -27,6 +29,7 @@ conversion; a mask with a hole (`0x05`) is not one field and is refused.
 | VAG | Pack [`vag-mib2-coding`](../packs/vag-mib2-coding/): the long coding of the **MIB2 High** infotainment unit (module 5F), 118 parameters over bytes 0-24, DID `0x0600` | [jilleb/mib2-toolbox](https://github.com/jilleb/mib2-toolbox) `Toolbox/GEM/mqb-coding.esd` @ `a8e2f08` (**MIT**, (c) 2019 Chillout); DID `0x0600` "VW Coding Value" from [bri3d/VW_Flash](https://github.com/bri3d/VW_Flash) `lib/constants.py` @ `293f46d` (BSD-2-Clause) | `synthetic-tested` |
 | VAG, other modules | nothing | no openly licensed byte/bit table found (see below) | — |
 | Ford As-Built | **format only**: line parser, checksum, `.ab` reader, block ↔ DID mapping (`opentune_diag::coding::asbuilt`, `opentune coding asbuilt`) — **no labels** | format: [carp3/AsBuilt-Browser](https://github.com/carp3/AsBuilt-Browser) @ `bbcff56` (**MIT**) and [consp/apim-asbuilt-decode](https://github.com/consp/apim-asbuilt-decode) @ `32ac874` (**GPL-3.0**) | `synthetic-tested` |
+| Ultimate-NAG52 (open TCU) | Pack [`ultimate-nag52`](../packs/ultimate-nag52/): the configuration record ("SCN") of the open-source Ultimate-NAG52 TCU for Mercedes 722.6 gearboxes, 19 parameters over KWP2000 local identifier `0xFE` (28 bytes), the first KWP2000 coding pack | [rnd-ash/ultimate-nag52-fw](https://github.com/rnd-ash/ultimate-nag52-fw) @ `02562b9` and [rnd-ash/ultimate-nag52-config-app](https://github.com/rnd-ash/ultimate-nag52-config-app) @ `3869aa3` (both **GPL-3.0**) | `synthetic-tested` |
 | Ford/Volvo/JLR CCF / CCC | **importer only** for a parameter descriptor *you* supply (`opentune_diag::coding::ccf`, `opentune coding import-ccf`) — **no descriptor ships** | structure as read by [5555l/ccf_parser](https://github.com/5555l/ccf_parser) @ `479ac82` (**GPL-3.0**) | `synthetic-tested` |
 
 The [`vcar-demo`](../packs/vcar-demo/) pack also has coding sets, for the
@@ -59,6 +62,43 @@ over `opentune-udssim` and over the `vcar` virtual car, and through the CLI's
 - that every MIB2 software train uses all 25 bytes the same way.
 
 Never run against a real unit. Keep the backup the write report prints.
+
+### Ultimate-NAG52 TCU configuration (`ultimate-nag52`)
+
+[Ultimate-NAG52](https://github.com/rnd-ash/ultimate-nag52-fw) is open hardware
+and GPL-3.0 firmware that replaces the Mercedes EGS on 722.6 (NAG52) gearboxes.
+Its configuration record (`struct TCM_CORE_CONFIG`, which the firmware calls the
+"SCN") is KWP2000 local identifier `0xFE`: `21 FE` reads it, `3B FE <28 bytes>`
+writes it. This is the project's own record, not an OEM EGS coding.
+
+Where each fact comes from (both repositories ship the plain GNU GPL v3 text
+with no version restriction, checked 2026-11-27):
+
+| Fact | Source |
+|---|---|
+| Field order, types, packed little-endian layout (28 bytes) | `ultimate-nag52-fw` `src/nvs/eeprom_config.h` @ `02562b9` |
+| Local identifier `0xFE` | `src/diag/diag_data.h` (`RLI_TCM_CONFIG`) |
+| `21 FE` → `61 FE <record>`, `3B FE` → `7B FE`; `3B` accepted only in sessions `0x85` / `0x89` / `0x92` / `0x93` | `src/diag/kwp2000.cpp` |
+| Session values, CAN ids `0x7E1` (tester) / `0x7E9` (TCU) | `src/diag/kwp2000_defines.h` |
+| Write refused in D / R / +/- (NRC `0x22`), and for a bad profile, engine type or 4MATIC ratio (NRC `0x12`) | `src/diag/diag_data.cpp` `set_tcm_config` |
+| The write goes to flash; the running copy (what `21 FE` returns) changes only at the next start | `src/nvs/eeprom_config.cpp` `save_core_config`, `diag_data.cpp` `get_tcm_config` |
+| Option labels, units and the x1000 / x10 scalings | `ultimate-nag52-config-app` `config_app/src/ui/configuration/cfg_structs.rs`, `mod.rs` @ `3869aa3` |
+
+What OpenTune does differently from the project's config app: it writes in the
+extended session `0x92` (the app uses the programming session `0x85`, which
+coding never enters), and it does **not** reset the TCU afterwards (the app
+sends `11 01`). Because the TCU keeps running on the old record until it
+restarts, a write ends **pending restart**: switch the ignition off and on and
+read the coding again to verify. Byte 0 (the deprecated `is_large_nag`, which
+the config app reuses as a "TCC Zener" flag) and the eFuse record (`0xFD`,
+one-time board fuses) are left out on purpose.
+
+Verified: the layout decodes the firmware's own default record field by field;
+every option encodes alone; read / edit / write / read-back runs over the
+`opentune-udssim` KWP2000 extension and the native Coding panel's simulated bus
+(confirmation, vault backup, `10 92` before `3B FE`). **Not verified:** never
+run against a real TCU. A firmware with another record length is refused, but
+one with a different layout of the same length would not be noticed.
 
 ### Ford As-Built
 
@@ -123,6 +163,43 @@ data. The output file is never overwritten.
 A file named `ccc_descr.xml` was asked about for this work; no public copy or
 description of it was found, so the importer follows ccf_parser's structure. A
 descriptor in another structure is rejected with the block names it did find.
+
+## KWP2000 addressing
+
+A definition addresses KWP2000 (ISO 14230-3) modules with
+
+```json
+"addressing": {
+  "kind": "kwp_local_id",
+  "local_ids": [254],
+  "session": 146,
+  "lengths": [28],
+  "applies_after_restart": true
+}
+```
+
+- `local_ids`: one block per local identifier, read with
+  `readDataByLocalIdentifier` (`21 <id>`; the response must echo the id) and
+  written whole with `writeDataByLocalIdentifier` (`3B <id> <record>`; the
+  `7B <id>` echo is required).
+- `session`: the diagnostic session a write needs. The engine does not send
+  it. The native Coding panel starts it (and SecurityAccess when a seed/key id
+  is entered, default level `03`) through the KWP adaptation path's
+  `kwp::establish`, inside the same confirm → pre-read → vault backup →
+  `mutate` pipeline as a UDS write. `0x85` (programming) is refused.
+- `lengths` (optional): the record length per block. A read of any other
+  length is refused, so a module running another record layout is never
+  decoded or written with this one.
+- `applies_after_restart` (optional): the module stores a record but runs on
+  the old one until it restarts. A read-back that still equals the backup is
+  then `pending restart` (not verified) instead of a verify failure.
+
+The engine runs over whatever transport the caller opened (ISO-TP on CAN, VW
+TP2.0, K-line). The native panel addresses the definition's `req_id` /
+`resp_id` (ISO-TP) or the app target. The `opentune coding write` CLI does
+not start a KWP2000 session: it writes in the module's current session (a
+module that needs a session answers with a negative response and nothing is
+written). Reads work everywhere.
 
 ## Sources checked and not used
 

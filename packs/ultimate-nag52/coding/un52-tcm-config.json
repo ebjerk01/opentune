@@ -1,0 +1,313 @@
+{
+  "id": "un52-tcm-config",
+  "name": "Ultimate-NAG52 TCU - configuration (SCN)",
+  "module": "Ultimate-NAG52, the open-source replacement TCU for Mercedes 722.6 (NAG52) gearboxes. Its configuration record ('SCN', struct TCM_CORE_CONFIG, 28 bytes, little-endian) is KWP2000 local identifier 0xFE: read with 21 FE, written with 3B FE in a KWP2000 session (OpenTune starts the extended session 0x92; the firmware also accepts 0x89 / 0x93 and the programming session 0x85, which coding never uses). No SecurityAccess. The firmware refuses the write while the selector is in D, R, +/- or between them (NRC 0x22), and with an invalid profile, engine type or 4MATIC ratio (NRC 0x12). It stores the record in flash but keeps running on the old one until it restarts, and 21 FE returns the running record: a write therefore ends 'pending restart' - switch the ignition off and on and read again to verify (the project's config app resets the TCU after writing; OpenTune does not). Byte 0 (deprecated is_large_nag, reused by the config app as a TCC Zener flag) is not a parameter and is kept as read. The layout is that of firmware 02562b9; a record of another length is refused. Request/response CAN ids 0x7E1 / 0x7E9 are the firmware's own (KWP2000 over ISO-TP); whether a car's diagnostic connector reaches the TCU depends on the car. Synthetic-tested only.",
+  "req_id": "7E1",
+  "resp_id": "7E9",
+  "requires_security": false,
+  "addressing": {
+    "kind": "kwp_local_id",
+    "local_ids": [
+      254
+    ],
+    "session": 146,
+    "lengths": [
+      28
+    ],
+    "applies_after_restart": true
+  },
+  "source": "rnd-ash/ultimate-nag52-fw @ 02562b9 (GPL-3.0): src/nvs/eeprom_config.h (TCM_CORE_CONFIG layout), src/diag/diag_data.h (RLI_TCM_CONFIG 0xFE), src/diag/kwp2000.cpp (21/3B handlers, write session gate, 7B FE echo), src/diag/kwp2000_defines.h (sessions, CAN ids 0x7E1/0x7E9), src/diag/diag_data.cpp (set_tcm_config checks), src/nvs/eeprom_config.cpp (NVS save, defaults); rnd-ash/ultimate-nag52-config-app @ 3869aa3 (GPL-3.0): config_app/src/ui/configuration/cfg_structs.rs (option labels), mod.rs (units, scaling, 3B FE write)",
+  "params": [
+    {
+      "name": "Differential ratio",
+      "byte": 1,
+      "bit": 0,
+      "len": 16,
+      "kind": "number",
+      "note": "Axle ratio x 1000 (3070 = 3.07:1); used to calculate the output shaft speed. Some cars have more than one ratio.",
+      "source": "rnd-ash/ultimate-nag52-fw src/nvs/eeprom_config.h @ 02562b9 (GPL-3.0), struct TCM_CORE_CONFIG: uint16_t diff_ratio at offset 1; x1000 per rnd-ash/ultimate-nag52-config-app config_app/src/ui/configuration/mod.rs @ 3869aa3 (GPL-3.0) (shown as value / 1000)"
+    },
+    {
+      "name": "Wheel circumference",
+      "byte": 3,
+      "bit": 0,
+      "len": 16,
+      "kind": "number",
+      "note": "Millimetres; used to calculate vehicle speed.",
+      "source": "rnd-ash/ultimate-nag52-fw src/nvs/eeprom_config.h @ 02562b9 (GPL-3.0), struct TCM_CORE_CONFIG: uint16_t wheel_circumference at offset 3; unit mm per rnd-ash/ultimate-nag52-config-app config_app/src/ui/configuration/mod.rs @ 3869aa3 (GPL-3.0)"
+    },
+    {
+      "name": "4MATIC",
+      "byte": 5,
+      "bit": 0,
+      "len": 8,
+      "kind": "enum",
+      "options": [
+        {
+          "value": 0,
+          "label": "no"
+        },
+        {
+          "value": 1,
+          "label": "yes"
+        }
+      ],
+      "note": "Four-wheel drive with a transfer case. The firmware refuses 4MATIC with a transfer-case ratio of 0 (NRC 0x12).",
+      "source": "rnd-ash/ultimate-nag52-fw src/nvs/eeprom_config.h @ 02562b9 (GPL-3.0), struct TCM_CORE_CONFIG: uint8_t is_four_matic at offset 5; 0/1 per rnd-ash/ultimate-nag52-config-app config_app/src/ui/configuration/mod.rs @ 3869aa3 (GPL-3.0); check in ultimate-nag52-fw src/diag/diag_data.cpp set_tcm_config"
+    },
+    {
+      "name": "Transfer case high ratio",
+      "byte": 6,
+      "bit": 0,
+      "len": 16,
+      "kind": "number",
+      "note": "Ratio x 1000; used with 4MATIC.",
+      "source": "rnd-ash/ultimate-nag52-fw src/nvs/eeprom_config.h @ 02562b9 (GPL-3.0), struct TCM_CORE_CONFIG: uint16_t transfer_case_high_ratio at offset 6; x1000 per rnd-ash/ultimate-nag52-config-app config_app/src/ui/configuration/mod.rs @ 3869aa3 (GPL-3.0)"
+    },
+    {
+      "name": "Transfer case low ratio",
+      "byte": 8,
+      "bit": 0,
+      "len": 16,
+      "kind": "number",
+      "note": "Ratio x 1000; used with 4MATIC.",
+      "source": "rnd-ash/ultimate-nag52-fw src/nvs/eeprom_config.h @ 02562b9 (GPL-3.0), struct TCM_CORE_CONFIG: uint16_t transfer_case_low_ratio at offset 8; x1000 per rnd-ash/ultimate-nag52-config-app config_app/src/ui/configuration/mod.rs @ 3869aa3 (GPL-3.0)"
+    },
+    {
+      "name": "Default profile",
+      "byte": 10,
+      "bit": 0,
+      "len": 8,
+      "kind": "enum",
+      "options": [
+        {
+          "value": 0,
+          "label": "Standard"
+        },
+        {
+          "value": 1,
+          "label": "Comfort"
+        },
+        {
+          "value": 2,
+          "label": "Winter"
+        },
+        {
+          "value": 3,
+          "label": "Agility"
+        }
+      ],
+      "note": "Shift profile at start-up. The firmware accepts 0..=4; the config app offers these four.",
+      "source": "rnd-ash/ultimate-nag52-fw src/nvs/eeprom_config.h @ 02562b9 (GPL-3.0), struct TCM_CORE_CONFIG: uint8_t default_profile at offset 10; labels from rnd-ash/ultimate-nag52-config-app config_app/src/ui/configuration/cfg_structs.rs @ 3869aa3 (GPL-3.0) enum DefaultProfile; range check in src/diag/diag_data.cpp set_tcm_config"
+    },
+    {
+      "name": "Redline RPM (diesel)",
+      "byte": 11,
+      "bit": 0,
+      "len": 16,
+      "kind": "number",
+      "note": "Maximum engine speed (rpm) with a diesel engine; the config app limits it to 3000..=10000.",
+      "source": "rnd-ash/ultimate-nag52-fw src/nvs/eeprom_config.h @ 02562b9 (GPL-3.0), struct TCM_CORE_CONFIG: uint16_t red_line_rpm_diesel at offset 11; range per rnd-ash/ultimate-nag52-config-app config_app/src/ui/configuration/mod.rs @ 3869aa3 (GPL-3.0)"
+    },
+    {
+      "name": "Redline RPM (petrol)",
+      "byte": 13,
+      "bit": 0,
+      "len": 16,
+      "kind": "number",
+      "note": "Maximum engine speed (rpm) with a petrol engine; the config app limits it to 3000..=10000.",
+      "source": "rnd-ash/ultimate-nag52-fw src/nvs/eeprom_config.h @ 02562b9 (GPL-3.0), struct TCM_CORE_CONFIG: uint16_t red_line_rpm_petrol at offset 13; range per rnd-ash/ultimate-nag52-config-app config_app/src/ui/configuration/mod.rs @ 3869aa3 (GPL-3.0)"
+    },
+    {
+      "name": "Engine type",
+      "byte": 15,
+      "bit": 0,
+      "len": 8,
+      "kind": "enum",
+      "options": [
+        {
+          "value": 0,
+          "label": "Diesel"
+        },
+        {
+          "value": 1,
+          "label": "Petrol"
+        }
+      ],
+      "note": "The firmware refuses any other value (NRC 0x12).",
+      "source": "rnd-ash/ultimate-nag52-fw src/nvs/eeprom_config.h @ 02562b9 (GPL-3.0), struct TCM_CORE_CONFIG: uint8_t engine_type at offset 15 ('0 for diesel, 1 for petrol'); labels from rnd-ash/ultimate-nag52-config-app config_app/src/ui/configuration/cfg_structs.rs @ 3869aa3 (GPL-3.0) enum EngineType"
+    },
+    {
+      "name": "EGS CAN layer",
+      "byte": 16,
+      "bit": 0,
+      "len": 8,
+      "kind": "enum",
+      "options": [
+        {
+          "value": 0,
+          "label": "Unknown"
+        },
+        {
+          "value": 1,
+          "label": "EGS51"
+        },
+        {
+          "value": 2,
+          "label": "EGS52"
+        },
+        {
+          "value": 3,
+          "label": "EGS53"
+        },
+        {
+          "value": 4,
+          "label": "HFM"
+        },
+        {
+          "value": 5,
+          "label": "Custom ECU"
+        }
+      ],
+      "note": "The CAN layer the car uses (not the EGS version). The config app offers only Unknown / EGS52 / EGS53 on V1.1 boards.",
+      "source": "rnd-ash/ultimate-nag52-fw src/nvs/eeprom_config.h @ 02562b9 (GPL-3.0), struct TCM_CORE_CONFIG: uint8_t egs_can_type at offset 16; labels from rnd-ash/ultimate-nag52-config-app config_app/src/ui/configuration/cfg_structs.rs @ 3869aa3 (GPL-3.0) enum EgsCanType"
+    },
+    {
+      "name": "Shifter style",
+      "byte": 17,
+      "bit": 0,
+      "len": 8,
+      "kind": "enum",
+      "options": [
+        {
+          "value": 0,
+          "label": "Tiptronic (+/-)"
+        },
+        {
+          "value": 1,
+          "label": "TRRS (4321)"
+        },
+        {
+          "value": 2,
+          "label": "SLR Mclaren"
+        }
+      ],
+      "note": "V1.2 and newer boards.",
+      "source": "rnd-ash/ultimate-nag52-fw src/nvs/eeprom_config.h @ 02562b9 (GPL-3.0), struct TCM_CORE_CONFIG: uint8_t shifter_style at offset 17 (0 EWM, 1 TRRS, 2 SLR); labels from rnd-ash/ultimate-nag52-config-app config_app/src/ui/configuration/cfg_structs.rs @ 3869aa3 (GPL-3.0) enum ShifterStyle"
+    },
+    {
+      "name": "GPIO usage",
+      "byte": 18,
+      "bit": 0,
+      "len": 8,
+      "kind": "enum",
+      "options": [
+        {
+          "value": 0,
+          "label": "Not connected"
+        },
+        {
+          "value": 1,
+          "label": "Speed sensor input"
+        },
+        {
+          "value": 2,
+          "label": "Speedometer pulse output"
+        },
+        {
+          "value": 3,
+          "label": "TCC Zener cutoff (With mod PCB)"
+        }
+      ],
+      "note": "V1.3 boards only.",
+      "source": "rnd-ash/ultimate-nag52-fw src/nvs/eeprom_config.h @ 02562b9 (GPL-3.0), struct TCM_CORE_CONFIG: uint8_t io_0_usage at offset 18; labels from rnd-ash/ultimate-nag52-config-app config_app/src/ui/configuration/cfg_structs.rs @ 3869aa3 (GPL-3.0) enum IOPinConfig"
+    },
+    {
+      "name": "Input sensor pulses/rev",
+      "byte": 19,
+      "bit": 0,
+      "len": 8,
+      "kind": "number",
+      "note": "Pulses per revolution of a speed sensor on the GPIO (GPIO usage = speed sensor input).",
+      "source": "rnd-ash/ultimate-nag52-fw src/nvs/eeprom_config.h @ 02562b9 (GPL-3.0), struct TCM_CORE_CONFIG: uint8_t input_sensor_pulses_per_rev at offset 19; meaning per rnd-ash/ultimate-nag52-config-app config_app/src/ui/configuration/mod.rs @ 3869aa3 (GPL-3.0)"
+    },
+    {
+      "name": "Output pulse width per km/h",
+      "byte": 20,
+      "bit": 0,
+      "len": 8,
+      "kind": "number",
+      "note": "Microseconds per km/h of the speedometer pulse on the GPIO (GPIO usage = speedometer pulse output).",
+      "source": "rnd-ash/ultimate-nag52-fw src/nvs/eeprom_config.h @ 02562b9 (GPL-3.0), struct TCM_CORE_CONFIG: uint8_t output_pulse_width_per_kmh at offset 20; unit per rnd-ash/ultimate-nag52-config-app config_app/src/ui/configuration/mod.rs @ 3869aa3 (GPL-3.0)"
+    },
+    {
+      "name": "General MOSFET usage",
+      "byte": 21,
+      "bit": 0,
+      "len": 8,
+      "kind": "enum",
+      "options": [
+        {
+          "value": 0,
+          "label": "Not connected"
+        },
+        {
+          "value": 1,
+          "label": "Torque cut"
+        },
+        {
+          "value": 2,
+          "label": "Trans brake"
+        }
+      ],
+      "note": "",
+      "source": "rnd-ash/ultimate-nag52-fw src/nvs/eeprom_config.h @ 02562b9 (GPL-3.0), struct TCM_CORE_CONFIG: uint8_t gen_mosfet_purpose at offset 21; labels from rnd-ash/ultimate-nag52-config-app config_app/src/ui/configuration/cfg_structs.rs @ 3869aa3 (GPL-3.0) enum MosfetPurpose"
+    },
+    {
+      "name": "Throttle valve max opening angle",
+      "byte": 22,
+      "bit": 0,
+      "len": 8,
+      "kind": "number",
+      "note": "Raw byte, HFM CAN layer only. The firmware's default 255 is commented as 89.25 degrees; the scaling is not stated, so the raw value is shown.",
+      "source": "rnd-ash/ultimate-nag52-fw src/nvs/eeprom_config.h @ 02562b9 (GPL-3.0), struct TCM_CORE_CONFIG: uint8_t throttlevalve_maxopeningangle at offset 22; default in src/nvs/eeprom_config.cpp"
+    },
+    {
+      "name": "Engine torque constant (c_eng)",
+      "byte": 23,
+      "bit": 0,
+      "len": 16,
+      "kind": "number",
+      "note": "HFM CAN layer only: the constant that converts air mass flow and engine speed to engine torque, in m^2/s^2 x 1000 (firmware comment).",
+      "source": "rnd-ash/ultimate-nag52-fw src/nvs/eeprom_config.h @ 02562b9 (GPL-3.0), struct TCM_CORE_CONFIG: uint16_t c_eng at offset 23"
+    },
+    {
+      "name": "Engine drag torque",
+      "byte": 25,
+      "bit": 0,
+      "len": 16,
+      "kind": "number",
+      "note": "Nm x 10 (400 = 40.0 Nm); the config app labels it 'Engine Inertia'.",
+      "source": "rnd-ash/ultimate-nag52-fw src/nvs/eeprom_config.h @ 02562b9 (GPL-3.0), struct TCM_CORE_CONFIG: uint16_t engine_drag_torque at offset 25 ('Nm/10'); x10 per rnd-ash/ultimate-nag52-config-app config_app/src/ui/configuration/mod.rs @ 3869aa3 (GPL-3.0)"
+    },
+    {
+      "name": "Jeep/Chrysler",
+      "byte": 27,
+      "bit": 0,
+      "len": 8,
+      "kind": "enum",
+      "options": [
+        {
+          "value": 0,
+          "label": "no"
+        },
+        {
+          "value": 1,
+          "label": "yes"
+        }
+      ],
+      "note": "Jeep / Chrysler cars need special IO handling.",
+      "source": "rnd-ash/ultimate-nag52-fw src/nvs/eeprom_config.h @ 02562b9 (GPL-3.0), struct TCM_CORE_CONFIG: bool jeep_chrysler at offset 27; meaning per rnd-ash/ultimate-nag52-config-app config_app/src/ui/configuration/mod.rs @ 3869aa3 (GPL-3.0)"
+    }
+  ]
+}

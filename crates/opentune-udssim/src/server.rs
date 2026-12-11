@@ -8,6 +8,15 @@
 //! DTC store, and the download/upload transfer state with its block-sequence
 //! counter.
 //!
+//! **KWP2000 local identifiers (opt-in).** For engines that also address
+//! KWP2000 (ISO 14230-3) modules over the same request/response seam, the
+//! server answers readDataByLocalIdentifier (`21 <id>` → `61 <id> <record>`)
+//! and writeDataByLocalIdentifier (`3B <id> <record>` → `7B <id>`) once a
+//! record is registered with [`UdsServer::set_local_id`], and accepts a
+//! KWP2000 session byte (bit 7 set, e.g. `0x92`) verbatim when
+//! [`ServerConfig::supported_sessions`] lists it. A server with no local
+//! identifiers and only UDS sessions behaves exactly as before.
+//!
 //! The service semantics were reimplemented from the ISO 14229-1 service
 //! catalogue and cross-checked against two independent MIT references,
 //! `pylessard/python-udsoncan` and `driftregion/iso14229`. No code was copied
@@ -38,6 +47,10 @@ mod sid {
     pub const TRANSFER_DATA: u8 = 0x36;
     pub const TRANSFER_EXIT: u8 = 0x37;
     pub const TESTER_PRESENT: u8 = 0x3E;
+    /// KWP2000 readDataByLocalIdentifier (opt-in, see the module docs).
+    pub const KWP_READ_LOCAL_ID: u8 = 0x21;
+    /// KWP2000 writeDataByLocalIdentifier (opt-in, see the module docs).
+    pub const KWP_WRITE_LOCAL_ID: u8 = 0x3B;
 }
 
 /// Negative-response codes used by the server (ISO 14229-1 Annex A).
@@ -120,7 +133,9 @@ struct IoChannel {
 /// Tunable ECU policy.
 #[derive(Debug, Clone)]
 pub struct ServerConfig {
-    /// Sessions the ECU accepts in DiagnosticSessionControl (0x10).
+    /// Sessions the ECU accepts in DiagnosticSessionControl (0x10). A byte with
+    /// bit 7 set listed here is a KWP2000 session (e.g. `0x92`), taken verbatim
+    /// rather than as the suppressPosRspMsgIndicationBit.
     pub supported_sessions: Vec<u8>,
     /// `maxNumberOfBlockLength` reported by request(Download|Upload).
     pub max_block_len: u32,
@@ -227,6 +242,8 @@ pub struct UdsServer {
     /// Tunable policy.
     pub config: ServerConfig,
     dids: BTreeMap<u16, Vec<u8>>,
+    /// KWP2000 local-identifier records (opt-in, see the module docs).
+    local_ids: BTreeMap<u8, Vec<u8>>,
     routines: BTreeMap<u16, Vec<u8>>,
     dtcs: Vec<DtcRecord>,
     io: BTreeMap<u16, IoChannel>,
@@ -276,6 +293,7 @@ impl UdsServer {
         Self {
             config,
             dids: BTreeMap::new(),
+            local_ids: BTreeMap::new(),
             routines: BTreeMap::new(),
             dtcs: Vec::new(),
             io: BTreeMap::new(),
@@ -377,8 +395,9 @@ impl UdsServer {
     /// and [`DoIpSimStream`](crate::DoIpSimStream) answer through this.
     pub fn respond(&mut self, req: &[u8]) -> Option<Vec<u8>> {
         let resp = self.respond_unsuppressed(req)?;
-        // suppressPosRspMsgIndicationBit: a positive answer is not sent.
-        if suppress_positive(req) && resp.first() != Some(&0x7F) {
+        // suppressPosRspMsgIndicationBit: a positive answer is not sent (a
+        // listed KWP2000 session byte is a session, not the bit).
+        if suppress_positive(req) && !self.is_kwp_session(req) && resp.first() != Some(&0x7F) {
             self.pending = 0;
             return None;
         }
@@ -448,6 +467,17 @@ impl UdsServer {
     /// Empty the DTC store (what ClearDiagnosticInformation `14 FF FF FF` does).
     pub fn clear_dtcs(&mut self) {
         self.dtcs.clear();
+    }
+
+    /// Register (or replace) the record of KWP2000 local identifier `id`, read
+    /// with `21 <id>` and written with `3B <id> <record>` (same length only).
+    pub fn set_local_id(&mut self, id: u8, value: impl Into<Vec<u8>>) {
+        self.local_ids.insert(id, value.into());
+    }
+
+    /// The current record of KWP2000 local identifier `id`, if registered.
+    pub fn local_id(&self, id: u8) -> Option<&[u8]> {
+        self.local_ids.get(&id).map(Vec::as_slice)
     }
 
     /// Register an InputOutputControlByIdentifier (0x2F) channel whose ECU
@@ -556,15 +586,63 @@ impl UdsServer {
             sid::TRANSFER_DATA => self.transfer_data(req),
             sid::TRANSFER_EXIT => self.transfer_exit(req),
             sid::TESTER_PRESENT => self.tester_present(req),
+            sid::KWP_READ_LOCAL_ID if !self.local_ids.is_empty() => self.read_local_id(req),
+            sid::KWP_WRITE_LOCAL_ID if !self.local_ids.is_empty() => self.write_local_id(req),
             other => neg(other, nrc::SERVICE_NOT_SUPPORTED),
         }
+    }
+
+    /// `10 <s>` where `s` (bit 7 set) is a listed KWP2000 session.
+    fn is_kwp_session(&self, req: &[u8]) -> bool {
+        req.len() == 2
+            && req[0] == sid::SESSION_CONTROL
+            && req[1] & 0x80 != 0
+            && self.config.supported_sessions.contains(&req[1])
+    }
+
+    /// KWP2000 readDataByLocalIdentifier: `21 <id>` → `61 <id> <record>`.
+    fn read_local_id(&mut self, req: &[u8]) -> Vec<u8> {
+        if req.len() != 2 {
+            return neg(sid::KWP_READ_LOCAL_ID, nrc::INCORRECT_LENGTH);
+        }
+        match self.local_ids.get(&req[1]) {
+            Some(rec) => {
+                let mut out = vec![0x61, req[1]];
+                out.extend_from_slice(rec);
+                out
+            }
+            None => neg(sid::KWP_READ_LOCAL_ID, nrc::REQUEST_OUT_OF_RANGE),
+        }
+    }
+
+    /// KWP2000 writeDataByLocalIdentifier: `3B <id> <record>` → `7B <id>`. The
+    /// record must keep its length; the same security policy as 0x2E applies.
+    fn write_local_id(&mut self, req: &[u8]) -> Vec<u8> {
+        if req.len() < 3 {
+            return neg(sid::KWP_WRITE_LOCAL_ID, nrc::INCORRECT_LENGTH);
+        }
+        let Some(cur) = self.local_ids.get(&req[1]) else {
+            return neg(sid::KWP_WRITE_LOCAL_ID, nrc::REQUEST_OUT_OF_RANGE);
+        };
+        if cur.len() != req.len() - 2 {
+            return neg(sid::KWP_WRITE_LOCAL_ID, nrc::INCORRECT_LENGTH);
+        }
+        if self.config.require_security_for_write && !self.security_unlocked {
+            return neg(sid::KWP_WRITE_LOCAL_ID, nrc::SECURITY_ACCESS_DENIED);
+        }
+        self.local_ids.insert(req[1], req[2..].to_vec());
+        vec![0x7B, req[1]]
     }
 
     fn session_control(&mut self, req: &[u8]) -> Vec<u8> {
         if req.len() != 2 {
             return neg(sid::SESSION_CONTROL, nrc::INCORRECT_LENGTH);
         }
-        let session = req[1] & 0x7F;
+        let session = if self.is_kwp_session(req) {
+            req[1]
+        } else {
+            req[1] & 0x7F
+        };
         if !self.config.supported_sessions.contains(&session) {
             return neg(sid::SESSION_CONTROL, nrc::SUB_FUNCTION_NOT_SUPPORTED);
         }
@@ -1835,5 +1913,49 @@ mod tests {
         let mut req = vec![0x27, 0x02];
         req.extend(seed[2..].iter().map(|b| b ^ 0xA5));
         assert_eq!(s.handle(&req), vec![0x67, 0x02], "attempts restored");
+    }
+
+    #[test]
+    fn kwp_local_ids_are_opt_in() {
+        // No local ids registered: 21 / 3B stay unsupported, as before.
+        let mut s = UdsServer::new();
+        assert_eq!(
+            s.handle(&[0x21, 0xFE]),
+            neg(0x21, nrc::SERVICE_NOT_SUPPORTED)
+        );
+        assert_eq!(
+            s.handle(&[0x3B, 0xFE, 0]),
+            neg(0x3B, nrc::SERVICE_NOT_SUPPORTED)
+        );
+        // A bit-7 session byte not listed is still the UDS suppress bit.
+        assert_eq!(s.respond(&[0x10, 0x83]), None);
+        assert_eq!(s.session(), 0x03);
+    }
+
+    #[test]
+    fn kwp_local_id_read_write_and_session() {
+        let mut s = UdsServer::with_config(ServerConfig {
+            supported_sessions: vec![0x01, 0x81, 0x92],
+            ..Default::default()
+        });
+        s.set_local_id(0xFE, vec![1, 2, 3]);
+        s.restrict_service_to_sessions(0x3B, &[0x92]);
+        assert_eq!(s.handle(&[0x21, 0xFE]), vec![0x61, 0xFE, 1, 2, 3]);
+        assert_eq!(
+            s.handle(&[0x21, 0xFD]),
+            neg(0x21, nrc::REQUEST_OUT_OF_RANGE)
+        );
+        // Writes are refused outside the KWP session.
+        assert_eq!(s.handle(&[0x3B, 0xFE, 9, 9, 9])[0], 0x7F);
+        // 10 92 is a KWP session: answered (not suppressed), echoed verbatim.
+        let r = s.respond(&[0x10, 0x92]).unwrap();
+        assert_eq!(&r[..2], &[0x50, 0x92]);
+        assert_eq!(s.session(), 0x92);
+        assert_eq!(
+            s.handle(&[0x3B, 0xFE, 9, 9]),
+            neg(0x3B, nrc::INCORRECT_LENGTH)
+        );
+        assert_eq!(s.handle(&[0x3B, 0xFE, 9, 8, 7]), vec![0x7B, 0xFE]);
+        assert_eq!(s.local_id(0xFE), Some(&[9u8, 8, 7][..]));
     }
 }
