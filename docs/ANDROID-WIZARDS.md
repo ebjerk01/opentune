@@ -6,19 +6,19 @@ to get there. Nothing in it is implemented on Android yet.
 
 ## Where the wizards live
 
-| Wizard | Desktop (Tauri, `desktop/`) | Native (egui, `native/`) | Android (`android/`) |
-|---|---|---|---|
-| Check my car (car, read-only, Bench) | `feat_wizard.js` + `wizard-core.js` | `views/wizard.rs` + `wizard/model.rs` | — |
-| Check a .bin before you flash (offline) | — | `views/guided.rs` | — |
-| Compare stock vs tuned (offline) | — | `views/guided.rs` | — |
-| Import a definition (offline) | — | `views/guided.rs` | — |
+| Wizard | Native (egui, `native/`) | Android (`android/`) |
+|---|---|---|
+| Check my car (car, read-only, Bench) | `views/wizard.rs` + `wizard/model.rs` | — |
+| Check a .bin before you flash (offline) | `views/guided.rs` | — |
+| Compare stock vs tuned (offline) | `views/guided.rs` | — |
+| Import a definition (offline) | `views/guided.rs` | — |
 
-The native app is the primary desktop frontend; the Tauri app is due to be
-retired, so new wizards land in `native/` only.
+The native app is the only desktop frontend (the Tauri app was removed after
+v0.8.0).
 
-There is **no shared wizard engine**. Each frontend owns its wizard code: the
-Tauri app in JavaScript, the native app in Rust modules inside the
-`opentune-native` crate (which depends on eframe/egui). The Android app talks to
+There is **no shared wizard engine**. The native app's wizard code lives in
+Rust modules inside the `opentune-native` crate (which depends on
+eframe/egui). The Android app talks to
 the core only through the UniFFI binding `crates/opentune-ffi`, which exposes
 offline calls (`open_image`, `identify`, `checksum_verify` / `checksum_fix`,
 `find_maps`, `list_ecudefs`, `list_maps`, `decode_map`, the file-target mock
