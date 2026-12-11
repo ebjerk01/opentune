@@ -16,6 +16,18 @@ section (alpha/bench builds) until they are vehicle-tested.
   `OHX` status packet and `CANN` CAN-frame relay (read-only; the signed OHX
   command is not built), simulator payloads, and
   `opentune haldex payload <kind> <hex>`. synthetic-tested.
+- **Map library: seven imported community definitions** (evidence
+  `implemented`, not checked against an own read). Five more BMW Siemens MS43
+  software variants (430037, 430055, 430056, 430064, 430066) from ms4x-net
+  (GPL-3.0), each resolving by its own software number; BMW Siemens MSS52 (S62)
+  from kmalinich/MSS52-XDF (MIT); Suzuki Liana 33920-68J (Denso) from
+  zelenecul's community XDF (MIT). Immobiliser and DTC-suppression entries were
+  left out. Sources, commits, licence notices and the licence survey of the
+  other public definition repos: `docs/COMMUNITY-XDF-IMPORTS.md`,
+  `docs/BMW-MS4X-IMPORT.md`.
+- **XDF import tolerates illegal character references.** A `&#001;`-style
+  reference (TunerPro writes raw description bytes that way) no longer refuses
+  the whole file; it becomes U+FFFD.
 
 ### Removed
 - **The Tauri desktop app (`desktop/`).** The native egui/wgpu app (`native/`)
@@ -30,6 +42,12 @@ section (alpha/bench builds) until they are vehicle-tested.
   CI gains a `native` job (fmt, clippy, test, `--locked`) in place of the
   desktop and UI jobs; the user guide moved to `guide/`; the Tauri-only
   `docs/TROUBLESHOOTING-STARTUP.md` was removed.
+
+### Fixed
+- **`ecudefs validate` no longer panics on non-ASCII map notes.** The scope
+  (defeat) scan cut its look-ahead window by bytes and could split a
+  multi-byte character (Cyrillic notes did); the window now ends on a
+  character boundary.
 
 ## [0.8.0] - 2026-12-11
 

@@ -134,6 +134,42 @@ fn bmw_ms4x_imports_load_and_validate() {
             512 * 1024,
             1469,
         ),
+        // The other MS43 software variants of the same ms4x-net release.
+        (
+            "bmw-ms4x-ms43-430037.json",
+            "bmw-ms4x-ms43-430037",
+            "Siemens MS43",
+            512 * 1024,
+            1348,
+        ),
+        (
+            "bmw-ms4x-ms43-430055.json",
+            "bmw-ms4x-ms43-430055",
+            "Siemens MS43",
+            512 * 1024,
+            1427,
+        ),
+        (
+            "bmw-ms4x-ms43-430056.json",
+            "bmw-ms4x-ms43-430056",
+            "Siemens MS43",
+            512 * 1024,
+            1430,
+        ),
+        (
+            "bmw-ms4x-ms43-430064.json",
+            "bmw-ms4x-ms43-430064",
+            "Siemens MS43",
+            512 * 1024,
+            1459,
+        ),
+        (
+            "bmw-ms4x-ms43-430066.json",
+            "bmw-ms4x-ms43-430066",
+            "Siemens MS43",
+            512 * 1024,
+            1467,
+        ),
     ];
     for (file, id, family, size, maps) in cases {
         let text = std::fs::read_to_string(ecudefs_dir().join(file))
@@ -169,6 +205,140 @@ fn bmw_ms4x_imports_load_and_validate() {
             .filter(|i| i.severity == validate::Severity::Error)
             .collect();
         assert!(errs.is_empty(), "{file} has validation errors: {errs:#?}");
+    }
+}
+
+/// Each MS43 software variant resolves to its own imported definition, never
+/// to a sibling's: the addresses differ per software.
+#[test]
+fn bmw_ms43_software_variants_resolve_to_their_own_def() {
+    for order in both_orders() {
+        for sw in ["430037", "430055", "430056", "430064", "430066", "430069"] {
+            let want = if sw == "430069" {
+                "bmw-ms4x-ms43".to_string()
+            } else {
+                format!("bmw-ms4x-ms43-{sw}")
+            };
+            for reported in [sw.to_string(), format!("MS{sw}")] {
+                assert_eq!(
+                    resolve(&order, &ecu(None, Some(&reported))).as_deref(),
+                    Some(want.as_str()),
+                    "sw {reported}"
+                );
+            }
+        }
+    }
+}
+
+/// The MIT-licensed community XDF imports (docs/COMMUNITY-XDF-IMPORTS.md):
+/// each keeps its identity, image size, map count and provenance, passes the
+/// validator, labels every map with its source, and carries none of the maps
+/// that were left out on scope grounds.
+#[test]
+fn community_xdf_imports_load_and_validate() {
+    // (file, maker, family, flash_size, map count, source prefix, maps left out)
+    type Case = (
+        &'static str,
+        &'static str,
+        &'static str,
+        u32,
+        usize,
+        &'static str,
+        &'static [&'static str],
+    );
+    let cases: [Case; 2] = [
+        (
+            "bmw-mss52.json",
+            "BMW",
+            "Siemens MSS52",
+            32 * 1024,
+            145,
+            "kmalinich/MSS52-XDF ",
+            &["Alpha-N, MAF values 8-bit [TESTING]"],
+        ),
+        (
+            "suzuki-liana-68j.json",
+            "Suzuki",
+            "Denso 33920-68J",
+            512 * 1024,
+            598,
+            "zelenecul/liana-33920-68j-ecu-mapping-reverse ",
+            &["ODB Error Codes", "ODB Error Masks"],
+        ),
+    ];
+    for (file, maker, family, size, maps, source, left_out) in cases {
+        let text = std::fs::read_to_string(ecudefs_dir().join(file))
+            .unwrap_or_else(|e| panic!("{file}: {e}"));
+        let def = ecudef::EcuDef::from_json(&text).unwrap_or_else(|e| panic!("{file}: {e}"));
+        assert_eq!(def.maker, maker, "{file}");
+        assert_eq!(def.family, family, "{file}");
+        assert_eq!(def.flash_size, size, "{file}");
+        assert_eq!(def.maps.len(), maps, "{file}");
+        assert_eq!(def.full_read, FullRead::BenchBoot, "{file}");
+        assert!(def.checksum.is_none(), "{file}: checksum is out of scope");
+        assert!(def.seedkey.is_none(), "{file}: no seed/key");
+        assert!(
+            !def.is_example(),
+            "{file}: real community data, not a placeholder"
+        );
+
+        let p = def.provenance.as_ref().expect("provenance");
+        assert_eq!(p.license, "MIT", "{file}");
+        assert_eq!(p.evidence, "implemented", "{file}");
+        assert!(
+            p.sources.iter().any(|s| s.starts_with(source)),
+            "{file}: {:?}",
+            p.sources
+        );
+        for m in &def.maps {
+            assert!(
+                m.notes.starts_with("CONFIDENCE: MEDIUM (source: "),
+                "{file}: {} lacks its confidence label",
+                m.name
+            );
+            assert!(!left_out.contains(&m.name.as_str()), "{file}: {}", m.name);
+            let lower = m.name.to_lowercase();
+            assert!(
+                !lower.contains("immo") && !lower.contains("transponder"),
+                "{file}: immobiliser map {}",
+                m.name
+            );
+        }
+
+        let mut issues = def.validate();
+        issues.extend(def.validate_filename(file));
+        opentune_core::provenance::require(&mut issues);
+        let errs: Vec<_> = issues
+            .iter()
+            .filter(|i| i.severity == validate::Severity::Error)
+            .collect();
+        assert!(errs.is_empty(), "{file} has validation errors: {errs:#?}");
+    }
+
+    // The Liana upstream text was Windows-1251 stored as Latin-1 code points;
+    // the import keeps it readable (Cyrillic), not as mojibake.
+    let liana = ecudef::EcuDef::from_json(
+        &std::fs::read_to_string(ecudefs_dir().join("suzuki-liana-68j.json")).unwrap(),
+    )
+    .unwrap();
+    let notes: String = liana.maps.iter().map(|m| m.notes.as_str()).collect();
+    assert!(notes
+        .chars()
+        .any(|c| ('\u{0400}'..='\u{04FF}').contains(&c)));
+    assert!(!notes
+        .chars()
+        .any(|c| ('\u{00C0}'..='\u{00FF}').contains(&c)));
+
+    // Identity: the MSS52 tune/ZB numbers and the 33920-68J part family.
+    for order in both_orders() {
+        assert_eq!(
+            resolve(&order, &ecu(None, Some("7837964"))).as_deref(),
+            Some("bmw-mss52")
+        );
+        assert_eq!(
+            resolve(&order, &ecu(Some("33920-68JC0"), None)).as_deref(),
+            Some("suzuki-liana-68j")
+        );
     }
 }
 

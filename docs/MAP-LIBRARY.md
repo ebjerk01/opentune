@@ -11,6 +11,13 @@ Sections:
 - [VAG DSG TCUs (DQ250 02E)](#vag-dsg-tcus-dq250-02e) — shift schedules and the drive-off table (`ecudefs/temic-dq250-02e.json`, `temic-dq250-02e-tricore.json`); family overview in [`DSG.md`](DSG.md)
 - [Reproducing / validating](#reproducing--validating), [Adding maps for another ECU](#adding-maps-for-another-ecu)
 
+Imported community definitions (openly licensed XDFs, evidence `implemented`:
+not checked against an own read) are documented separately: BMW MS41/MS42 and
+six MS43 software variants in [`BMW-MS4X-IMPORT.md`](BMW-MS4X-IMPORT.md), BMW
+MSS52 and Suzuki Liana 33920-68J in
+[`COMMUNITY-XDF-IMPORTS.md`](COMMUNITY-XDF-IMPORTS.md), with the licence survey
+of the other public definition repos.
+
 All facts here come from **public** material and from reference stock/tuned ECU
 reads — no proprietary A2L/DAMOS content, no commercial map packs, no VINs. The
 dumps themselves are private and never committed.
