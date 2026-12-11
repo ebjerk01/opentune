@@ -219,6 +219,11 @@ pub struct ChecksumAttestation {
     /// Free-text note, e.g. "corrected 2 blocks".
     #[serde(default)]
     pub note: String,
+    /// SHA-256 (hex) of the data-defined checksum descriptor the algorithm
+    /// was loaded from (`--algo file:PATH`), so a re-check can refuse when the
+    /// descriptor changed. Absent for compiled algorithms.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub descriptor_sha256: Option<String>,
 }
 
 impl ChecksumAttestation {
@@ -231,6 +236,7 @@ impl ChecksumAttestation {
             algorithm: algorithm.into(),
             covered: Vec::new(),
             note: String::new(),
+            descriptor_sha256: None,
         }
     }
 
@@ -244,6 +250,7 @@ impl ChecksumAttestation {
             algorithm: "none".into(),
             covered: Vec::new(),
             note: "no checksum algorithm applies to this target".into(),
+            descriptor_sha256: None,
         }
     }
 

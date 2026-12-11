@@ -1,0 +1,51 @@
+[
+  {
+    "schema": "opentune-checksum-descriptor/1",
+    "id": "example-sum16-balance",
+    "name": "Example: 16-bit big-endian word sum with a balance word",
+    "family": "example",
+    "notes": "Worked example, placeholder layout: the big-endian 16-bit word sum of 0x1000..0x10000 minus a gap must equal 0x5AA5; the word at 0xFFFE balances it.",
+    "validation": "example",
+    "image_len": "0x10000",
+    "provenance": {
+      "source": "OpenTune documentation example",
+      "license": "GPL-3.0-or-later"
+    },
+    "blocks": [
+      {
+        "name": "sum16",
+        "ranges": [["0x1000", "0x2000"], ["0x3000", "0x10000"]],
+        "algorithm": { "kind": "sum", "word": 2, "endian": "big" },
+        "balance": { "offset": "0xFFFE", "target": "0x5AA5" }
+      }
+    ]
+  },
+  {
+    "schema": "opentune-checksum-descriptor/1",
+    "id": "example-sum16-complement-header",
+    "name": "Example: complemented little-endian word sum, header skipped",
+    "family": "example",
+    "notes": "Worked example, placeholder layout: a 0x400-byte block whose 10-byte header at 0x10 is not summed; the one's complement of the little-endian 16-bit word sum of the rest is stored little-endian at 0x18 (inside the skipped header).",
+    "validation": "example",
+    "provenance": {
+      "source": "OpenTune documentation example",
+      "license": "GPL-3.0-or-later"
+    },
+    "blocks": [
+      {
+        "name": "block",
+        "ranges": [["0x0", "0x400"]],
+        "skip": [["0x10", "0x1A"]],
+        "algorithm": {
+          "kind": "sum",
+          "word": 2,
+          "endian": "little",
+          "bits": 16,
+          "init": "0",
+          "result": "ones-complement"
+        },
+        "stored": { "offset": "0x18", "endian": "little" }
+      }
+    ]
+  }
+]

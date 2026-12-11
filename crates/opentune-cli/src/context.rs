@@ -72,8 +72,15 @@ impl CliContext {
     }
 
     /// Resolve a checksum algorithm id: the embedder's resolvers first, in
-    /// order, then the public `opentune_checksum::get`.
+    /// order, then the public `opentune_checksum::get`. `file:PATH` or
+    /// `file:PATH#ID` loads a data-defined algorithm from a JSON descriptor
+    /// (`opentune_checksum::datadef`); an unreadable or invalid descriptor
+    /// resolves to `None` here — use [`require_checksum`](Self::require_checksum)
+    /// for the reason.
     pub fn checksum(&self, id: &str) -> Option<Box<dyn ChecksumAlgo>> {
+        if let Some(loaded) = opentune_checksum::datadef::resolve_spec(id) {
+            return loaded.ok().map(|a| Box::new(a) as Box<dyn ChecksumAlgo>);
+        }
         self.checksums
             .iter()
             .find_map(|r| r(id))
@@ -82,6 +89,11 @@ impl CliContext {
 
     /// [`checksum`](Self::checksum), erroring on an unknown id.
     pub fn require_checksum(&self, id: &str) -> Result<Box<dyn ChecksumAlgo>> {
+        if let Some(loaded) = opentune_checksum::datadef::resolve_spec(id) {
+            return loaded
+                .map(|a| Box::new(a) as Box<dyn ChecksumAlgo>)
+                .map_err(|e| anyhow!("checksum descriptor {id}: {e}"));
+        }
         self.checksum(id)
             .ok_or_else(|| anyhow!("unknown checksum algo '{id}'"))
     }

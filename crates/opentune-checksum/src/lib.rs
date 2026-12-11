@@ -8,8 +8,14 @@
 //! the Mercedes EGS52/EGS53 NAG TCU descriptor CRC-16 in [`egs`])
 //! live in their own modules and must be validated against known-good
 //! reference files. [`get`] maps an id to its algorithm.
+//!
+//! Parametrised CRC / word-sum layouts can also be **loaded from data**: a JSON
+//! descriptor becomes a [`datadef::DataAlgo`] that runs through the same
+//! [`ChecksumAlgo`] verify/fix path (see [`datadef`] and
+//! `docs/CHECKSUM-DESCRIPTORS.md`).
 use opentune_core::{MemoryRegion, Result};
 
+pub mod datadef;
 pub mod datadriven;
 pub mod dsg;
 pub mod ecm3;
@@ -213,6 +219,14 @@ pub trait ChecksumAlgo {
     fn correct_bad_blocks(&self, image: &mut [u8]) -> Result<Vec<Fix>> {
         self.correct(image)
     }
+
+    /// SHA-256 (lower-case hex) of the data descriptor this algorithm was
+    /// loaded from, for a data-defined algorithm ([`datadef`]). An attestation
+    /// records it, so a later re-check can tell that the descriptor text
+    /// changed. Compiled algorithms return `None`.
+    fn descriptor_sha256(&self) -> Option<String> {
+        None
+    }
 }
 
 /// Report every checksum-protected block and whether its stored value matches
@@ -284,8 +298,10 @@ pub fn get(id: &str) -> Option<Box<dyn ChecksumAlgo>> {
 /// describe each entry instead of hard-coding them. It is a *description* only —
 /// the runnable algorithm is still obtained with [`get`] (and [`algorithms`] is
 /// kept consistent with `get`: every listed [`id`](AlgoInfo::id) resolves, and
-/// every id `get` resolves maps to a listed entry). A full dynamic-plugin loader
-/// is intentionally out of scope.
+/// every id `get` resolves maps to a listed entry). Algorithms defined by data
+/// rather than code are loaded at run time with [`datadef`] (they are not
+/// listed here and may not reuse a built-in id); a native dynamic-plugin
+/// (shared-library) loader is intentionally out of scope.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct AlgoInfo {
     /// Canonical id, as passed to [`get`] and named in an ECU definition.

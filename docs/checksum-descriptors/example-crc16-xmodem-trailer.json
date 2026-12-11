@@ -1,0 +1,29 @@
+{
+  "schema": "opentune-checksum-descriptor/1",
+  "id": "example-crc16-xmodem-trailer",
+  "name": "Example: CRC-16/XMODEM trailer (32 KiB)",
+  "family": "example",
+  "notes": "Worked example, placeholder layout for no real ECU: CRC-16/XMODEM over everything but the last two bytes, stored big-endian in them.",
+  "validation": "example",
+  "image_len": "0x8000",
+  "provenance": {
+    "source": "OpenTune documentation example (CRC parameters: RevEng catalogue CRC-16/XMODEM)",
+    "license": "GPL-3.0-or-later"
+  },
+  "blocks": [
+    {
+      "name": "image",
+      "ranges": [["0x0", "0x7FFE"]],
+      "algorithm": {
+        "kind": "crc",
+        "width": 16,
+        "poly": "0x1021",
+        "init": "0x0000",
+        "refin": false,
+        "refout": false,
+        "xorout": "0x0000"
+      },
+      "stored": { "offset": "0x7FFE", "endian": "big" }
+    }
+  ]
+}
