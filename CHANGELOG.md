@@ -45,6 +45,18 @@ section (alpha/bench builds) until they are vehicle-tested.
   the UniFFI binding gains `precheck`. "Check my car" stays off Android until
   it has an adapter transport (AND-02). Compiled into a debug APK; not yet
   run on a device.
+- **Coding over KWP2000 local identifiers + the `ultimate-nag52` pack.** A
+  coding definition can address a KWP2000 module (`kind: kwp_local_id`): blocks
+  are read with `21 <id>` and written whole with `3B <id>` (echoes checked, KWP
+  NRCs named); the programming session `0x85` is refused, a record of another
+  length is refused, and a module that applies a record only after a restart
+  reports `pending restart`, never `verified`. The native Coding panel (Bench
+  tier) runs these writes through the same confirm -> pre-read -> vault backup
+  -> mutate pipeline, starting the definition's session inside `mutate`. New
+  pack `ultimate-nag52`: the configuration record of the open-source
+  Ultimate-NAG52 TCU (722.6), 19 parameters over LID `0xFE`, derived from the
+  project's own GPL-3.0 firmware and config app. `opentune-udssim` gains opt-in
+  KWP2000 local identifiers. synthetic-tested only; never run on a real TCU.
 
 ### Removed
 - **The Tauri desktop app (`desktop/`).** The native egui/wgpu app (`native/`)

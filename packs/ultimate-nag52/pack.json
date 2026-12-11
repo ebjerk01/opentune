@@ -1,0 +1,18 @@
+{
+  "id": "ultimate-nag52",
+  "name": "Ultimate-NAG52 open TCU configuration (community)",
+  "version": "1.0.0",
+  "maker": "Ultimate-NAG52 (open source)",
+  "platform": "Mercedes 722.6 (NAG52) gearbox with the Ultimate-NAG52 TCU",
+  "vehicles": [
+    "Vehicles whose 722.6 gearbox is controlled by an Ultimate-NAG52 TCU (the project's own hardware and firmware, not the OEM EGS)"
+  ],
+  "author": "OpenTune contributors",
+  "license": "GPL-3.0-or-later",
+  "description": "Coding-label set for the configuration record ('SCN') of the open-source Ultimate-NAG52 TCU: 19 parameters over the 28-byte record of KWP2000 local identifier 0xFE (differential and transfer-case ratios, wheel circumference, default profile, redlines, engine type, CAN layer, shifter style, GPIO and MOSFET use, HFM constants, Jeep/Chrysler). The first KWP2000 coding pack: read 21 FE, write 3B FE in session 0x92, no SecurityAccess. Layout and labels derived only from the project's own GPL-3.0 firmware and config app (see sources). The TCU applies a written record after it restarts, so a write reports 'pending restart' until it is read again after an ignition cycle. Not an OEM EGS coding. Evidence: synthetic-tested (engine round trips against the udssim KWP2000 extension and the native Coding panel's simulated bus with invented bytes); never run against a real TCU.",
+  "sources": [
+    "rnd-ash/ultimate-nag52-fw @ 02562b96 (GPL-3.0, LICENSE = GNU GPL v3 text, no version restriction): src/nvs/eeprom_config.h struct TCM_CORE_CONFIG (field order, types, packed little-endian layout), src/diag/diag_data.h RLI_TCM_CONFIG 0xFE, src/diag/kwp2000.cpp read/write handlers and write session gate, src/diag/kwp2000_defines.h sessions and CAN ids, src/diag/diag_data.cpp set_tcm_config checks, src/nvs/eeprom_config.cpp save/defaults",
+    "rnd-ash/ultimate-nag52-config-app @ 3869aa3d (GPL-3.0, LICENSE = GNU GPL v3 text, no version restriction): config_app/src/ui/configuration/cfg_structs.rs option labels, config_app/src/ui/configuration/mod.rs units, scaling and the 3B FE write"
+  ],
+  "evidence": "synthetic-tested"
+}

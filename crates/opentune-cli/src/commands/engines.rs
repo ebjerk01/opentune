@@ -706,6 +706,10 @@ fn print_coding_report(rep: &opentune_diag::coding::WriteReport) {
         opentune_diag::coding::WriteOutcome::Unverified => {
             println!("Outcome: written (verify skipped)")
         }
+        opentune_diag::coding::WriteOutcome::PendingRestart => println!(
+            "Outcome: written and acknowledged, NOT verified: the module applies it after a \
+             restart; restart it and read the coding again"
+        ),
         opentune_diag::coding::WriteOutcome::VerifyFailed { did } => {
             println!("Outcome: VERIFY FAILED for block 0x{did:04X}")
         }

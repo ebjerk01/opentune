@@ -357,6 +357,11 @@ pub fn blocks_by_did(module: u16, lines: &[AsBuiltLine]) -> Result<BTreeMap<u16,
 /// module's As-Built lines, in the definition's block order — e.g. to decode a
 /// saved `.ab` file offline. A DID the lines do not cover is an error.
 pub fn to_coding(def: &CodingDef, module: u16, lines: &[AsBuiltLine]) -> Result<Coding> {
+    if def.addressing.protocol() != super::Protocol::Uds {
+        return Err(fmt_err(
+            "As-Built blocks are UDS DIDs; this definition uses KWP2000 local identifiers",
+        ));
+    }
     let mut map = blocks_by_did(module, lines)?;
     let mut blocks = Vec::new();
     for &did in def.addressing.dids() {
