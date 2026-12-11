@@ -38,6 +38,13 @@ section (alpha/bench builds) until they are vehicle-tested.
   fit the open dump and adds it for the session. Nothing is sent to a car and
   no file is written. Synthetic-tested. Guide page 45; Android plan in
   docs/ANDROID-WIZARDS.md.
+- **Android: Check a .bin before you flash** (new Check tab, read-only):
+  pick a file or use the opened image, identify, verify checksums and read
+  the verdict, with the same findings as the native app. The wizard logic
+  moved into a shared crate, `opentune-wizard` (native behaviour unchanged);
+  the UniFFI binding gains `precheck`. "Check my car" stays off Android until
+  it has an adapter transport (AND-02). Compiled into a debug APK; not yet
+  run on a device.
 
 ### Removed
 - **The Tauri desktop app (`desktop/`).** The native egui/wgpu app (`native/`)

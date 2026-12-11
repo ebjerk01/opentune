@@ -44,6 +44,9 @@ opentune-containers = { path = "../crates/opentune-containers" }
 opentune-vin = { path = "../crates/opentune-vin" }
 opentune-dtc = { path = "../crates/opentune-dtc" }
 opentune-recipe = { path = "../crates/opentune-recipe" }
+# The guided wizards' pure logic (Check my car + the offline guided tasks),
+# shared with the Android binding.
+opentune-wizard = { path = "../crates/opentune-wizard" }
 # The offline UDS simulator (Debug panel, demo sessions; also the tests' bus).
 opentune-udssim = { path = "../crates/opentune-udssim" }
 

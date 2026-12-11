@@ -20,12 +20,11 @@
 //! Explain step points to the Autoscan / Service views, which keep their own
 //! confirmation. Every step can be skipped or retried; errors are plain
 //! language with the raw detail one click away. The logic is in
-//! [`model`] (pure, unit-tested), the adapter work in [`ops`] (background
-//! jobs, `AdapterAccess::read` / `scan` only).
+//! [`opentune_wizard::car`] (pure, unit-tested there, shared with other
+//! frontends), the adapter work in [`ops`] (background jobs,
+//! `AdapterAccess::read` / `scan` only).
 
-mod model;
-#[cfg(test)]
-mod model_tests;
+use opentune_wizard::car as model;
 mod ops;
 #[cfg(test)]
 mod tests;

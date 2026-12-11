@@ -13,6 +13,7 @@ import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.FolderOpen
 import androidx.compose.material.icons.filled.GridOn
 import androidx.compose.material.icons.filled.Info
+import androidx.compose.material.icons.filled.Verified
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
@@ -48,6 +49,7 @@ class MainActivity : ComponentActivity() {
 
 private enum class Screen(val label: String, val icon: ImageVector) {
     Open("Open", Icons.Filled.FolderOpen),
+    Check("Check", Icons.Filled.Verified),
     Identify("Identify", Icons.Filled.Info),
     Checksum("Checksum", Icons.Filled.CheckCircle),
     Maps("Maps", Icons.Filled.GridOn),
@@ -92,6 +94,7 @@ fun OpenTuneApp(vm: AppViewModel = viewModel()) {
             }
             when (current) {
                 Screen.Open -> OpenScreen(vm)
+                Screen.Check -> WizardScreen(vm)
                 Screen.Identify -> IdentifyScreen(vm)
                 Screen.Checksum -> ChecksumScreen(vm)
                 Screen.Maps -> MapsScreen(vm)

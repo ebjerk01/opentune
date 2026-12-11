@@ -18,6 +18,7 @@ import org.opentune.ffi.Grid
 import org.opentune.ffi.Identity
 import org.opentune.ffi.ImageInfo
 import org.opentune.ffi.MapSummary
+import org.opentune.ffi.PrecheckReport
 import org.opentune.ffi.checksumFix
 import org.opentune.ffi.checksumVerify
 import org.opentune.ffi.decodeMap
@@ -26,6 +27,7 @@ import org.opentune.ffi.identify
 import org.opentune.ffi.listEcudefs
 import org.opentune.ffi.listMaps
 import org.opentune.ffi.openImage
+import org.opentune.ffi.precheck
 import java.io.File
 
 /**
@@ -70,6 +72,18 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     // --- Flash --------------------------------------------------------------
     var flashReport by mutableStateOf<FlashReport?>(null)
+        private set
+
+    // --- Guided: Check a .bin before you flash (read-only) -------------------
+    /** The file the check runs on: its own private copy, or the opened image. */
+    private var precheckPath: String? = null
+    var precheckFile by mutableStateOf<ImageInfo?>(null)
+        private set
+    var precheckLabel by mutableStateOf("")
+        private set
+    var precheckReport by mutableStateOf<PrecheckReport?>(null)
+        private set
+    var precheckSteps by mutableStateOf(WizardSteps())
         private set
 
     // --- Shared UI state ----------------------------------------------------
@@ -158,6 +172,65 @@ class AppViewModel(app: Application) : AndroidViewModel(app) {
 
     fun runFlash(addr: String, data: ByteArray, minMv: UInt) = withImage { path ->
         flashReport = flash(path, addr, data, minMv)
+    }
+
+    // --- Guided: Check a .bin before you flash ------------------------------
+    // Read-only: the check only reads the file (no Fix, no Flash from here).
+
+    /** Pick the file to check: copied into its own private file, never written. */
+    fun pickPrecheckFile(uri: Uri) = run("Opening file") {
+        val ctx = getApplication<Application>()
+        val name = queryName(uri) ?: "image.bin"
+        val dest = File(ctx.cacheDir, "precheck_$name")
+        ctx.contentResolver.openInputStream(uri)?.use { input ->
+            dest.outputStream().use { input.copyTo(it) }
+        } ?: throw IllegalStateException("could not read $uri")
+        setPrecheckFile(dest.absolutePath)
+    }
+
+    /** Check the image opened on the Open screen (as it is now, fixes included). */
+    fun useOpenedImageForPrecheck() {
+        val path = imagePath ?: return
+        run("Opening file") { setPrecheckFile(path) }
+    }
+
+    private fun setPrecheckFile(path: String) {
+        precheckFile = openImage(path)
+        precheckPath = path
+        precheckReport = null
+        precheckSteps = precheckSteps.resetFrom(0)
+    }
+
+    fun updatePrecheckLabel(label: String) {
+        precheckLabel = label
+        if (precheckReport != null) {
+            // The identity findings depend on the label: check again.
+            precheckReport = null
+            precheckSteps = precheckSteps.resetFrom(0)
+        }
+    }
+
+    fun runPrecheck() {
+        val path = precheckPath
+        if (path == null) {
+            error = "Pick a file to check first."
+            return
+        }
+        val label = precheckLabel
+        run("Checking the file") {
+            val r = precheck(path, ecudefsDir.absolutePath, label)
+            precheckReport = r
+            precheckSteps = WizardSteps().advance(r.steps.size)
+        }
+    }
+
+    fun goToPrecheckStep(i: Int) {
+        precheckSteps = precheckSteps.goTo(i)
+    }
+
+    fun nextPrecheckStep() {
+        val n = precheckReport?.steps?.size ?: return
+        precheckSteps = precheckSteps.advance(n)
     }
 
     // --- helpers ------------------------------------------------------------

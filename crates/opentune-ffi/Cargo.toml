@@ -41,6 +41,13 @@ opentune-core = { path = "../opentune-core" }
 opentune-checksum = { path = "../opentune-checksum" }
 opentune-flashing = { path = "../opentune-flashing" }
 opentune-driver-mock = { path = "../drivers/mock" }
+# The guided offline tasks ("Check a .bin before you flash"): the shared
+# wording from opentune-wizard, the facts from opentune-diag (scan). The car-facing
+# wizard (feature `car`) is deliberately left out until AND-02.
+opentune-wizard = { path = "../opentune-wizard", default-features = false }
+opentune-diag = { path = "../opentune-diag" }
+opentune-recipe = { path = "../opentune-recipe" }
+opentune-vin = { path = "../opentune-vin" }
 
 [dev-dependencies]
 # The test-only `test-crc32-tail` algorithm.

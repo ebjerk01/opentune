@@ -1,0 +1,27 @@
+# The guided wizards' pure logic, shared by every frontend: what each step
+# SAYS (findings, verdicts, step machines, report renderers), with no UI, no
+# adapter and no file I/O. The native egui app renders it; the UniFFI binding
+# (`opentune-ffi`) exposes the offline part to Android.
+[package]
+name = "opentune-wizard"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+repository = "https://github.com/ebjerk01/opentune"
+authors = ["OpenTune contributors"]
+rust-version.workspace = true
+publish = false
+description = "Guided wizard logic (Check my car, offline guided tasks) shared by the OpenTune frontends."
+
+[features]
+default = ["car"]
+# "Check my car" (car-facing, read-only). Off for builds without a
+# diagnostic transport (the Android app until AND-02), so they cannot even
+# compile it in.
+car = ["dep:opentune-diag", "dep:opentune-dtc", "dep:opentune-vin"]
+
+[dependencies]
+opentune-core = { path = "../opentune-core" }
+opentune-diag = { path = "../opentune-diag", optional = true }
+opentune-dtc = { path = "../opentune-dtc", optional = true }
+opentune-vin = { path = "../opentune-vin", optional = true }

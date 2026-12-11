@@ -20,6 +20,7 @@ pipeline runs on a local flash-image `.bin` with no hardware.
 | `list_maps(ecudef_path) -> Vec<MapSummary>` | List a definition's maps (for a picker). |
 | `decode_map(path, ecudef, map) -> Grid` | Decode a map to a physical-value heat grid + axes (read-only). |
 | `flash(path, addr, data, min_mv) -> FlashReport` | Safety-gated mock flash (voltage → backup → write → verify). |
+| `precheck(path, ecudefs_dir, label) -> PrecheckReport` | Guided task "Check a .bin before you flash" (read-only): scan + identify, checksum verify with the family's algorithm, and the findings / verdict worded by `opentune-wizard` (the same text as the native app). |
 
 `identify` takes an ecudefs **directory**; `list_maps` / `decode_map` take a
 single ecudef **JSON file** path (as returned in `DefSummary.path`).
@@ -28,7 +29,7 @@ single ecudef **JSON file** path (as returned in `DefSummary.path`).
 
 ```sh
 export CARGO_TARGET_DIR=/some/target
-cargo test            # 9 tests exercise the real offline pipeline
+cargo test            # 15 tests exercise the real offline pipeline
 cargo clippy -- -D warnings
 cargo fmt --check
 cargo build --release # builds libopentune_ffi.so (cdylib)

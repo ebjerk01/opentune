@@ -11,6 +11,13 @@ hardware. It calls the Rust core through the UniFFI binding in
 - **Open** — pick a `.bin` with the Storage Access Framework. The bytes are
   copied into app-private storage (the picked document is never modified) and
   the local path is handed to the core.
+- **Check** — the guided task "Check a .bin before you flash", read-only:
+  pick a file (or use the opened image) → identify → checksum verify →
+  verdict, with an optional number from the ECU label. The findings and
+  verdict come from the shared Rust wizard logic (`opentune-wizard`, through
+  the FFI `precheck` call), word for word what the native desktop app shows.
+  The car-facing "Check my car" wizard is not on Android until the app has an
+  adapter transport (roadmap AND-02).
 - **Identify** — reads the image's ECU identity and matches it against the
   bundled ECU definitions (`app/src/main/assets/ecudefs/`).
 - **Checksum** — algorithm dropdown (`edc16` / `edc17` / `pcr21` / `crc32-tail`
@@ -47,6 +54,7 @@ rustup target add aarch64-linux-android armv7-linux-androideabi \
 cd android
 ./build-rust.sh          # native .so + bindings (needs NDK + cargo-ndk)
 ./gradlew assembleDebug  # the APK
+./gradlew testDebugUnitTest  # the JVM unit tests (pure Kotlin)
 ```
 
 The Gradle wrapper (`gradlew`, `gradlew.bat` and

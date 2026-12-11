@@ -5,6 +5,10 @@
 //! the battery-voltage rating, the scan summary, the explanations (only what
 //! the data says — never a cause), the live-snapshot rating and the HTML /
 //! Markdown report.
+//!
+//! The native app's `views/wizard.rs` renders it and runs the adapter reads
+//! (`views/wizard/ops.rs`). It is not exposed to Android until the app has a
+//! diagnostic transport (AND-02).
 
 use opentune_core::obd::inspect::{obd_ecu_label, Inspection, MonitorState};
 use opentune_core::obd::{self, Readout};
@@ -2059,3 +2063,6 @@ pub fn report_file_name(run: &Run, ext: &str, meta: &ReportMeta) -> String {
     };
     format!("opentune-car-check-{y}-{m:02}-{d:02}{tail}.{ext}")
 }
+
+#[cfg(test)]
+mod tests;

@@ -688,6 +688,281 @@ pub fn flash(path: String, addr: String, data: Vec<u8>, min_mv: u32) -> Result<F
 }
 
 // ===========================================================================
+// Guided task: Check a .bin before you flash (offline, read-only)
+// ===========================================================================
+//
+// The wording (findings, verdict, step titles) is `opentune_wizard::guided`,
+// shared with the native desktop app; this binding only fills its facts from
+// a scan of the file (`opentune_diag::scan`) and the core checksum set. The car
+// wizard ("Check my car") is NOT exposed: `opentune-wizard` is built without
+// its `car` feature until the Android app has a diagnostic transport (AND-02).
+
+use opentune_wizard::guided as wiz;
+
+/// Larger files are refused (as the native app's Analyze bin does).
+const PRECHECK_MAX_BYTES: u64 = 64 << 20;
+
+/// How a finding rates, mildest first.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, uniffi::Enum)]
+pub enum FindingLevel {
+    Ok,
+    Info,
+    Warn,
+    Bad,
+}
+
+impl From<wiz::Level> for FindingLevel {
+    fn from(l: wiz::Level) -> Self {
+        match l {
+            wiz::Level::Ok => FindingLevel::Ok,
+            wiz::Level::Info => FindingLevel::Info,
+            wiz::Level::Warn => FindingLevel::Warn,
+            wiz::Level::Bad => FindingLevel::Bad,
+        }
+    }
+}
+
+/// One plain-language finding of a guided task.
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct WizardFinding {
+    pub level: FindingLevel,
+    /// The level as a word for a pill (`OK` / `Note` / `Check` / `Problem`).
+    pub word: String,
+    pub title: String,
+    pub text: String,
+}
+
+fn findings(v: &[wiz::Finding]) -> Vec<WizardFinding> {
+    v.iter()
+        .map(|f| WizardFinding {
+            level: f.level.into(),
+            word: f.level.word().to_string(),
+            title: f.title.clone(),
+            text: f.text.clone(),
+        })
+        .collect()
+}
+
+/// The checksum facts the precheck rated.
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct PrecheckChecksum {
+    pub algo: String,
+    pub ok: u32,
+    pub total: u32,
+    /// Every block's layout was structurally recognised (not merely
+    /// consistent math).
+    pub recognised: bool,
+    /// Why verification itself was refused, if it was.
+    pub error: Option<String>,
+}
+
+/// "Check a .bin before you flash": the facts read from the file and the
+/// findings of each step, worded by the shared wizard logic.
+#[derive(Debug, Clone, uniffi::Record)]
+pub struct PrecheckReport {
+    /// The task's title.
+    pub title: String,
+    /// The step titles, in order (choose the file, identify, checksums,
+    /// verdict).
+    pub steps: Vec<String>,
+    /// File name (for display).
+    pub name: String,
+    pub size: u64,
+    /// Structural ECU family, `Unknown` when not recognised.
+    pub family: String,
+    /// `high` / `medium` / `low`.
+    pub confidence: Option<String>,
+    pub part: Option<String>,
+    /// Identity values found in the file (part / software numbers).
+    pub ids: Vec<String>,
+    /// The bundled definition that matches, if any.
+    pub definition: Option<String>,
+    /// `None`: no checksum algorithm is known for the family.
+    pub checksum: Option<PrecheckChecksum>,
+    /// Findings of the Identify step.
+    pub identify: Vec<WizardFinding>,
+    /// Findings of the Checksums step.
+    pub checksums: Vec<WizardFinding>,
+    /// The worst level over every finding.
+    pub level: FindingLevel,
+    /// That level as a word for the verdict's pill.
+    pub level_word: String,
+    /// The verdict's one-line headline.
+    pub headline: String,
+    /// What these offline checks cannot prove.
+    pub disclaimer: String,
+    /// The whole verdict as Markdown (for Copy / Share).
+    pub summary_markdown: String,
+}
+
+/// The checksum algorithm id for a structural family, as the native app's
+/// Analyze bin picks it (the recipe crate's mapping, plus ME7).
+fn family_algo(family: &str) -> Option<&'static str> {
+    opentune_recipe::checksum_for_family(family).or(match family {
+        "ME7" => Some("me7"),
+        _ => None,
+    })
+}
+
+fn norm_name(s: &str) -> String {
+    s.to_ascii_lowercase().replace([' ', '-', '_', '.'], "")
+}
+
+/// The first definition candidate, as the native app ranks them: the
+/// scanner's structural variant first, then the HW/SW identify-key match.
+/// `id_name` gives a definition's `(id, name)`.
+fn first_def<'a, T>(
+    defs: &'a [T],
+    id_name: impl Fn(&T) -> (&str, &str),
+    variant: Option<&str>,
+    matched: Option<&str>,
+) -> Option<&'a T> {
+    let by_variant = variant
+        .map(norm_name)
+        .filter(|v| !v.is_empty())
+        .and_then(|v| {
+            defs.iter().find(|d| {
+                let (id, name) = id_name(d);
+                norm_name(name).contains(&v) || norm_name(id).contains(&v)
+            })
+        });
+    by_variant.or_else(|| matched.and_then(|m| defs.iter().find(|d| id_name(d).0 == m)))
+}
+
+fn verify_facts(algo: &str, bytes: &[u8]) -> wiz::ChecksumFacts {
+    let mut x = wiz::ChecksumFacts {
+        algo: algo.to_string(),
+        ok: 0,
+        total: 0,
+        recognised: false,
+        error: None,
+    };
+    match opentune_checksum::get(algo) {
+        None => x.error = Some(format!("unknown checksum algorithm '{algo}'")),
+        Some(a) => match a.verify_report(bytes, opentune_checksum::Representation::RawFullImage) {
+            Ok(v) => {
+                x.recognised = !v.is_empty()
+                    && v.iter()
+                        .all(|r| r.recognition == opentune_checksum::Recognition::Recognised);
+                x.ok = v.iter().filter(|r| r.status.ok).count();
+                x.total = v.len();
+            }
+            Err(e) => x.error = Some(e.to_string()),
+        },
+    }
+    x
+}
+
+/// The precheck facts of an image's bytes (pure: no I/O).
+fn precheck_facts(name: &str, bytes: &[u8], defs: &[EcuDef]) -> wiz::PrecheckFacts {
+    let ctx = opentune_diag::scan::ScanContext {
+        catalog: Vec::new(),
+        ecudefs: defs.to_vec(),
+    };
+    let path = Path::new(name);
+    let rec = opentune_diag::scan::scan_file(&ctx, Path::new("."), path, bytes);
+    let part = rec
+        .part_numbers
+        .first()
+        .or_else(|| rec.bosch_numbers.first())
+        .or_else(|| rec.mercedes_numbers.first())
+        .map(|p| opentune_vin::parse_part_number(p).normalized);
+    let def = first_def(
+        defs,
+        |d| (d.id.as_str(), d.name.as_str()),
+        rec.ecu_variant.as_deref(),
+        rec.ecudef_match.as_ref().map(|h| h.id.as_str()),
+    );
+    let algo = family_algo(rec.ecu_family).map(str::to_string).or_else(|| {
+        def.and_then(|d| d.checksum.clone())
+            .filter(|c| !c.is_empty())
+    });
+    wiz::PrecheckFacts {
+        size: bytes.len(),
+        family: rec.ecu_family.to_string(),
+        confidence: rec.family_confidence.map(|c| c.as_str().to_string()),
+        contested: rec.recognition.contested,
+        ids: rec
+            .identity
+            .iter()
+            .filter(|i| i.kind != "vin")
+            .map(|i| i.value.clone())
+            .collect(),
+        part,
+        def: def.map(|d| d.name.clone()),
+        checksum: algo.map(|a| verify_facts(&a, bytes)),
+        edited: false,
+    }
+}
+
+fn precheck_report(name: String, x: &wiz::PrecheckFacts, label: &str) -> PrecheckReport {
+    let task = wiz::Task::Precheck;
+    let identify = wiz::identify_findings(x, label);
+    let checksums = wiz::checksum_findings(x);
+    let all = wiz::precheck_findings(x, label);
+    let level = wiz::worst(&all);
+    PrecheckReport {
+        title: task.title().to_string(),
+        steps: task.steps().iter().map(|s| s.to_string()).collect(),
+        name,
+        size: x.size as u64,
+        family: x.family.clone(),
+        confidence: x.confidence.clone(),
+        part: x.part.clone(),
+        ids: x.ids.clone(),
+        definition: x.def.clone(),
+        checksum: x.checksum.as_ref().map(|c| PrecheckChecksum {
+            algo: c.algo.clone(),
+            ok: c.ok as u32,
+            total: c.total as u32,
+            recognised: c.recognised,
+            error: c.error.clone(),
+        }),
+        identify: findings(&identify),
+        checksums: findings(&checksums),
+        level: level.into(),
+        level_word: level.word().to_string(),
+        headline: wiz::headline(task, level).to_string(),
+        disclaimer: wiz::PRECHECK_DISCLAIMER.to_string(),
+        summary_markdown: wiz::summary_markdown(task, &all, wiz::PRECHECK_DISCLAIMER),
+    }
+}
+
+/// "Check a .bin before you flash" (offline, READ-ONLY): identify the image
+/// at `path` against the definitions in `ecudefs_dir`, verify its checksums
+/// with the family's validated algorithm, and word the findings and the
+/// verdict. `label` is the number the user read off the ECU (empty: none);
+/// it is matched loosely against the file's identity. The file is only
+/// read; nothing is corrected or written.
+#[uniffi::export]
+pub fn precheck(path: String, ecudefs_dir: String, label: String) -> Result<PrecheckReport> {
+    let meta =
+        std::fs::metadata(&path).map_err(|e| OpenTuneError::io(&format!("stat {path}"), e))?;
+    if !meta.is_file() {
+        return Err(OpenTuneError::Invalid {
+            msg: format!("{path} is not a file"),
+        });
+    }
+    if meta.len() > PRECHECK_MAX_BYTES {
+        return Err(OpenTuneError::Invalid {
+            msg: format!(
+                "{path} is {} bytes; files over {} MiB are not ECU images",
+                meta.len(),
+                PRECHECK_MAX_BYTES >> 20
+            ),
+        });
+    }
+    let bytes = read_file(&path)?;
+    let name = Path::new(&path)
+        .file_name()
+        .map(|s| s.to_string_lossy().into_owned())
+        .unwrap_or_default();
+    let defs = ecudef::load_dir(Path::new(&ecudefs_dir)).unwrap_or_default();
+    let facts = precheck_facts(&name, &bytes, &defs);
+    Ok(precheck_report(name, &facts, &label))
+}
+
+// ===========================================================================
 // Tests — exercise the real offline pipeline on a synthesised image.
 // ===========================================================================
 
@@ -829,5 +1104,103 @@ mod tests {
         // Mock reports 12_600 mV; require more than that -> safety abort.
         let r = flash(path, "0x0".into(), vec![0x22u8; 8], 13_000);
         assert!(r.is_err());
+    }
+
+    // --- Guided task: Check a .bin before you flash -------------------------
+
+    fn no_defs() -> (tempfile::TempDir, String) {
+        let d = tempfile::tempdir().unwrap();
+        let p = d.path().to_string_lossy().into_owned();
+        (d, p)
+    }
+
+    #[test]
+    fn precheck_of_a_synthetic_me7_identifies_and_verifies_read_only() {
+        let bytes = opentune_diag::scan::synth::build(opentune_diag::scan::synth::SynthFamily::Me7);
+        let (_d, path) = tmp_image(&bytes);
+        let (_e, defs) = no_defs();
+        let r = precheck(path.clone(), defs, "0261 209 999".into()).unwrap();
+        assert_eq!(r.title, "Check a .bin before you flash");
+        assert_eq!(
+            r.steps,
+            vec!["Choose the file", "Identify", "Checksums", "Verdict"]
+        );
+        assert_eq!(r.name, "image.bin");
+        assert_eq!(r.family, "ME7");
+        assert!(r.ids.iter().any(|v| v == "0261209999"), "{:?}", r.ids);
+        assert_eq!(r.checksum.as_ref().map(|c| c.algo.as_str()), Some("me7"));
+        assert!(
+            r.identify
+                .iter()
+                .any(|f| f.level == FindingLevel::Ok && f.title.starts_with("Matches")),
+            "{:?}",
+            r.identify
+        );
+        assert!(!r.checksums.is_empty());
+        assert!(r
+            .summary_markdown
+            .starts_with("# Check a .bin before you flash\n"));
+        assert!(r.summary_markdown.trim_end().ends_with(&r.disclaimer));
+        // Read-only: the file is untouched.
+        assert_eq!(std::fs::read(&path).unwrap(), bytes);
+    }
+
+    #[test]
+    fn precheck_words_a_mismatching_label_as_a_problem() {
+        let bytes = opentune_diag::scan::synth::build(opentune_diag::scan::synth::SynthFamily::Me7);
+        let (_d, path) = tmp_image(&bytes);
+        let (_e, defs) = no_defs();
+        let r = precheck(path, defs, "0281999999".into()).unwrap();
+        assert_eq!(r.level, FindingLevel::Bad);
+        assert!(r
+            .identify
+            .iter()
+            .any(|f| f.word == "Problem" && f.title == "Does not match 0281999999"));
+        assert_eq!(
+            r.headline,
+            "Not ready to flash: fix the problems below first."
+        );
+    }
+
+    #[test]
+    fn precheck_of_an_unknown_file_asks_for_a_check_and_never_guesses() {
+        let (_d, path) = tmp_image(&[0x5Au8; 4096]);
+        let (_e, defs) = no_defs();
+        let r = precheck(path, defs, String::new()).unwrap();
+        assert!(r.checksum.is_none(), "no algorithm is guessed");
+        assert_eq!(r.identify[0].title, "ECU family not recognised");
+        assert_eq!(r.identify[0].level, FindingLevel::Warn);
+        assert_eq!(r.checksums[0].title, "Checksums not checked");
+        assert_eq!(r.level, FindingLevel::Warn);
+    }
+
+    #[test]
+    fn precheck_of_an_empty_file_is_a_problem() {
+        let (_d, path) = tmp_image(&[]);
+        let (_e, defs) = no_defs();
+        let r = precheck(path, defs, String::new()).unwrap();
+        assert_eq!(r.identify[0].title, "Empty file");
+        assert_eq!(r.level, FindingLevel::Bad);
+    }
+
+    #[test]
+    fn precheck_of_a_missing_file_is_an_error() {
+        let (_e, defs) = no_defs();
+        let r = precheck("/definitely/not/here.bin".into(), defs, String::new());
+        assert!(matches!(r, Err(OpenTuneError::Io { .. })));
+    }
+
+    #[test]
+    fn the_first_definition_prefers_the_structural_variant() {
+        let defs = [("bosch-edc17cp14", "Bosch EDC17CP14"), ("me7", "Bosch ME7")];
+        let pick = |v: Option<&str>, m: Option<&str>| {
+            first_def(&defs, |d| (d.0, d.1), v, m).map(|d| d.0.to_string())
+        };
+        assert_eq!(
+            pick(Some("EDC17 CP14"), Some("me7")).as_deref(),
+            Some("bosch-edc17cp14")
+        );
+        assert_eq!(pick(Some("MED9"), Some("me7")).as_deref(), Some("me7"));
+        assert_eq!(pick(None, None), None);
     }
 }
