@@ -13,11 +13,17 @@ opentune controller show 722.6 [--signals]    # by id, part number or gearbox co
 opentune controller validate [ctrldefs]       # structure, honesty and link rules
 opentune controller match 0AY907554C          # which definitions match a number
 opentune controller decode 722.6 capture.log [--bus egs51] [--frames] [--json]
+opentune controller watch UN52 --driver socketcan --port can0 [--out run.log] [--frames]
 ```
 
 `decode` reads the same log formats as `opentune haldex decode` (can-utils
 candump, OpenTune CSV, SavvyCAN CSV, Vector ASC) and prints per-frame signal
 ranges and the definition's live channels. It is offline and never transmits.
+`watch` does the same live: it opens the driver's raw CAN monitor (the one
+`opentune candump` uses, listen-only where the adapter allows), prints the
+latest value of every signal each `--interval` (or every frame with
+`--frames`), can record the raw traffic with `--out`, and prints the summary
+when `--duration` ends or on Ctrl-C. It only receives.
 
 Definitions also ship in [definition packs](DEFINITION-PACKS.md): a pack's
 `controllers/*.json` are the same files, loaded with the same validator (see
@@ -53,6 +59,7 @@ addressing. Shipped set:
 | `borgwarner-haldex-gen5` | Haldex Gen5 (MQB) | checksum `haldex` | synthetic-tested |
 | `openhaldex-c6` | OpenHaldex controller | — | synthetic-tested |
 | `zf-8hp-gen1` | ZF 8HP first generation | checksum `zf8hp`, unit `zf-8hp-gen1` | synthetic-tested |
+| `ultimate-nag52-custom-can` | Ultimate-NAG52 open-source TCU (722.6), custom CAN layer (`egs_can_type` 5): engine/wheel/selector frames it consumes and its gear/ATF/status and torque-request broadcasts, monitor only | — | synthetic-tested (vectors from the firmware's compiled headers) — see [ULTIMATE-NAG52-CUSTOM-CAN.md](ULTIMATE-NAG52-CUSTOM-CAN.md) |
 | `mercedes-egs5x-7226` | Mercedes 722.6 (NAG1): EGS / EGS51 passive CAN decode + a stock EGS52 diagnostic profile (identity, K-line / ISO-TP routes, `21 33` live block, HHT adaptation labels; EGS52 CAN frames deliberately not included) | unit `mercedes-egs52-7226` (pinout) | synthetic-tested CAN; EGS52 diagnostics documented, wire-unverified — see [MERCEDES-722.6.md](MERCEDES-722.6.md) |
 
 The Haldex definitions are the hand-written `opentune-drivetrain` decoder written

@@ -1,0 +1,444 @@
+{
+  "id": "ultimate-nag52-custom-can",
+  "name": "Ultimate-NAG52 TCU (Mercedes 722.6) - custom CAN layer",
+  "kind": "tcu",
+  "maker": "Ultimate-NAG52 (open-source TCU)",
+  "family": "722.6 Ultimate-NAG52 custom CAN",
+  "vehicles": [
+    "Engine-swapped or non-Mercedes cars with a 722.6 run by an Ultimate-NAG52 TCU in custom-CAN mode (egs_can_type 5)"
+  ],
+  "validation": "synthetic-tested",
+  "notes": "Read-only monitor profile for the custom CAN layer of the open-source Ultimate-NAG52 TCU (CustomCan, selected by egs_can_type = 5; 500 kbit/s, 11-bit ids, 8-byte frames, the TCU transmits every 20 ms). It decodes what the TCU consumes (0x100 / 0x120 engine, 0x300 wheels, 0x230 selector) and what it broadcasts (0x400 gear / temperature / status, 0x410 torque request). Layouts are those of the generated headers the firmware is compiled from (lib/customcan_ecus/src/*.h at fw@02562b9), not of its can_data.txt: the firmware reads and writes each frame as a big-endian u64 (rx: data[i] << 8*(7-i); tx: to_bytes, dst[7-i] = raw & 0xFF) and the packed bit-field struct places its first field at bit 0 of that u64, so every signal is Motorola (DBC @0). Two of those structs are wider than 64 bits, which loses fields: UN52_400's target gear (T_GEAR, bits 64-71) and WHEELS_300's front-left wheel speed (RPM_2X_FL, bits 64-79) are never on the wire, and the other fields sit where the compiled struct puts them, not where can_data.txt's overlapping offsets say. At fw@02562b9 the custom layer also never fills UN52_400's input/output shaft speeds or drive profile (they stay 0) and ignores the kickdown bit of 0x100. The test vectors in crates/opentune-drivetrain/tests/ctrldef_ultimate_nag52_custom_can.rs come from compiling those headers and serialising with the firmware's to_bytes. Not yet checked against a capture from a real TCU.",
+  "identify": {
+    "part_numbers": [],
+    "sw_numbers": [],
+    "gearbox_codes": ["Ultimate-NAG52", "UN52"]
+  },
+  "ecudefs": [],
+  "units": [],
+  "diagnostics": [],
+  "buses": [
+    {
+      "name": "customcan",
+      "description": "Ultimate-NAG52 custom CAN (egs_can_type 5): engine emitter <-> TCU",
+      "bitrate": 500000,
+      "notes": "Every frame is a big-endian u64 in the firmware, so all signals are Motorola (DBC @0); start bits are DBC MSB positions. Bit-field placement from lib/customcan_ecus/src/{ENGINE,WHEELS,EWM,UN52}.h, scaling from src/canbus/can_custom.cpp (fw@02562b9).",
+      "frames": [
+        {
+          "id": "0x100",
+          "name": "ENGINE_100",
+          "sender": "engine / emitter",
+          "dlc": 8,
+          "cycle_ms": 20,
+          "notes": "Consumed by the TCU (CustomCan::get_engine_rpm / get_pedal_value / get_engine_coolant_temp / get_engine_oil_temp). Bytes 5 (below the kickdown bit) to 7 are padding.",
+          "signals": [
+            {
+              "name": "T_COOLANT",
+              "start": 7,
+              "len": 8,
+              "byte_order": "big",
+              "kind": "number",
+              "offset": -40,
+              "unit": "degC",
+              "invalid": [255],
+              "notes": "Engine coolant temperature, raw - 40 (get_engine_coolant_temp); 0xFF = not available."
+            },
+            {
+              "name": "T_OIL",
+              "start": 15,
+              "len": 8,
+              "byte_order": "big",
+              "kind": "number",
+              "offset": -40,
+              "unit": "degC",
+              "invalid": [255],
+              "notes": "Engine oil temperature, raw - 40 (get_engine_oil_temp); 0xFF = not available."
+            },
+            {
+              "name": "RPM",
+              "start": 23,
+              "len": 16,
+              "byte_order": "big",
+              "kind": "number",
+              "unit": "rpm",
+              "invalid": [65535],
+              "notes": "Engine speed, raw rpm (get_engine_rpm); 0xFFFF is the firmware's 'not available' value."
+            },
+            {
+              "name": "PEDAL",
+              "start": 39,
+              "len": 8,
+              "byte_order": "big",
+              "kind": "number",
+              "factor": 0.4,
+              "unit": "%",
+              "invalid": [255],
+              "notes": "Accelerator pedal. The firmware passes the raw byte on with range 0-250 (can_custom.h 'Range 0-250', the same convention as the EGS52 layer's MS_210 PW), so % = raw x 0.4; 0xFF = not available."
+            },
+            {
+              "name": "KD",
+              "start": 47,
+              "len": 1,
+              "byte_order": "big",
+              "kind": "bool",
+              "notes": "Kickdown pressed. Defined in the frame, but CustomCan::get_kickdown() returns false at fw@02562b9: the TCU ignores this bit."
+            }
+          ]
+        },
+        {
+          "id": "0x120",
+          "name": "ENGINE_102",
+          "sender": "engine / emitter",
+          "dlc": 8,
+          "cycle_ms": 20,
+          "notes": "Engine torque, consumed by CustomCan::get_torque_data: Nm = raw / 4 - 500, 0xFFFF = not available. The firmware also uses DRIVER_TORQUE as its indicated torque.",
+          "signals": [
+            {
+              "name": "MAX_TORQUE",
+              "start": 7,
+              "len": 16,
+              "byte_order": "big",
+              "kind": "number",
+              "factor": 0.25,
+              "offset": -500,
+              "unit": "Nm",
+              "invalid": [65535],
+              "notes": "Maximum engine torque."
+            },
+            {
+              "name": "MIN_TORQUE",
+              "start": 23,
+              "len": 16,
+              "byte_order": "big",
+              "kind": "number",
+              "factor": 0.25,
+              "offset": -500,
+              "unit": "Nm",
+              "invalid": [65535],
+              "notes": "Minimum engine torque."
+            },
+            {
+              "name": "DRIVER_TORQUE",
+              "start": 39,
+              "len": 16,
+              "byte_order": "big",
+              "kind": "number",
+              "factor": 0.25,
+              "offset": -500,
+              "unit": "Nm",
+              "invalid": [65535],
+              "notes": "Driver-requested engine torque."
+            },
+            {
+              "name": "STATIC_TORQUE",
+              "start": 55,
+              "len": 16,
+              "byte_order": "big",
+              "kind": "number",
+              "factor": 0.25,
+              "offset": -500,
+              "unit": "Nm",
+              "invalid": [65535],
+              "notes": "Static (current) engine torque."
+            }
+          ]
+        },
+        {
+          "id": "0x300",
+          "name": "WHEELS_300",
+          "sender": "wheel-speed source / emitter",
+          "dlc": 8,
+          "notes": "Optional; consumed by CustomCan::get_*_wheel. The compiled struct is 80 bits wide: RPM_2X_FL lands at bits 64-79, outside the u64 the firmware fills, so the front-left speed is not on the wire and get_front_left_wheel reads 0. Bytes 6-7 are padding.",
+          "signals": [
+            {
+              "name": "RPM_2X_FR",
+              "start": 7,
+              "len": 16,
+              "byte_order": "big",
+              "kind": "number",
+              "factor": 0.5,
+              "unit": "rpm",
+              "invalid": [65535],
+              "notes": "Front-right wheel speed in half-rpm units (RPM_2X); 0xFFFF = not available."
+            },
+            {
+              "name": "RPM_2X_RL",
+              "start": 23,
+              "len": 16,
+              "byte_order": "big",
+              "kind": "number",
+              "factor": 0.5,
+              "unit": "rpm",
+              "invalid": [65535],
+              "notes": "Rear-left wheel speed in half-rpm units."
+            },
+            {
+              "name": "RPM_2X_RR",
+              "start": 39,
+              "len": 16,
+              "byte_order": "big",
+              "kind": "number",
+              "factor": 0.5,
+              "unit": "rpm",
+              "invalid": [65535],
+              "notes": "Rear-right wheel speed in half-rpm units."
+            }
+          ]
+        },
+        {
+          "id": "0x230",
+          "name": "EWM_230",
+          "sender": "selector (EWM) / emitter",
+          "dlc": 8,
+          "notes": "CAN gear selector frame. CustomCan::on_rx_frame imports it (with the EWM_230 layout of lib/egs52_ecus/src/EWM.h, which can_custom.h includes; lib/customcan_ecus/src/EWM.h is identical), but at fw@02562b9 no custom-mode getter reads it (internal_can_shifter_get_shifter_position is not overridden), so a TRRS or other shifter is what the TCU actually uses. Shown for monitoring. Bytes 1-7 are padding.",
+          "signals": [
+            {
+              "name": "WHC",
+              "start": 3,
+              "len": 4,
+              "byte_order": "big",
+              "kind": "enum",
+              "values": [
+                {"raw": 5, "name": "D"},
+                {"raw": 6, "name": "N"},
+                {"raw": 7, "name": "R"},
+                {"raw": 8, "name": "P"},
+                {"raw": 9, "name": "PLUS"},
+                {"raw": 10, "name": "MINUS"},
+                {"raw": 11, "name": "N_ZW_D"},
+                {"raw": 12, "name": "R_ZW_N"},
+                {"raw": 13, "name": "P_ZW_R"},
+                {"raw": 15, "name": "SNV"}
+              ],
+              "notes": "Selector lever position; ZW = intermediate position, SNV = implausible."
+            },
+            {
+              "name": "SPERR",
+              "start": 4,
+              "len": 1,
+              "byte_order": "big",
+              "kind": "bool",
+              "notes": "Barrier (shift-lock) magnet energised."
+            },
+            {
+              "name": "KD",
+              "start": 5,
+              "len": 1,
+              "byte_order": "big",
+              "kind": "bool",
+              "notes": "Kickdown."
+            },
+            {
+              "name": "FPT",
+              "start": 6,
+              "len": 1,
+              "byte_order": "big",
+              "kind": "bool",
+              "notes": "Drive-program button actuated."
+            },
+            {
+              "name": "W_S",
+              "start": 7,
+              "len": 1,
+              "byte_order": "big",
+              "kind": "bool",
+              "notes": "Drive program (W/S)."
+            }
+          ]
+        },
+        {
+          "id": "0x400",
+          "name": "UN52_400",
+          "sender": "TCU",
+          "dlc": 8,
+          "cycle_ms": 20,
+          "notes": "TCU status, sent by CustomCan::tx_frames. The compiled struct is 72 bits wide: the target gear (T_GEAR, bits 64-71) is not on the wire, so there is no target-gear signal; watch A_GEAR change instead.",
+          "signals": [
+            {
+              "name": "A_GEAR",
+              "start": 7,
+              "len": 8,
+              "byte_order": "big",
+              "kind": "enum",
+              "values": [
+                {"raw": 0, "name": "P"},
+                {"raw": 1, "name": "N"},
+                {"raw": 2, "name": "R1"},
+                {"raw": 3, "name": "R2"},
+                {"raw": 4, "name": "D1"},
+                {"raw": 5, "name": "D2"},
+                {"raw": 6, "name": "D3"},
+                {"raw": 7, "name": "D4"},
+                {"raw": 8, "name": "D5"},
+                {"raw": 9, "name": "D6"},
+                {"raw": 10, "name": "D7"},
+                {"raw": 11, "name": "D8"},
+                {"raw": 12, "name": "D9"},
+                {"raw": 13, "name": "P_FREE"},
+                {"raw": 255, "name": "SNV"}
+              ],
+              "notes": "Actual gear (set_actual_gear). P_FREE = loss of drive detected; SNV = not available."
+            },
+            {
+              "name": "PROFILE",
+              "start": 15,
+              "len": 8,
+              "byte_order": "big",
+              "kind": "enum",
+              "values": [
+                {"raw": 0, "name": "S"},
+                {"raw": 1, "name": "C"},
+                {"raw": 2, "name": "W"},
+                {"raw": 3, "name": "A"},
+                {"raw": 4, "name": "M"},
+                {"raw": 5, "name": "R"},
+                {"raw": 6, "name": "U"},
+                {"raw": 255, "name": "SNV"}
+              ],
+              "notes": "Drive profile (U = user custom). CustomCan::set_drive_profile is empty at fw@02562b9, so this stays 0 (S) whatever profile is active."
+            },
+            {
+              "name": "INPUT_RPM",
+              "start": 23,
+              "len": 16,
+              "byte_order": "big",
+              "kind": "number",
+              "unit": "rpm",
+              "notes": "Transmission input speed. Never filled by the custom layer at fw@02562b9 (set_input_shaft_speed is empty): reads 0."
+            },
+            {
+              "name": "OUTPUT_RPM",
+              "start": 39,
+              "len": 16,
+              "byte_order": "big",
+              "kind": "number",
+              "unit": "rpm",
+              "notes": "Transmission output speed. Never filled by the custom layer at fw@02562b9: reads 0."
+            },
+            {
+              "name": "T_OEL",
+              "start": 55,
+              "len": 8,
+              "byte_order": "big",
+              "kind": "number",
+              "offset": -50,
+              "unit": "degC",
+              "notes": "ATF temperature, raw - 50 (set_gearbox_temperature clamps at -50 °C)."
+            },
+            {
+              "name": "G_SHIFT",
+              "start": 63,
+              "len": 1,
+              "byte_order": "big",
+              "kind": "bool",
+              "notes": "Garage shift (P/N to R/D engagement) in progress."
+            },
+            {
+              "name": "GB_OK",
+              "start": 62,
+              "len": 1,
+              "byte_order": "big",
+              "kind": "bool",
+              "notes": "Gearbox OK (no limp mode / fault)."
+            }
+          ]
+        },
+        {
+          "id": "0x410",
+          "name": "UN52_410",
+          "sender": "TCU",
+          "dlc": 8,
+          "cycle_ms": 20,
+          "notes": "Torque request to the engine (CustomCan::set_torque_request), sent right after 0x400. The firmware's five flag bits are shown as two 2-bit enums plus the toggle: TRQ_REQ_CTRL = CTRL0 (bit 7) and CTRL1 (bit 6), TRQ_REQ_BOUND = MIN (bit 5) and MAX (bit 4). An engine that does not listen (e.g. an OM611 EDC15) simply ignores it.",
+          "signals": [
+            {
+              "name": "TRQ_REQ_CTRL",
+              "start": 7,
+              "len": 2,
+              "byte_order": "big",
+              "kind": "enum",
+              "values": [
+                {"raw": 0, "name": "none"},
+                {"raw": 1, "name": "fast_as_possible"},
+                {"raw": 2, "name": "normal_speed"},
+                {"raw": 3, "name": "back_to_demand"}
+              ],
+              "notes": "Request type: raw = CTRL0 x 2 + CTRL1. none = CTRL0 0 / CTRL1 0, fast_as_possible = 0 / 1 (fuel cut), normal_speed = 1 / 0, back_to_demand = 1 / 1 (ramping back up)."
+            },
+            {
+              "name": "TRQ_REQ_BOUND",
+              "start": 5,
+              "len": 2,
+              "byte_order": "big",
+              "kind": "enum",
+              "values": [
+                {"raw": 0, "name": "none"},
+                {"raw": 1, "name": "more_than"},
+                {"raw": 2, "name": "less_than"},
+                {"raw": 3, "name": "exact"}
+              ],
+              "notes": "Bound: raw = MIN x 2 + MAX. less_than = MIN only (engine makes at most the target), more_than = MAX only, exact = both; none when no request is active."
+            },
+            {
+              "name": "TRQ_REQ_TOGGLE",
+              "start": 3,
+              "len": 1,
+              "byte_order": "big",
+              "kind": "bool",
+              "notes": "Watchdog toggle: flips on every transmission (every 20 ms) whether or not a request is active. A stuck bit means the TCU's CAN task stalled."
+            },
+            {
+              "name": "TRQ_REQ_TRQ",
+              "start": 55,
+              "len": 16,
+              "byte_order": "big",
+              "kind": "number",
+              "factor": 0.25,
+              "offset": -500,
+              "unit": "Nm",
+              "invalid": [0],
+              "notes": "Requested engine torque, raw = (Nm + 500) x 4. The firmware sends raw 0 when no request is active, shown as n/a."
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "live": [
+    {"name": "Actual gear", "source": {"kind": "can_signal", "bus": "customcan", "frame": "UN52_400", "signal": "A_GEAR"}},
+    {"name": "ATF temperature", "unit": "degC", "source": {"kind": "can_signal", "bus": "customcan", "frame": "UN52_400", "signal": "T_OEL"}},
+    {"name": "Gearbox OK", "source": {"kind": "can_signal", "bus": "customcan", "frame": "UN52_400", "signal": "GB_OK"}},
+    {"name": "Garage shift", "source": {"kind": "can_signal", "bus": "customcan", "frame": "UN52_400", "signal": "G_SHIFT"}},
+    {"name": "Torque request type", "source": {"kind": "can_signal", "bus": "customcan", "frame": "UN52_410", "signal": "TRQ_REQ_CTRL"}},
+    {"name": "Torque request", "unit": "Nm", "source": {"kind": "can_signal", "bus": "customcan", "frame": "UN52_410", "signal": "TRQ_REQ_TRQ"}},
+    {"name": "Engine speed", "unit": "rpm", "source": {"kind": "can_signal", "bus": "customcan", "frame": "ENGINE_100", "signal": "RPM"}},
+    {"name": "Pedal", "unit": "%", "source": {"kind": "can_signal", "bus": "customcan", "frame": "ENGINE_100", "signal": "PEDAL"}},
+    {"name": "Coolant temperature", "unit": "degC", "source": {"kind": "can_signal", "bus": "customcan", "frame": "ENGINE_100", "signal": "T_COOLANT"}},
+    {"name": "Static engine torque", "unit": "Nm", "source": {"kind": "can_signal", "bus": "customcan", "frame": "ENGINE_102", "signal": "STATIC_TORQUE"}},
+    {"name": "Driver torque", "unit": "Nm", "source": {"kind": "can_signal", "bus": "customcan", "frame": "ENGINE_102", "signal": "DRIVER_TORQUE"}}
+  ],
+  "adaptations": [],
+  "tables": [],
+  "gearsets": [],
+  "checksum": null,
+  "flash": null,
+  "safety": [
+    "Monitor only: OpenTune listens (listen-only where the adapter allows) and never transmits on this bus.",
+    "Never replay a capture onto a running car: 0x100 / 0x120 drive the TCU's shift and pressure logic, and 0x410 is the TCU's torque request to the engine.",
+    "Connect to the bus with the engine off. The TCU's configuration (including egs_can_type) is changed with the Ultimate-NAG52 config app or the coding pack, not here."
+  ],
+  "sources": [
+    {
+      "title": "rnd-ash/ultimate-nag52-fw @ 02562b9",
+      "url": "https://github.com/rnd-ash/ultimate-nag52-fw",
+      "license": "GPL-3.0",
+      "used_for": "custom-CAN frame ids and bit-field layouts (lib/customcan_ecus/src/ENGINE.h, WHEELS.h, EWM.h, UN52.h; lib/egs52_ecus/src/EWM.h), signal scaling and which fields the layer reads or fills (src/canbus/can_custom.cpp/.h, src/canbus/can_defines.h), the big-endian u64 frame convention (src/canbus/can_hal.cpp rx, can_hal.h to_bytes), egs_can_type 5 and the 20 ms / 500 kbit/s setup (src/main.cpp)"
+    },
+    {
+      "title": "rnd-ash/ultimate-nag52-fw-rs @ ec013e7",
+      "url": "https://github.com/rnd-ash/ultimate-nag52-fw-rs",
+      "license": "GPL-3.0",
+      "used_for": "comparison only: its can_data/custom_can.txt places some 0x300 / 0x400 fields differently (a separate Rust port); the layout here follows the ESP32 firmware the V3 boards run"
+    }
+  ]
+}

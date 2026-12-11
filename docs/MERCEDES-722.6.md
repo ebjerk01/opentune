@@ -25,6 +25,10 @@ stock EGS52 diagnostic profile added to the definition (identity, routes,
 `21 33` live block, adaptation labels) is **documented but wire-unverified**:
 a tier below the hardware-confirmed CAN decode and the checksum.
 
+A 722.6 run by the open-source **Ultimate-NAG52** TCU in a non-Mercedes car
+(custom CAN layer) has its own monitor profile:
+[ULTIMATE-NAG52-CUSTOM-CAN.md](ULTIMATE-NAG52-CUSTOM-CAN.md).
+
 **EGS52 is deliberately not included.** The frame layout of the 2000+ CAN-C
 cars (EGS52) is not part of OpenTune. It will be re-derived from a
 listen-only capture of the owner's own car and added only from that

@@ -284,35 +284,45 @@ pub struct RawFrame<'d> {
     pub data: &'d [u8],
 }
 
-/// Decode every frame and aggregate. Returns the summary and the decoded
-/// frames (with their timestamps) in log order.
-pub fn summarize<'d>(
-    dec: &Decoder<'_>,
-    bus_label: &str,
-    frames: impl IntoIterator<Item = RawFrame<'d>>,
-) -> (Summary, Vec<(Option<f64>, DecodedFrame)>) {
-    let def = dec.def();
-    let mut s = Summary {
-        controller: def.id.clone(),
-        bus: bus_label.to_string(),
-        ..Default::default()
-    };
-    // (bus, frame, signal) -> live channel name
-    let mut live_map: HashMap<(String, String, String), Vec<String>> = HashMap::new();
-    for ch in &def.live {
-        if let LiveSource::CanSignal { bus, frame, signal } = &ch.source {
-            live_map
-                .entry((bus.to_ascii_lowercase(), frame.clone(), signal.clone()))
-                .or_default()
-                .push(ch.name.clone());
+/// Incremental form of [`summarize`]: feed frames one at a time (a live bus)
+/// and read the running [`Summary`] at any point. Keeps only statistics, not
+/// the decoded frames, so memory stays bounded on a long capture.
+pub struct Summarizer<'a, 'd> {
+    dec: &'a Decoder<'d>,
+    summary: Summary,
+    /// (bus, frame, signal) -> live channel names
+    live_map: HashMap<(String, String, String), Vec<String>>,
+}
+
+impl<'a, 'd> Summarizer<'a, 'd> {
+    /// Start an empty summary; `bus_label` is reported as [`Summary::bus`].
+    pub fn new(dec: &'a Decoder<'d>, bus_label: &str) -> Self {
+        let def = dec.def();
+        let mut live_map: HashMap<(String, String, String), Vec<String>> = HashMap::new();
+        for ch in &def.live {
+            if let LiveSource::CanSignal { bus, frame, signal } = &ch.source {
+                live_map
+                    .entry((bus.to_ascii_lowercase(), frame.clone(), signal.clone()))
+                    .or_default()
+                    .push(ch.name.clone());
+            }
+        }
+        Self {
+            dec,
+            summary: Summary {
+                controller: def.id.clone(),
+                bus: bus_label.to_string(),
+                ..Default::default()
+            },
+            live_map,
         }
     }
-    let mut out = Vec::new();
-    for f in frames {
+
+    /// Count and decode one frame; the decoded frame when the id is known.
+    pub fn push(&mut self, f: RawFrame<'_>) -> Option<DecodedFrame> {
+        let s = &mut self.summary;
         s.frames += 1;
-        let Some(d) = dec.decode(f.id, f.extended, f.data) else {
-            continue;
-        };
+        let d = self.dec.decode(f.id, f.extended, f.data)?;
         s.decoded += 1;
         let fs = s
             .per_frame
@@ -332,7 +342,7 @@ pub fn summarize<'d>(
                 .entry(sig.name.clone())
                 .or_default()
                 .push(&sig.value);
-            if let Some(names) = live_map.get(&(
+            if let Some(names) = self.live_map.get(&(
                 d.bus.to_ascii_lowercase(),
                 d.frame.clone(),
                 sig.name.clone(),
@@ -342,9 +352,36 @@ pub fn summarize<'d>(
                 }
             }
         }
-        out.push((f.ts, d));
+        Some(d)
     }
-    (s, out)
+
+    /// The summary so far.
+    pub fn summary(&self) -> &Summary {
+        &self.summary
+    }
+
+    /// The final summary.
+    pub fn finish(self) -> Summary {
+        self.summary
+    }
+}
+
+/// Decode every frame and aggregate. Returns the summary and the decoded
+/// frames (with their timestamps) in log order.
+pub fn summarize<'d>(
+    dec: &Decoder<'_>,
+    bus_label: &str,
+    frames: impl IntoIterator<Item = RawFrame<'d>>,
+) -> (Summary, Vec<(Option<f64>, DecodedFrame)>) {
+    let mut s = Summarizer::new(dec, bus_label);
+    let mut out = Vec::new();
+    for f in frames {
+        let ts = f.ts;
+        if let Some(d) = s.push(f) {
+            out.push((ts, d));
+        }
+    }
+    (s.finish(), out)
 }
 
 #[cfg(test)]
