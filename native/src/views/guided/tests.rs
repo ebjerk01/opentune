@@ -344,7 +344,7 @@ fn fit_check_rates_against_the_open_dump() {
 
 #[test]
 fn facts_from_a_real_analysis_of_a_synthetic_image() {
-    let bytes = opentune_scan::synth::build(opentune_scan::synth::SynthFamily::Me7);
+    let bytes = opentune_diag::scan::synth::build(opentune_diag::scan::synth::SynthFamily::Me7);
     let r = report::analyze(&report::Input {
         name: "synthetic.bin".into(),
         file: None,
@@ -369,7 +369,7 @@ fn facts_from_a_real_analysis_of_a_synthetic_image() {
 
 #[test]
 fn precheck_of_the_opened_dump_runs_in_a_job_and_asks_nothing() {
-    let img = opentune_scan::synth::build(opentune_scan::synth::SynthFamily::Me7);
+    let img = opentune_diag::scan::synth::build(opentune_diag::scan::synth::SynthFamily::Me7);
     let mut rig = Rig::new(Some(img), Vec::new());
     let mut v = GuidedView {
         task: Some(Task::Precheck),
