@@ -39,6 +39,15 @@ pub enum HaldexAction {
     Gen4(Gen4Args),
     /// Read an OpenHaldex controller's state (read-only).
     Status(StatusArgs),
+    /// Decode one OpenHaldex wireless payload given as hex: a BLE Status,
+    /// Settings or Diag record, an ESP-NOW OHX status packet or an ESP-NOW
+    /// CANN relay packet (its CAN frames are decoded too). Offline.
+    Payload {
+        /// ble-status, ble-settings, ble-diag, ohx or cann.
+        kind: String,
+        /// The payload bytes as hex (spaces, colons and dashes allowed).
+        hex: String,
+    },
     /// OpenHaldex modes.
     Mode {
         #[command(subcommand)]
@@ -158,6 +167,11 @@ pub fn run(reg: &Registry, action: HaldexAction) -> Result<()> {
         } => decode(&log, &bus, frames, json),
         HaldexAction::Gen4(a) => gen4(reg, &a),
         HaldexAction::Status(a) => status(reg, a),
+        HaldexAction::Payload { kind, hex } => {
+            let v = decode_payload(&kind, &hex)?;
+            println!("{}", serde_json::to_string_pretty(&v)?);
+            Ok(())
+        }
         HaldexAction::Mode { action } => match action {
             ModeAction::List => {
                 mode_list();
@@ -600,6 +614,57 @@ fn status_can(reg: &Registry, a: StatusArgs) -> Result<()> {
     Ok(())
 }
 
+/// Decode an OpenHaldex BLE / ESP-NOW payload to JSON (with flag names, and
+/// for CANN the relayed frames run through the Haldex CAN decoder).
+fn decode_payload(kind: &str, hex: &str) -> Result<serde_json::Value> {
+    use openhaldex::{BleDiag, BleSettings, BleStatus};
+    use opentune_drivetrain::haldex::espnow::{CannPacket, OhxStatus};
+    use serde_json::json;
+    let clean: String = hex
+        .chars()
+        .filter(|c| !matches!(c, ' ' | ':' | '-' | '\n' | '\t'))
+        .collect();
+    let clean = clean.trim_start_matches("0x");
+    if !clean.len().is_multiple_of(2) {
+        bail!("odd number of hex digits");
+    }
+    let bytes = (0..clean.len())
+        .step_by(2)
+        .map(|i| u8::from_str_radix(&clean[i..i + 2], 16))
+        .collect::<std::result::Result<Vec<u8>, _>>()
+        .context("payload is not hex")?;
+    let e = |s: String| anyhow!(s);
+    Ok(match kind.to_ascii_lowercase().as_str() {
+        "ble-status" => {
+            let s = BleStatus::decode(&bytes).map_err(e)?;
+            json!({"ble_status": s, "flag_names": s.flag_names()})
+        }
+        "ble-settings" => {
+            let s = BleSettings::decode(&bytes).map_err(e)?;
+            json!({"ble_settings": s, "flag_names": s.flag_names()})
+        }
+        "ble-diag" => json!({"ble_diag": BleDiag::decode(&bytes).map_err(e)?}),
+        "ohx" => {
+            let s = OhxStatus::decode(&bytes).map_err(e)?;
+            json!({"ohx_status": s, "flag_names": s.flag_names()})
+        }
+        "cann" => {
+            let p = CannPacket::decode(&bytes).map_err(e)?;
+            let decoded: Vec<Option<HaldexFrame>> = p
+                .frames
+                .iter()
+                .map(|f| {
+                    opentune_drivetrain::haldex::decode_frame(f.id, f.extended, &f.data, Bus::Auto)
+                })
+                .collect();
+            json!({"cann": p, "decoded": decoded})
+        }
+        other => {
+            bail!("unknown payload kind '{other}' (ble-status, ble-settings, ble-diag, ohx, cann)")
+        }
+    })
+}
+
 fn mode_list() {
     println!("mode     lock     index (BLE/UDS)  0x6A0 byte");
     for m in Mode::ALL {
@@ -660,6 +725,24 @@ fn mode_set(
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn payload_decodes_and_rejects() {
+        // Synthetic BLE Diag: source UDS, clutch 50.0 °C, everything else unknown.
+        let hex = "01 01 F4 01 00 80 00 80 00 80 FF FF FF FF FF FF 00 80 00 80";
+        let v = decode_payload("ble-diag", hex).unwrap();
+        assert_eq!(v["ble_diag"]["source"], "uds");
+        assert_eq!(v["ble_diag"]["clutch_temp_c"], 50.0);
+        assert!(v["ble_diag"]["supply_v"].is_null());
+        // A CANN packet relaying one OpenHaldex broadcast (mode 60:40).
+        let cann = "43 4E 01 01 00 00 01 00  B0 46  00 00 80 28 57 00 03 37";
+        let v = decode_payload("cann", cann).unwrap();
+        assert_eq!(v["cann"]["frames"][0]["id"], 0x6B0);
+        assert_eq!(v["decoded"][0]["frame"], "open_haldex_broadcast");
+        assert!(decode_payload("ble-diag", "01").is_err());
+        assert!(decode_payload("wifi", "01").is_err());
+        assert!(decode_payload("ohx", "zz").is_err());
+    }
 
     #[test]
     fn groups_parse() {

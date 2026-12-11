@@ -14,7 +14,10 @@
 //! * [`openhaldex`] — a backend for the open-source **OpenHaldex** controller
 //!   (the box that sits between the car and the Haldex and rewrites the lock
 //!   request): its modes, its CAN broadcast/command frames, its BLE status
-//!   record and its supplier-specific UDS identifiers.
+//!   records (Status, Settings, Diag) and its supplier-specific UDS
+//!   identifiers.
+//! * [`espnow`] — read-only decoders for OpenHaldex's ESP-NOW packets: the
+//!   `OHX` status broadcast and the `CANN` CAN-frame relay.
 //!
 //! [`series`] turns a decoded log into chart-ready series (lock request /
 //! actual, clutch value, Gen4 temperature, wheel-speed delta), decimated for
@@ -34,6 +37,7 @@
 //!   and MQB `ESP_19` 0x0B2 signal layouts.
 //! * **Forbes-Automotive/OpenHaldex-C6** (MIT, (c) 2026 Forbes Automotive) —
 //!   the published BLE contract (`documents/MOBILE_APP_OPENHALDEX.md`), the
+//!   ESP-NOW wire formats (`include/ohx_proto.h`, `include/cannow_proto.h`), the
 //!   README's CAN broadcast/command frames (0x6B0 / 0x6A0), the mode set, the
 //!   Gen4 TP2.0 logical address and measuring-group meanings, the Gen4/Gen5
 //!   status-frame byte meanings and its public vehicle CAN logs. Some of those
@@ -47,6 +51,7 @@
 //! validation states in `docs/HALDEX.md`.
 pub mod can;
 pub mod canlog;
+pub mod espnow;
 pub mod gen4;
 pub mod openhaldex;
 pub mod series;

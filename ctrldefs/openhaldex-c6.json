@@ -173,6 +173,22 @@
       "name": "lock actual (broadcast)",
       "unit": "%",
       "source": {"kind": "can_signal", "bus": "openhaldex", "frame": "OpenHaldex_state", "signal": "actual"}
+    },
+    {
+      "name": "engagement requested (broadcast)",
+      "unit": "",
+      "source": {"kind": "can_signal", "bus": "openhaldex", "frame": "OpenHaldex_state", "signal": "requested"},
+      "notes": "Raw engagement byte (the firmware fills byte 2 from the Haldex engagement raw value)."
+    },
+    {
+      "name": "vehicle speed (broadcast)",
+      "unit": "km/h",
+      "source": {"kind": "can_signal", "bus": "openhaldex", "frame": "OpenHaldex_state", "signal": "speed"}
+    },
+    {
+      "name": "pedal (broadcast)",
+      "unit": "%",
+      "source": {"kind": "can_signal", "bus": "openhaldex", "frame": "OpenHaldex_state", "signal": "pedal"}
     }
   ],
   "adaptations": [

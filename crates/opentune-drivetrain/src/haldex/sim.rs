@@ -325,6 +325,86 @@ impl Default for SimOpenHaldex {
     }
 }
 
+impl SimOpenHaldex {
+    /// The unit's state as the `0x6B0` CAN broadcast (synthetic speed and
+    /// pedal).
+    pub fn broadcast(&self) -> [u8; 8] {
+        crate::haldex::openhaldex::Broadcast {
+            standalone_flags: 0,
+            requested: self.engagement_raw,
+            actual_pct: self.commanded_pct,
+            speed_kmh: 50,
+            mode_override: 0,
+            mode_index: self.mode.index(),
+            mode: Some(self.mode),
+            pedal_pct: 20,
+        }
+        .encode()
+    }
+
+    /// The unit's state as a 17-byte BLE Status notification (layout 1).
+    pub fn ble_status(&self, seq: u8) -> Vec<u8> {
+        let mut d = vec![
+            1,
+            seq,
+            self.mode.index(),
+            self.controller_enabled as u8,
+            self.commanded_pct,
+            0xFF, // lock actual unknown: no Haldex on the simulator
+        ];
+        d.extend_from_slice(&50u16.to_le_bytes());
+        d.push(20);
+        d.extend_from_slice(&1500u16.to_le_bytes());
+        d.extend_from_slice(&0xFFFFu16.to_le_bytes());
+        d.extend_from_slice(&i16::MIN.to_le_bytes());
+        d.extend_from_slice(&0b1u16.to_le_bytes()); // chassis CAN healthy
+        d
+    }
+
+    /// The unit's state as an ESP-NOW OHX status packet.
+    pub fn ohx_status(&self, seq: u8) -> Vec<u8> {
+        let s = |v: i8| (v != i8::MIN).then_some(v);
+        crate::haldex::espnow::OhxStatus {
+            nonce: 0x5EED_0001,
+            seq,
+            firmware: [0, 0, 0],
+            generation: 4,
+            mode_index: self.mode.index(),
+            mode: Some(self.mode),
+            // chassis CAN alive; controller-off when disabled
+            flags: 0b10 | if self.controller_enabled { 0 } else { 0b1000 },
+            lock_target_pct: self.commanded_pct,
+            lock_actual_pct: None,
+            engagement_raw: self.engagement_raw,
+            haldex_state: 0,
+            speed_kmh: Some(50),
+            rpm: Some(1500),
+            boost_mbar: None,
+            throttle_pct: Some(20),
+            disable_throttle_pct: 0,
+            disengage_under_kmh: 0,
+            disengage_above_kmh: 0,
+            steering_abs_deg: None,
+            slip_pct: self.slip.map(s),
+            learn_step: 0,
+            long_phase: 0,
+            long_sweep: 0,
+            long_total: 0,
+            clutch_temp_c: None,
+            oil_temp_c: None,
+            module_temp_c: None,
+            supply_v: None,
+            ack_src: [0, 0],
+            ack_seq: 0,
+            ack_result: 0,
+            ack_result_name: "none",
+            channel: 1,
+            name: "OpenHaldex-SIM".into(),
+        }
+        .encode()
+    }
+}
+
 impl RawDiag for SimOpenHaldex {
     fn request(&mut self, req: &[u8]) -> std::result::Result<Vec<u8>, String> {
         self.seen.push(req.to_vec());
