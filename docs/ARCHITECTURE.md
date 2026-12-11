@@ -272,12 +272,24 @@ Writing a new one is covered in [`DRIVERS.md`](DRIVERS.md).
 1. The app picks a driver from the `Registry` and `open`s it with a
    `ConnectConfig` derived from the chosen `EcuDef`.
 2. `read_ecu_id` confirms identity; the app loads the matching `EcuDef`.
-3. For a calibration change, the app calls `opentune_flashing::flash::flash_calibration`
-   with the target `MemoryRegion` and new bytes.
-4. The orchestrator reads battery voltage (gate), takes a verified backup via
-   `read_memory`, writes via `write_memory`, then reads back and compares.
-5. `opentune-checksum` corrects the family checksums on the new image before it
-   is written, using the algorithm named in the `EcuDef`.
+3. **Before flashing**, the image is prepared and its checksums corrected as a
+   separate, deliberate step: `opentune-checksum` (`opentune checksum fix`,
+   optionally `--reference` with the owner's stock read) rewrites the family
+   checksum fields, using the algorithm named in the `EcuDef`. Then
+   `opentune-attest` re-verifies the corrected bytes and produces a
+   `ChecksumAttestation` bound to their SHA-256.
+4. For a calibration change, the app calls
+   `opentune_flashing::flash::flash_calibration_checked` with the target
+   `MemoryRegion`, the prepared bytes, a `FlashTarget` (identity, writable
+   regions, attestation) and a `FlashSafetyPolicy` (the legacy
+   `flash_calibration` path is kept for the offline mock pipeline).
+5. The orchestrator checks the payload length, that the region is writable and
+   that the attestation is satisfied and bound to these exact bytes, reads the
+   ECU identity and battery voltage (gates), takes a verified backup via
+   `read_memory`, writes via `write_memory`, then reads back and compares. It
+   **writes the supplied bytes unchanged**: it never recomputes or corrects a
+   checksum itself, so an uncorrected image is refused (unsatisfied
+   attestation) under the production policy, never silently fixed.
 
 Every long operation reports `Progress { phase, done, total }` so any app can
 show a meaningful progress bar without knowing driver internals.

@@ -54,11 +54,12 @@
 //!   arise). When `b0 == 0` the upstream byte `0x100` truncates to `0x00` and
 //!   the carry into `b1` is dropped, giving `!sum2 & 0xFFFF_FF00`, which is
 //!   `0x100` less than the true negation. Nothing shows which of those
-//!   two values the TCU itself checks, so with a zero low byte **both are
-//!   treated as unknown**: `verify` accepts a stored field equal to either (and
-//!   says which in the computed column). `correct_with_reference` never writes a
-//!   sum-2 field in that case. It refuses unless both copies already hold the
-//!   same candidate. FastECU writes the sum-2 value to `0x8000` **and** `0x8004`
+//!   two values the TCU itself checks, so with a zero low byte the sum-2 field
+//!   is **unverifiable**: `verify` reports both sum-2 blocks as not OK whatever
+//!   is stored (the computed column shows the candidate the stored field
+//!   matches, else the true negation), so such an image can never pass a
+//!   checksum attestation, and `correct` / `correct_with_reference` refuse it
+//!   and write nothing. FastECU writes the sum-2 value to `0x8000` **and** `0x8004`
 //!   (it reads only `0x8000`), so the copy at `0x8004` is reported as its own
 //!   block.
 //! * **SH7055.** The region table is `(start, length)` with the length in
@@ -94,6 +95,13 @@
 //!   proves the offsets and targets for that firmware. Only then are the
 //!   balance/sum fields rewritten. The M32R zero-low-byte case is refused even
 //!   with a reference (see above), and nothing is written on any refusal.
+//!
+//! **Limitation: the reference proves the layout, not the target's identity.**
+//! The gate checks the target's size and that the reference validates; it
+//! cannot tell an edit of the same software from a read of another unit, other
+//! firmware or a blank image. Pass only the untouched stock read of the same
+//! unit the target was edited from. A target/reference identity check is an
+//! open item (Codex review 2026-11-23).
 //!
 //! A value that cannot be computed is never guessed.
 use crate::{
@@ -251,7 +259,7 @@ enum M32rSum2Expect {
     Exact(u32),
     /// Low byte of sum 2 is zero: true negation and upstream's carry-less
     /// bytewise form differ by `0x100`, and nothing confirms which one the TCU
-    /// checks.
+    /// checks, so the field is unverifiable (never OK, never written).
     Ambiguous { negation: u32, upstream: u32 },
 }
 
@@ -271,8 +279,8 @@ fn m32r_sum2_expect(sum2: u32) -> M32rSum2Expect {
 /// the two's complement of sum 2 stored at `0x8000` (copy at `0x8004`).
 ///
 /// Synthetic-tested only. Standalone correct refuses a mismatch; correct with a
-/// validating stock reference; a zero low byte in sum 2 is never corrected (see
-/// the [module docs](self)).
+/// validating stock reference; a zero low byte in sum 2 is unverifiable: never
+/// reported OK and never corrected (see the [module docs](self)).
 pub struct SubaruTcuM32r;
 
 impl ChecksumAlgo for SubaruTcuM32r {
@@ -283,9 +291,11 @@ impl ChecksumAlgo for SubaruTcuM32r {
     /// Three blocks: `m32r-sum1` (balance @`0x8020`; `computed` = the balance
     /// that would make sum 1 hit the target), `m32r-sum2` (@`0x8000`) and
     /// `m32r-sum2-copy` (@`0x8004`). For the sum-2 fields `computed` is the
-    /// expected stored value. When sum 2's low byte is zero and the stored
-    /// `0x8000` field equals one of the two candidates, that candidate is
-    /// shown. Otherwise the true negation is shown. Wrong-size image → no blocks.
+    /// expected stored value. When sum 2's low byte is zero both sum-2 blocks
+    /// are **not OK** (unverifiable: the two upstream candidates differ and
+    /// nothing shows which the TCU checks); `computed` then shows the candidate
+    /// the stored `0x8000` field equals, else the true negation. Wrong-size
+    /// image → no blocks.
     fn verify(&self, image: &[u8]) -> Result<Vec<BlockStatus>> {
         if image.len() != IMAGE_LEN {
             return Ok(Vec::new());
@@ -296,13 +306,16 @@ impl ChecksumAlgo for SubaruTcuM32r {
 
         let primary = be32(image, M32R_SUM2_OFF);
         let copy = be32(image, M32R_SUM2_COPY_OFF);
-        let expected = match m32r_sum2_expect(m32r_sum2(image)) {
-            M32rSum2Expect::Exact(e) => e,
+        // An ambiguous (zero-low-byte) sum 2 is never OK, whichever candidate
+        // is stored: `ok` feeds checksum attestation, which must not accept a
+        // value the TCU may reject.
+        let (expected, resolvable) = match m32r_sum2_expect(m32r_sum2(image)) {
+            M32rSum2Expect::Exact(e) => (e, true),
             M32rSum2Expect::Ambiguous { negation, upstream } => {
                 if primary == upstream {
-                    upstream
+                    (upstream, false)
                 } else {
-                    negation
+                    (negation, false)
                 }
             }
         };
@@ -323,14 +336,14 @@ impl ChecksumAlgo for SubaruTcuM32r {
                 region: whole,
                 stored: primary as u64,
                 computed: expected as u64,
-                ok: primary == expected,
+                ok: resolvable && primary == expected,
             },
             BlockStatus {
                 name: "m32r-sum2-copy".into(),
                 region: whole,
                 stored: copy as u64,
                 computed: expected as u64,
-                ok: copy == expected,
+                ok: resolvable && copy == expected,
             },
         ])
     }
@@ -364,19 +377,13 @@ impl ChecksumAlgo for SubaruTcuM32r {
         let expected = match m32r_sum2_expect(m32r_sum2(&work)) {
             M32rSum2Expect::Exact(e) => e,
             M32rSum2Expect::Ambiguous { negation, upstream } => {
-                let p = be32(&work, M32R_SUM2_OFF);
-                let c = be32(&work, M32R_SUM2_COPY_OFF);
-                if p == c && (p == negation || p == upstream) {
-                    p
-                } else {
-                    return Err(Error::Unsupported(format!(
-                        "subaru-tcu-m32r: the corrected sum 2 has a zero low byte, so the \
-                         stored field is ambiguous ({negation:#010X} true negation vs \
-                         {upstream:#010X} FastECU's carry-less bytewise form) and no real \
-                         dump shows which one the TCU checks. Refusing to write \
-                         (see crate::subaru_tcu docs)"
-                    )));
-                }
+                return Err(Error::Unsupported(format!(
+                    "subaru-tcu-m32r: the corrected sum 2 has a zero low byte, so the \
+                     stored field is ambiguous ({negation:#010X} true negation vs \
+                     {upstream:#010X} FastECU's carry-less bytewise form) and no real \
+                     dump shows which one the TCU checks. Refusing to write \
+                     (see crate::subaru_tcu docs)"
+                )));
             }
         };
         set_be32(&mut work, M32R_SUM2_OFF, expected, "m32r-sum2", &mut fixes);
@@ -829,7 +836,7 @@ mod tests {
     }
 
     #[test]
-    fn m32r_low_byte_zero_case_is_ambiguous_and_never_written() {
+    fn m32r_low_byte_zero_case_is_unverifiable_and_never_written() {
         let algo = SubaruTcuM32r;
         // Hand values: true negation 0xA55A5A00, FastECU's carry-less form 0xA55A5900.
         assert_eq!(
@@ -844,17 +851,27 @@ mod tests {
             put32(&mut img, 0x8000, cand);
             put32(&mut img, 0x8004, cand);
             let b = algo.verify(&img).unwrap();
-            assert!(
-                b.iter().all(|s| s.ok),
-                "{cand:#X} is one accepted candidate"
-            );
+            // Sum 1 is settled, but neither candidate may read as verified:
+            // `ok` feeds attestation (Codex review 2026-11-23, blocker).
+            assert!(block(&b, "m32r-sum1").ok);
+            assert!(!block(&b, "m32r-sum2").ok, "{cand:#X} must not verify");
+            assert!(!block(&b, "m32r-sum2-copy").ok, "{cand:#X} must not verify");
             assert_eq!(block(&b, "m32r-sum2").computed as u32, cand);
-            assert!(algo.correct(&mut img.clone()).unwrap().is_empty());
-            // Already consistent → reference correction writes nothing.
-            assert!(algo
-                .correct_with_reference(&mut img.clone(), &m32r_stock())
-                .unwrap()
-                .is_empty());
+            let before = img.clone();
+            let mut t = img.clone();
+            assert!(is_unsupported(algo.correct(&mut t)));
+            assert_eq!(t, before, "standalone refusal writes nothing");
+            let mut t = img.clone();
+            assert!(is_unsupported(
+                algo.correct_with_reference(&mut t, &m32r_stock())
+            ));
+            assert_eq!(t, before, "reference refusal writes nothing");
+            // Nor can such an image serve as the reference for another.
+            let mut e = m32r_stock();
+            e[0x9000] ^= 1;
+            let e_before = e.clone();
+            assert!(is_unsupported(algo.correct_with_reference(&mut e, &img)));
+            assert_eq!(e, e_before);
         }
 
         // Neither candidate stored: verify flags it, and even with a valid

@@ -484,7 +484,7 @@ pub fn algorithms() -> Vec<AlgoInfo> {
                     stored @0x8000 (copy @0x8004). Synthetic-tested only (FastECU \
                     port): standalone correct refuses an edited image; pass a \
                     validating stock dump. A sum-2 low byte of zero is ambiguous \
-                    upstream and never written.",
+                    upstream: never verified OK and never written.",
         },
         AlgoInfo {
             id: "subaru-tcu-sh7055",

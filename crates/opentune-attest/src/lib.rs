@@ -425,4 +425,25 @@ mod tests {
             "an image with a broken checksum block must attest unsatisfied"
         );
     }
+
+    /// Subaru M32R: when sum 2 has a zero low byte the stored field is
+    /// ambiguous (true negation vs FastECU's carry-less form), so neither
+    /// candidate may attest as flash-ready (Codex review 2026-11-23).
+    #[test]
+    fn subaru_m32r_ambiguous_sum2_never_attests_satisfied() {
+        let put = |img: &mut [u8], off: usize, v: u32| {
+            img[off..off + 4].copy_from_slice(&v.to_be_bytes());
+        };
+        // Sum 1 settled (balance 0x5AA5A55A over zeros) and word 0xA6 at 0 make
+        // sum 2 = 0x5AA5A600: candidates 0xA55A5A00 and 0xA55A5900.
+        for cand in [0xA55A_5A00u32, 0xA55A_5900] {
+            let mut img = vec![0u8; 0x8_0000];
+            put(&mut img, 0, 0xA6);
+            put(&mut img, 0x8020, 0x5AA5_A55A);
+            put(&mut img, 0x8000, cand);
+            put(&mut img, 0x8004, cand);
+            let att = attest_image("subaru-tcu-m32r", &img).expect("attest");
+            assert!(!att.satisfied, "{cand:#X} must not attest satisfied");
+        }
+    }
 }
