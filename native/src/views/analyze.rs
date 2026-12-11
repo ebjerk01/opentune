@@ -9,8 +9,8 @@
 //! through `Host::confirm` + `Host::write_file` (vault backup first, atomic
 //! replace) and is read back afterwards.
 
-mod report;
-mod write;
+pub(crate) mod report;
+pub(crate) mod write;
 
 use crate::host::{
     ConfirmRequest, ConfirmResult, DataRoot, Host, HostAction, JobHandle, NativeView, Tier,

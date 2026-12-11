@@ -13,8 +13,8 @@
 
 use super::{
     actuator, adaptation, analyze, autoscan, candump, coding, compare, dashboard, debug,
-    diagnostics, drive, dump, guide, haldex, inspection, livelog, sa2, service, ts, updates,
-    utilities, wizard,
+    diagnostics, drive, dump, guide, guided, haldex, inspection, livelog, sa2, service, ts,
+    updates, utilities, wizard,
 };
 use crate::host::{bench_channel, BuildChannel, NativeView, Tier};
 
@@ -45,6 +45,7 @@ const REGISTRY: &[(Tier, Create)] = &[
     (updates::TIER, updates::create),
     (debug::TIER, debug::create),
     (wizard::TIER, wizard::create),
+    (guided::TIER, guided::create),
 ];
 
 /// Is a view of `tier` registered on `channel`?

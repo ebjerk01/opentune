@@ -9,7 +9,8 @@ safety orchestrator) as the CLI and desktop app, exposed to Kotlin through
 > `crates/opentune-ffi` UniFFI binding; a debug APK has been built and run on a
 > real device (offline workflow only), and CI compiles it (`assembleDebug`).
 > USB-OTG / BLE transports are still to do. This document is the original
-> design; see [`android/README.md`](../android/README.md) for the shipped app.
+> design; see [`android/README.md`](../android/README.md) for the shipped app
+> and [`ANDROID-WIZARDS.md`](ANDROID-WIZARDS.md) for the guided-wizard plan.
 
 ## Why UniFFI
 

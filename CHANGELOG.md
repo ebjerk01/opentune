@@ -28,6 +28,16 @@ section (alpha/bench builds) until they are vehicle-tested.
 - **XDF import tolerates illegal character references.** A `&#001;`-style
   reference (TunerPro writes raw description bytes that way) no longer refuses
   the whole file; it becomes U+FFFD.
+- **Native app: Guided tasks** (Calibration): three offline, step-by-step
+  wizards over existing engines. *Check a .bin before you flash* identifies
+  a file, verifies its checksums with validated algorithms only and gives a
+  plain-language verdict, optionally against the part / software number on
+  the ECU's label. *Compare stock vs tuned* flags pairs of different size or
+  software, suggests the stock file's definition and explains which maps
+  changed. *Import a definition* previews an XDF / A2L, checks that its maps
+  fit the open dump and adds it for the session. Nothing is sent to a car and
+  no file is written. Synthetic-tested. Guide page 45; Android plan in
+  docs/ANDROID-WIZARDS.md.
 
 ### Removed
 - **The Tauri desktop app (`desktop/`).** The native egui/wgpu app (`native/`)

@@ -34,6 +34,7 @@ pub mod diagnostics;
 pub mod drive;
 pub mod dump;
 pub mod guide;
+pub mod guided;
 pub mod haldex;
 pub mod inspection;
 pub mod livelog;
@@ -60,6 +61,7 @@ pub const NAV_ORDER: &[&str] = &[
     "dump",
     "drive",
     "log",
+    "guided",
     // Vehicle (Bench until vehicle-tested)
     "dashboard",
     "inspection",
