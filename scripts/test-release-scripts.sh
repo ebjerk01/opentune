@@ -84,6 +84,38 @@ for k, v in want.items():
 PY
 ok "latest.json platform keys + URLs"
 
+# --native-frontend flip: a dir with both the desktop (Tauri) AppImage and the
+# native AppImage. Default -> Tauri is the Linux updater target; with the flag
+# -> the native one is, and the Tauri AppImage is not the appimage target.
+F="$T/flip"; mkdir -p "$F"
+for n in OpenTune_9.9.9_amd64.AppImage OpenTune-native-9.9.9-x86_64.AppImage; do
+    printf test >"$F/$n"; printf '%s' "$SIG" >"$F/$n.sig"
+done
+gen --assets "$F" --no-verify --out "$T/flip-off.json" 2>/dev/null || fail "flip-off generator"
+"$PY" -I - "$T/flip-off.json" <<'PY' || fail "flip-off target is the Tauri AppImage"
+import json, sys
+p = json.load(open(sys.argv[1]))["platforms"]
+assert p["linux-x86_64-appimage"]["url"].endswith("/OpenTune_9.9.9_amd64.AppImage"), p["linux-x86_64-appimage"]["url"]
+assert p["linux-x86_64"]["url"].endswith("/OpenTune_9.9.9_amd64.AppImage")
+PY
+gen --assets "$F" --no-verify --native-frontend --out "$T/flip-on.json" 2>/dev/null || fail "flip-on generator"
+"$PY" -I - "$T/flip-on.json" <<'PY' || fail "flip-on target is the native AppImage"
+import json, sys
+p = json.load(open(sys.argv[1]))["platforms"]
+assert p["linux-x86_64-appimage"]["url"].endswith("/OpenTune-native-9.9.9-x86_64.AppImage"), p["linux-x86_64-appimage"]["url"]
+assert p["linux-x86_64"]["url"].endswith("/OpenTune-native-9.9.9-x86_64.AppImage")
+PY
+ok "native-frontend flip picks the native AppImage as the Linux target"
+
+# The flip fails closed when the native AppImage is missing (the desktop
+# AppImage is skipped, so there would be no Linux AppImage target at all).
+F2="$T/flip-missing"; mkdir -p "$F2"
+printf test >"$F2/OpenTune_9.9.9_amd64.AppImage"; printf '%s' "$SIG" >"$F2/OpenTune_9.9.9_amd64.AppImage.sig"
+if gen --assets "$F2" --no-verify --native-frontend --out "$T/flip-missing.json" >/dev/null 2>&1; then
+    fail "--native-frontend accepted assets without a native AppImage"
+fi
+ok "native-frontend flip refuses assets without the native AppImage"
+
 mkdir -p "$T/stale" && printf test >"$T/stale/OpenTune_9.9.8_amd64.AppImage" && printf '%s' "$SIG" >"$T/stale/OpenTune_9.9.8_amd64.AppImage.sig"
 if gen --assets "$T/stale" --no-verify >/dev/null 2>&1; then fail "stale-version bundle accepted"; fi
 ok "rejects a bundle from another version"

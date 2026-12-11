@@ -180,6 +180,12 @@ def verify_file(path, sig_text, pubkey, verifier, what):
 
 
 def arch_of(name):
+    # Multi-character arch tokens that the single-char split would mis-read
+    # (e.g. `x86_64` splits to `x86` -> i686) are matched on the whole name
+    # first; then the split catches single tokens (amd64, arm64, i686, ...).
+    for key in ("x86_64", "aarch64", "armv7"):
+        if key in name:
+            return ARCH_TOKENS[key]
     for tok in re.split(r"[_.-]", name):
         if tok in ARCH_TOKENS:
             return ARCH_TOKENS[tok]
@@ -229,10 +235,26 @@ def build(args):
         if kind is None:
             continue
         _, osname, installer = kind
+        # The Linux AppImage updater target is a single file. With
+        # --native-frontend the native app's AppImage (its name carries
+        # `-native-`) is that target and any desktop (Tauri) AppImage is
+        # skipped; without the flag the native AppImage is skipped so the
+        # desktop one stays the target. Bundles of any other kind
+        # (deb/nsis/msi/...) are desktop-only, so a native bundle of another
+        # kind is never an updater target.
+        native = "-native-" in name
+        if osname == "linux" and installer == "appimage":
+            if native != args.native_frontend:
+                continue
+        elif native:
+            continue
         path = os.path.join(args.assets, name)
         if not SAFE_ASSET.match(name):
             raise Fail(f"{name}: GitHub would rename this asset (allowed: A-Z a-z 0-9 . _ -)")
-        if f"_{version}_" not in name and not name.endswith(f"_{version}{kind[0]}"):
+        # The version appears delimited by `_` (Tauri bundles) or `-` (the
+        # native AppImage, `OpenTune-native-<version>-<arch>.AppImage`).
+        if not (f"_{version}_" in name or name.endswith(f"_{version}{kind[0]}")
+                or f"-{version}-" in name or name.endswith(f"-{version}{kind[0]}")):
             raise Fail(f"{name}: does not carry version {version} - stale bundle?")
         arch = arch_of(name[: -len(kind[0])])
         if arch is None:
@@ -256,6 +278,14 @@ def build(args):
 
     if not found:
         raise Fail(f"no updater bundles (.AppImage/.deb/.rpm/-setup.exe/.msi/.app.tar.gz) in {args.assets}")
+    # Fail closed: with the flip on, the desktop AppImage was skipped, so a
+    # missing native AppImage would silently publish a manifest with no Linux
+    # AppImage target (installed apps would stop updating).
+    if args.native_frontend and not any(
+            osname == "linux" and "appimage" in slot for (osname, _), slot in found.items()):
+        raise Fail("--native-frontend: no native Linux AppImage "
+                   "(OpenTune-native-<version>-<arch>.AppImage) in "
+                   f"{args.assets}; refusing to write latest.json without the Linux target")
 
     platforms = {}
     for (osname, arch), slot in sorted(found.items()):
@@ -289,6 +319,12 @@ def main():
                     help="fail if signatures cannot be cryptographically verified")
     ap.add_argument("--no-verify", action="store_true",
                     help="DRY RUN ONLY: take .sig files as-is (dummy signatures)")
+    ap.add_argument("--native-frontend", action="store_true",
+                    help="make the native app's AppImage the Linux updater target "
+                         "(linux-<arch>-appimage / linux-<arch>) instead of the desktop "
+                         "(Tauri) one; the desktop AppImage is then not an updater target. "
+                         "Windows/macOS targets are unchanged (the native self-updater is "
+                         "Linux/AppImage only)")
     args = ap.parse_args()
     if not args.check_config and not args.assets:
         ap.error("--assets is required (or use --check-config)")

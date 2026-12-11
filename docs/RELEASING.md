@@ -82,14 +82,14 @@ The `native` job builds the native-frontend Linux AppImage
 `OpenTune-native-<version>-x86_64.AppImage` + `.sig`. Its version is held in
 lockstep by `bump-version.sh` like every other field.
 
-It is **not** an updater target yet: it is added to the release **after**
-`latest.json` is written and is kept out of the directory the generator scans,
-so `latest.json` is byte-for-byte what it would be without it, and installed
-desktop apps keep updating to the Tauri AppImage. **The flip** (point
-`linux-x86_64-appimage` at the native asset — a small `make-latest-json.py`
-change — and move "Latest" to a release carrying it) is a later, deliberate
-step, gated on native parity **and** on-car validation. See
-`docs/NATIVE-UPDATER.md`.
+It **is** the Linux updater target: the publish job runs `make-latest-json.py`
+with `--native-frontend`, which points `linux-x86_64-appimage` (and the default
+`linux-x86_64`) at the native AppImage and leaves the desktop (Tauri) AppImage a
+plain downloadable asset. So on a full release, installed apps auto-update their
+Linux frontend from Tauri to native. **Windows and macOS updater targets are
+unchanged** — the native self-updater is Linux/AppImage only, so those stay on
+the desktop line. `--native-frontend` is default-off; dropping it reverts the
+Linux target to the Tauri AppImage. See `docs/NATIVE-UPDATER.md`.
 
 ## Channels: full releases vs pre-releases
 

@@ -297,11 +297,11 @@ jobs:
           retention-days: 14
 
   # ---------------------------------------------------------------------------
-  # The native (egui) app. Built, signed with the SAME updater key, and attached
-  # to the release as a downloadable asset - but NOT written into latest.json,
-  # so it is not yet an updater target (the frontend "flip" is a later,
-  # deliberate change; see docs/RELEASING.md). Signing it now with the release
-  # key means that flip needs no re-sign.
+  # The native (egui) app. Built and signed with the SAME updater key; with the
+  # publish job's --native-frontend it is the LINUX updater target in latest.json
+  # (the desktop/Tauri AppImage becomes a plain downloadable asset). Windows and
+  # macOS updater targets stay on the desktop line - the native self-updater is
+  # Linux/AppImage only. See docs/RELEASING.md.
   native:
     name: Native app · linux-x86_64
     needs: prepare
@@ -388,10 +388,10 @@ jobs:
       - name: Checkout
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
-      # Everything EXCEPT the native AppImage goes into release-assets, which
-      # make-latest-json.py scans. The native AppImage is downloaded apart so it
-      # does NOT enter latest.json (the updater is not flipped to native yet);
-      # it is added to the release as a plain asset after the manifest is built.
+      # The CLI + desktop bundles go into release-assets, which make-latest-json
+      # scans. The native AppImage joins them (next step); with --native-frontend
+      # it becomes the Linux updater target and the desktop AppImage is a plain
+      # downloadable asset.
       - name: Gather the updater bundles + CLI
         uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5.0.0
         with:
@@ -399,11 +399,13 @@ jobs:
           pattern: '{cli-*,desktop-*}'
           merge-multiple: true
 
-      - name: Gather the native AppImage (kept out of latest.json)
+      # Into release-assets so make-latest-json scans it: --native-frontend makes
+      # it the Linux updater target; the desktop AppImage is left a plain asset.
+      - name: Gather the native AppImage (the Linux updater target)
         uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5.0.0
         with:
           name: native-linux-x86_64
-          path: native-asset
+          path: release-assets
 
       # Verify each .sig cryptographically against the pubkey baked into the
       # app, so a wrong key fails HERE instead of on users' machines.
@@ -413,19 +415,11 @@ jobs:
           "$RUNNER_TEMP/venv/bin/pip" install --quiet "cryptography==44.0.0"
           "$RUNNER_TEMP/venv/bin/python" -I scripts/make-latest-json.py \
             --require-verify \
+            --native-frontend \
             --assets release-assets \
             --tag "$TAG" --repo "$GITHUB_REPOSITORY" --server-url "$GITHUB_SERVER_URL" \
             --out release-assets/latest.json
           cat release-assets/latest.json >> "$GITHUB_STEP_SUMMARY"
-
-      # The native AppImage ships as a downloadable, signed asset but is NOT an
-      # updater target yet. Added AFTER latest.json is written so it never enters
-      # the manifest. The frontend flip is a later, deliberate change.
-      - name: Add the native AppImage to the release assets
-        run: |
-          set -euo pipefail
-          ls -la native-asset
-          cp -v native-asset/* release-assets/
 
       - name: Checksums
         working-directory: release-assets

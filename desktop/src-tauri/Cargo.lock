@@ -2581,7 +2581,7 @@ checksum = "7e036b411754132fd6b74e94b74e9a13c5cf606fa93d1885c35860d3060820b1"
 
 [[package]]
 name = "opentune-aftermarket"
-version = "1.0.0-beta.1"
+version = "0.8.0"
 dependencies = [
  "roxmltree",
  "serde",
@@ -2592,7 +2592,7 @@ dependencies = [
 
 [[package]]
 name = "opentune-checksum"
-version = "1.0.0-beta.1"
+version = "0.8.0"
 dependencies = [
  "opentune-core",
  "serde",
@@ -2601,7 +2601,7 @@ dependencies = [
 
 [[package]]
 name = "opentune-containers"
-version = "1.0.0-beta.1"
+version = "0.8.0"
 dependencies = [
  "aes",
  "bzip2",
@@ -2615,7 +2615,7 @@ dependencies = [
 
 [[package]]
 name = "opentune-core"
-version = "1.0.0-beta.1"
+version = "0.8.0"
 dependencies = [
  "opentune-cvnref",
  "opentune-dtc",
@@ -2631,7 +2631,7 @@ version = "0.1.0"
 
 [[package]]
 name = "opentune-data"
-version = "1.0.0-beta.1"
+version = "0.8.0"
 dependencies = [
  "opentune-checksum",
  "opentune-core",
@@ -2645,7 +2645,7 @@ dependencies = [
 
 [[package]]
 name = "opentune-definitions"
-version = "1.0.0-beta.1"
+version = "0.8.0"
 dependencies = [
  "opentune-core",
  "opentune-telemetry",
@@ -2656,7 +2656,7 @@ dependencies = [
 
 [[package]]
 name = "opentune-desktop"
-version = "1.0.0-beta.1"
+version = "0.8.0"
 dependencies = [
  "libc",
  "opentune-aftermarket",
@@ -2687,7 +2687,7 @@ dependencies = [
 
 [[package]]
 name = "opentune-diag"
-version = "1.0.0-beta.1"
+version = "0.8.0"
 dependencies = [
  "anyhow",
  "clap",
@@ -2703,14 +2703,14 @@ dependencies = [
 
 [[package]]
 name = "opentune-driver-doip"
-version = "1.0.0-beta.1"
+version = "0.8.0"
 dependencies = [
  "opentune-core",
 ]
 
 [[package]]
 name = "opentune-driver-efp02c"
-version = "1.0.0-beta.1"
+version = "0.8.0"
 dependencies = [
  "nusb",
  "opentune-core",
@@ -2718,7 +2718,7 @@ dependencies = [
 
 [[package]]
 name = "opentune-driver-elm327"
-version = "1.0.0-beta.1"
+version = "0.8.0"
 dependencies = [
  "opentune-core",
  "serialport",
@@ -2726,7 +2726,7 @@ dependencies = [
 
 [[package]]
 name = "opentune-driver-elm327-obd"
-version = "1.0.0-beta.1"
+version = "0.8.0"
 dependencies = [
  "opentune-core",
  "opentune-dtc",
@@ -2760,7 +2760,7 @@ dependencies = [
 
 [[package]]
 name = "opentune-driver-isotp-ble"
-version = "1.0.0-beta.1"
+version = "0.8.0"
 dependencies = [
  "opentune-core",
  "serialport",
@@ -2775,7 +2775,7 @@ dependencies = [
 
 [[package]]
 name = "opentune-driver-kkl"
-version = "1.0.0-beta.1"
+version = "0.8.0"
 dependencies = [
  "opentune-core",
  "serialport",
@@ -2783,7 +2783,7 @@ dependencies = [
 
 [[package]]
 name = "opentune-driver-mock"
-version = "1.0.0-beta.1"
+version = "0.8.0"
 dependencies = [
  "opentune-core",
  "serde_json",
@@ -2791,7 +2791,7 @@ dependencies = [
 
 [[package]]
 name = "opentune-driver-openport2"
-version = "1.0.0-beta.1"
+version = "0.8.0"
 dependencies = [
  "log",
  "opentune-core",
@@ -2800,7 +2800,7 @@ dependencies = [
 
 [[package]]
 name = "opentune-driver-slcan"
-version = "1.0.0-beta.1"
+version = "0.8.0"
 dependencies = [
  "opentune-core",
  "serialport",
@@ -2808,7 +2808,7 @@ dependencies = [
 
 [[package]]
 name = "opentune-driver-socketcan"
-version = "1.0.0-beta.1"
+version = "0.8.0"
 dependencies = [
  "opentune-core",
  "socketcan",
@@ -2816,7 +2816,7 @@ dependencies = [
 
 [[package]]
 name = "opentune-driver-vcar"
-version = "1.0.0-beta.1"
+version = "0.8.0"
 dependencies = [
  "opentune-core",
  "opentune-udssim",
@@ -2826,7 +2826,7 @@ dependencies = [
 
 [[package]]
 name = "opentune-drivetrain"
-version = "1.0.0-beta.1"
+version = "0.8.0"
 dependencies = [
  "opentune-core",
  "serde",
@@ -2839,7 +2839,7 @@ version = "0.1.0"
 
 [[package]]
 name = "opentune-flashing"
-version = "1.0.0-beta.1"
+version = "0.8.0"
 dependencies = [
  "opentune-containers",
  "opentune-core",
@@ -2851,7 +2851,7 @@ dependencies = [
 
 [[package]]
 name = "opentune-hub"
-version = "1.0.0-beta.1"
+version = "0.8.0"
 dependencies = [
  "opentune-checksum",
  "opentune-core",
@@ -2883,7 +2883,7 @@ dependencies = [
 
 [[package]]
 name = "opentune-security"
-version = "1.0.0-beta.1"
+version = "0.8.0"
 dependencies = [
  "opentune-core",
  "serde_json",
@@ -2892,7 +2892,7 @@ dependencies = [
 
 [[package]]
 name = "opentune-telemetry"
-version = "1.0.0-beta.1"
+version = "0.8.0"
 dependencies = [
  "opentune-core",
  "serde",
@@ -2902,7 +2902,7 @@ dependencies = [
 
 [[package]]
 name = "opentune-udssim"
-version = "1.0.0-beta.1"
+version = "0.8.0"
 dependencies = [
  "opentune-core",
 ]
