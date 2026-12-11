@@ -74,7 +74,7 @@ they are here only to indicate relative reach, not to rank quality.
 
 | Project | Stars (approx) | Licence | What OpenTune learned |
 |---|---|---|---|
-| [Forbes-Automotive/OpenHaldex-C6](https://github.com/Forbes-Automotive/OpenHaldex-C6) | — | MIT | The OpenHaldex controller: its mode set, CAN broadcast/command frames, BLE contract, supplier UDS DIDs, the Gen4 TP2.0 address and measuring groups, Gen4/Gen5 status-byte meanings, and public PQ/MQB CAN captures used as test vectors. `opentune-drivetrain` is written fresh from these facts (see [`HALDEX.md`](HALDEX.md)). |
+| [Forbes-Automotive/OpenHaldex-C6](https://github.com/Forbes-Automotive/OpenHaldex-C6) | — | MIT | The OpenHaldex controller: its mode set, CAN broadcast/command frames, BLE contract (Status, Settings, Diag), ESP-NOW wire formats (`ohx_proto.h`, `cannow_proto.h` @ `b8ca302`), supplier UDS DIDs, the Gen4 TP2.0 address and measuring groups, Gen4/Gen5 status-byte meanings, and public PQ/MQB CAN captures used as test vectors. `opentune-drivetrain` is written fresh from these facts (see [`HALDEX.md`](HALDEX.md)). |
 | [dandwyer/OpenHaldex-S3](https://github.com/dandwyer/OpenHaldex-S3), [ABangingDonk/OpenHaldexDue](https://github.com/ABangingDonk/OpenHaldexDue) | — | MIT | Cross-checks of the same Haldex frame layouts and the project lineage. |
 | [commaai/opendbc](https://github.com/commaai/opendbc) `vw_pq.dbc` / `vw_mqb.dbc` | — | MIT | Signal layouts of `Allrad_1`, `Bremse_4`, `Bremse_3`, `Motor_1` and `ESP_19` for the passive Haldex decoder (and the Haldex controller definitions in `ctrldefs/`). |
 

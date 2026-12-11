@@ -10,7 +10,8 @@
 //!   broadcast on `0x6B0` and the mode-change command on `0x6A0` (only honoured
 //!   when *Broadcast over CAN* is enabled on the unit).
 //! * `documents/MOBILE_APP_OPENHALDEX.md`: the BLE GATT contract (mode values
-//!   `0..=5`, the 17-byte Status record).
+//!   `0..=5`, the 17-byte Status, 14-byte Settings and 20-byte Diag records;
+//!   decoded here, never written).
 //! * `include/OpenHaldexC6_canID.h` (public source): supplier-specific UDS
 //!   identifiers the unit answers on the Haldex diagnostic pair `0x70F`/`0x779`
 //!   — `0xFDA0` lock status, `0xFDA1` per-wheel slip (read) and `0xFDA2` mode
@@ -251,12 +252,7 @@ impl BleStatus {
     /// version other than 1 (the contract's "update the app" rule); extra
     /// trailing bytes are ignored.
     pub fn decode(d: &[u8]) -> Result<Self, String> {
-        if d.len() < 17 {
-            return Err(format!("BLE status too short: {} bytes (need 17)", d.len()));
-        }
-        if d[0] != 1 {
-            return Err(format!("unsupported BLE status layout version {}", d[0]));
-        }
+        check_layout(d, 17, "BLE status")?;
         let u16le = |i: usize| u16::from_le_bytes([d[i], d[i + 1]]);
         let opt8 = |v: u8| (v != 0xFF).then_some(v);
         let opt16 = |v: u16| (v != 0xFFFF).then_some(v);
@@ -285,6 +281,155 @@ impl BleStatus {
             .map(|(_, n)| *n)
             .collect()
     }
+}
+
+/// Flag names of the BLE Settings record (offset 1), bit order.
+pub const BLE_SETTINGS_FLAGS: [&str; 8] = [
+    "tc-off-force-mode",
+    "hazard-force-mode",
+    "external-button-force-mode",
+    "release-lock-on-brake",
+    "release-lock-on-handbrake",
+    "steering-angle-lock-scaling",
+    "rate-limited-lock-release",
+    "live-haldex-diagnostics",
+];
+
+/// The 14-byte BLE Settings record (layout version 1), as read or notified.
+/// Decode only: OpenTune never writes the Settings characteristic.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct BleSettings {
+    pub flags: u8,
+    /// Force-mode targets (TC-off, hazard, external button); `None` for a
+    /// value outside `0..=5`.
+    pub tc_force_mode: Option<Mode>,
+    pub hazard_force_mode: Option<Mode>,
+    pub button_force_mode: Option<Mode>,
+    /// No lock below this speed, km/h (`0` = off).
+    pub no_lock_below_kmh: u16,
+    /// No lock above this speed, km/h (`0` = off).
+    pub no_lock_above_kmh: u16,
+    /// No lock below this throttle, percent.
+    pub no_lock_below_throttle_pct: u8,
+    /// Lock release rate, %/s.
+    pub release_rate_pct_s: u16,
+    pub led_brightness: u8,
+}
+
+impl BleSettings {
+    /// Decode a Settings payload. Same compatibility rules as
+    /// [`BleStatus::decode`]: short payloads and other layout versions are
+    /// errors, trailing bytes are ignored.
+    pub fn decode(d: &[u8]) -> Result<Self, String> {
+        check_layout(d, 14, "BLE settings")?;
+        let u16le = |i: usize| u16::from_le_bytes([d[i], d[i + 1]]);
+        Ok(Self {
+            flags: d[1],
+            tc_force_mode: Mode::from_index(d[2]),
+            hazard_force_mode: Mode::from_index(d[3]),
+            button_force_mode: Mode::from_index(d[4]),
+            no_lock_below_kmh: u16le(5),
+            no_lock_above_kmh: u16le(7),
+            no_lock_below_throttle_pct: d[9],
+            release_rate_pct_s: u16le(10),
+            led_brightness: d[12],
+        })
+    }
+
+    /// Names of the set flags.
+    pub fn flag_names(&self) -> Vec<&'static str> {
+        BLE_SETTINGS_FLAGS
+            .iter()
+            .enumerate()
+            .filter(|(i, _)| self.flags & (1 << i) != 0)
+            .map(|(_, n)| *n)
+            .collect()
+    }
+}
+
+/// Where the BLE Diag values come from (offset 1).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
+#[serde(rename_all = "snake_case")]
+pub enum DiagSource {
+    /// Live diagnostics off, Haldex CAN down, scan tool detected, analyzer
+    /// mode, or a generation without decoded values.
+    None,
+    /// UDS (Gen5 family).
+    Uds,
+    /// KWP2000 (Gen4 `0AY`).
+    Kwp2000,
+    /// A value this contract version does not define.
+    Other(u8),
+}
+
+/// The 20-byte BLE Diag record (layout version 1): the Haldex live
+/// diagnostics the OpenHaldex itself reads from the coupling. `None` = the
+/// source does not provide the field.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct BleDiag {
+    pub source: DiagSource,
+    /// Clutch temperature (Gen5 clutch, Gen4 plate), °C.
+    pub clutch_temp_c: Option<f32>,
+    /// Oil temperature (Gen4), °C.
+    pub oil_temp_c: Option<f32>,
+    /// Control-module temperature (Gen5), °C.
+    pub module_temp_c: Option<f32>,
+    /// Cooling-fin temperature (Gen5), °C.
+    pub fin_temp_c: Option<f32>,
+    pub supply_v: Option<f32>,
+    pub clutch_current_ma: Option<u16>,
+    /// Clutch valve duty / PWM, percent.
+    pub clutch_duty_pct: Option<f32>,
+    /// Oil pressure (Gen4), bar.
+    pub oil_pressure_bar: Option<f32>,
+    /// Estimated torque (Gen4), Nm.
+    pub torque_nm: Option<i16>,
+}
+
+impl BleDiag {
+    /// Decode a Diag notification (same compatibility rules as
+    /// [`BleStatus::decode`]).
+    pub fn decode(d: &[u8]) -> Result<Self, String> {
+        check_layout(d, 20, "BLE diag")?;
+        let i16le = |i: usize| {
+            let v = i16::from_le_bytes([d[i], d[i + 1]]);
+            (v != i16::MIN).then_some(v)
+        };
+        let u16le = |i: usize| {
+            let v = u16::from_le_bytes([d[i], d[i + 1]]);
+            (v != 0xFFFF).then_some(v)
+        };
+        let tenths = |i: usize| i16le(i).map(|v| v as f32 / 10.0);
+        Ok(Self {
+            source: match d[1] {
+                0 => DiagSource::None,
+                1 => DiagSource::Uds,
+                2 => DiagSource::Kwp2000,
+                v => DiagSource::Other(v),
+            },
+            clutch_temp_c: tenths(2),
+            oil_temp_c: tenths(4),
+            module_temp_c: tenths(6),
+            fin_temp_c: tenths(8),
+            supply_v: u16le(10).map(|v| v as f32 / 100.0),
+            clutch_current_ma: u16le(12),
+            clutch_duty_pct: u16le(14).map(|v| v as f32 / 10.0),
+            oil_pressure_bar: i16le(16).map(|v| v as f32 / 100.0),
+            torque_nm: i16le(18),
+        })
+    }
+}
+
+/// The BLE contract's shared rules: drop short payloads, refuse any layout
+/// version other than 1.
+fn check_layout(d: &[u8], need: usize, what: &str) -> Result<(), String> {
+    if d.len() < need {
+        return Err(format!("{what} too short: {} bytes (need {need})", d.len()));
+    }
+    if d[0] != 1 {
+        return Err(format!("unsupported {what} layout version {}", d[0]));
+    }
+    Ok(())
 }
 
 /// Lock status read from DID `0xFDA0`.
@@ -486,5 +631,67 @@ mod tests {
         assert!(BleStatus::decode(&d[..16]).is_err());
         d[0] = 2;
         assert!(BleStatus::decode(&d).is_err());
+    }
+
+    #[test]
+    fn ble_settings_decode() {
+        // Synthetic: TC + brake flags, force modes 50:50 / 60:40 / 9 (invalid),
+        // 10..250 km/h, 5 % throttle, 120 %/s, LED 200, one appended byte.
+        let mut d = vec![1, 0b0000_1001, 2, 3, 9];
+        d.extend_from_slice(&10u16.to_le_bytes());
+        d.extend_from_slice(&250u16.to_le_bytes());
+        d.push(5);
+        d.extend_from_slice(&120u16.to_le_bytes());
+        d.extend_from_slice(&[200, 0, 0xEE]);
+        let s = BleSettings::decode(&d).unwrap();
+        assert_eq!(
+            s.flag_names(),
+            vec!["tc-off-force-mode", "release-lock-on-brake"]
+        );
+        assert_eq!(s.tc_force_mode, Some(Mode::Split5050));
+        assert_eq!(s.hazard_force_mode, Some(Mode::Split6040));
+        assert_eq!(s.button_force_mode, None);
+        assert_eq!((s.no_lock_below_kmh, s.no_lock_above_kmh), (10, 250));
+        assert_eq!(s.no_lock_below_throttle_pct, 5);
+        assert_eq!(s.release_rate_pct_s, 120);
+        assert_eq!(s.led_brightness, 200);
+        assert!(BleSettings::decode(&d[..13]).is_err());
+        d[0] = 0;
+        assert!(BleSettings::decode(&d).is_err());
+    }
+
+    #[test]
+    fn ble_diag_decode() {
+        // Synthetic Gen4 (KWP) record: plate 45.5 °C, oil 38.0 °C, no module /
+        // fin temperature, 13.80 V, 860 mA, 21.0 %, 4.00 bar, 464 Nm.
+        let mut d = vec![1, 2];
+        for v in [455i16, 380, i16::MIN, i16::MIN] {
+            d.extend_from_slice(&v.to_le_bytes());
+        }
+        for v in [1380u16, 860, 210] {
+            d.extend_from_slice(&v.to_le_bytes());
+        }
+        for v in [400i16, 464] {
+            d.extend_from_slice(&v.to_le_bytes());
+        }
+        let g = BleDiag::decode(&d).unwrap();
+        assert_eq!(g.source, DiagSource::Kwp2000);
+        assert_eq!(g.clutch_temp_c, Some(45.5));
+        assert_eq!(g.oil_temp_c, Some(38.0));
+        assert_eq!((g.module_temp_c, g.fin_temp_c), (None, None));
+        assert_eq!(g.supply_v, Some(13.8));
+        assert_eq!(g.clutch_current_ma, Some(860));
+        assert_eq!(g.clutch_duty_pct, Some(21.0));
+        assert_eq!(g.oil_pressure_bar, Some(4.0));
+        assert_eq!(g.torque_nm, Some(464));
+        // Source 0: every field unknown.
+        let mut none = vec![1, 0];
+        none.extend_from_slice(&[0x00, 0x80].repeat(4));
+        none.extend_from_slice(&[0xFF, 0xFF].repeat(3));
+        none.extend_from_slice(&[0x00, 0x80].repeat(2));
+        let g = BleDiag::decode(&none).unwrap();
+        assert_eq!(g.source, DiagSource::None);
+        assert!(g.clutch_temp_c.is_none() && g.supply_v.is_none() && g.torque_nm.is_none());
+        assert!(BleDiag::decode(&none[..19]).is_err());
     }
 }

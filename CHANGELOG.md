@@ -11,6 +11,12 @@ section (alpha/bench builds) until they are vehicle-tested.
 
 ## [Unreleased]
 
+### Added
+- **OpenHaldex offline decoders**: BLE Settings and Diag records, the ESP-NOW
+  `OHX` status packet and `CANN` CAN-frame relay (read-only; the signed OHX
+  command is not built), simulator payloads, and
+  `opentune haldex payload <kind> <hex>`. synthetic-tested.
+
 ### Removed
 - **The Tauri desktop app (`desktop/`).** The native egui/wgpu app (`native/`)
   is now the only desktop frontend; v0.8.0 was the last release with Tauri

@@ -167,7 +167,8 @@ was copied.
 | Modes: Stock, FWD, 50:50 (100 % lock), 60:40 (40 %), 75:25 (25 %), Expert (own map) | README "Modes" | `openhaldex::Mode` |
 | CAN `0x6B0` state broadcast; `0x6A0` mode command (byte 0 = 1..6), both only with *Broadcast over CAN* on | README "CAN Broadcast / Change Mode" | decode both; `command_frame()` encodes `0x6A0` (no CLI sender: no driver exposes raw transmit) |
 | UDS on `0x70F`/`0x779`: RDBI `0xFDA0` `[commanded %, engagement raw, mode]`, RDBI `0xFDA1` slip `[FL FR RL RR]` (i8, -128 = none), WDBI `0xFDA2` `[mode 0..5]` | `include/OpenHaldexC6_canID.h` | `OpenHaldexUds` (read + confirmed write) |
-| BLE GATT (Mode / Controller / Status / Settings / Diag) | `documents/MOBILE_APP_OPENHALDEX.md` | `BleStatus::decode` (17-byte Status) |
+| BLE GATT (Mode / Controller / Status / Settings / Diag) | `documents/MOBILE_APP_OPENHALDEX.md` | `BleStatus` (17-byte Status), `BleSettings` (14-byte Settings), `BleDiag` (20-byte Diag: clutch / oil / module temperatures, supply, valve current and duty, Gen4 oil pressure and torque) — decode only, OpenTune never writes Settings |
+| ESP-NOW `OHX` status (every 100 ms) and `CANN` CAN-frame relay | `include/ohx_proto.h`, `include/cannow_proto.h` (@ `b8ca302`, 2026-11-23) | `espnow::OhxStatus::decode` (84-byte v1 status, 26 named flags, command-result codes), `espnow::CannPacket::decode` (relayed frames, fed to `can::decode_frame`). The OHX **command** is an HMAC-signed write and is neither built nor sent |
 | Wi-Fi web UI / HTTP (`/api/dashboard`, `/api/mode`) | source only, no contract | not used |
 
 The UDS DIDs reach the unit from the OBD port only where the gateway routes
@@ -181,11 +182,15 @@ opentune haldex decode capture.log [--bus pq|mqb] [--frames] [--json]
 opentune haldex gen4 --sim [--groups 1,3] [--no-dtcs] [--json]
 opentune haldex gen4 --driver slcan --port /dev/ttyACM0 [--opt KEY=VALUE] [--json]
 opentune haldex status --driver socketcan --port can0 [--via can|uds] [--duration 3]
+opentune haldex payload ble-diag "01 02 C7 01 7C 01 00 80 00 80 64 05 5C 03 D2 00 90 01 D0 01"
+opentune haldex payload ohx <hex>     # also ble-status, ble-settings, cann
 opentune haldex mode list
 opentune haldex mode set 6040 --driver socketcan --port can0 --confirm
 ```
 
-`status` is read-only (`--via can` listens, listen-only where the adapter allows;
+`payload` decodes one BLE or ESP-NOW payload you captured (offline; JSON out,
+with flag names; a `cann` packet's frames also go through the Haldex CAN
+decoder). `status` is read-only (`--via can` listens, listen-only where the adapter allows;
 `--via uds` sends only RDBI). `mode set` is a **write**: it refuses without
 `--confirm` (and prints the exact request it would send), then reads `0xFDA0`
 back and fails if the unit does not report the requested mode (a disabled
@@ -205,7 +210,9 @@ The desktop **Haldex AWD** view (`native/src/views/haldex.rs`, tier
 | Live status over CAN | `CanMonitor` + `can::decode_frame(id, ext, data, Bus::Auto)` | filter `0x6B0, 0x2C0, 0x2A0, 0x118`; `HaldexFrame` is `Serialize` |
 | Log viewer | `canlog::parse_log(text)` + `canlog::summarize(&log, bus)` | returns `HaldexSummary` + decoded frames |
 | Gen4 read | `gen4::read_gen4(&mut dyn DiagTransport, &Gen4ReadOptions)` -> `Gen4Report` | over a raw-CAN driver opened with `transport=tp20`, `tp20_addr=0x0A` (`gen4::gen4_connect_config`); `gen4::tp20_refusal(driver)` gives the reason for other drivers. The panel opens the adapter for the read and closes it after |
-| BLE (mobile) | `openhaldex::BleStatus::decode(bytes)` | 17-byte Status, layout 1 |
+| BLE (mobile) | `openhaldex::BleStatus` / `BleSettings` / `BleDiag::decode(bytes)` | layout 1; short payloads and other layout versions are refused, appended bytes ignored |
+| ESP-NOW (sniffer) | `espnow::OhxStatus::decode`, `espnow::CannPacket::decode` | payload bytes; how they are captured is the caller's |
+| Simulator payloads | `sim::SimOpenHaldex::{broadcast, ble_status, ohx_status}` | the simulated unit's state on every read channel |
 
 Per the sidebar tier rule, a panel that talks to the car stays tier `bench`
 until vehicle-tested; the log decoder may be `public`.
@@ -242,6 +249,7 @@ this crate stays the engine for the Gen4 read and the OpenHaldex client.
 | TP2.0 channel in socketcan / slcan / gsusb | synthetic-tested (simulated module: setup, ACK windows, keep-alive, disconnect, silent module) |
 | KWP2000 `0x21` / `0x18` / `0x14` client services | synthetic-tested |
 | OpenHaldex UDS client | synthetic-tested (against `opentune-udssim` and a simulator) |
+| OpenHaldex BLE Settings / Diag, ESP-NOW OHX / CANN decoders | synthetic-tested (payloads built from the published layouts; mode consistent across UDS, `0x6B0`, BLE and OHX on the simulator) |
 | Gen4 checksum | none |
 | Gen5 `haldex` word-sum | synthetic-tested only |
 
