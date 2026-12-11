@@ -272,7 +272,7 @@ pub fn dispatch(ctx: &CliContext, cmd: Command) -> Result<()> {
         Command::Recipe { action } => recipe_cmd::run(ctx, action),
         Command::Haldex { action } => haldex_cmd::run(reg, action),
         Command::Dsg { action } => dsg_cmd::run(reg, action),
-        Command::Controller { action } => ctrldef_cmd::run(action),
+        Command::Controller { action } => ctrldef_cmd::run(reg, action),
         Command::Ts { action } => ts_cmd::run(action),
         Command::Doip { action } => doip_cmd::run(action),
         Command::Seedkey { action } => seedkey_cmd::run(action),

@@ -12,6 +12,22 @@ section (alpha/bench builds) until they are vehicle-tested.
 ## [Unreleased]
 
 ### Added
+- **Ultimate-NAG52 custom CAN monitor profile** (`ctrldefs/ultimate-nag52-custom-can.json`,
+  matched by `UN52`): read-only decode of the open-source 722.6 TCU's custom
+  CAN layer (`egs_can_type` 5): the engine frames it consumes (`0x100` rpm,
+  pedal, temperatures; `0x120` torques), `0x300` wheels, `0x230` selector, and
+  what it broadcasts (`0x400` actual gear, ATF temperature, garage shift,
+  gearbox OK; `0x410` torque request with type, bound and watchdog toggle).
+  Layouts follow the firmware's compiled headers (ultimate-nag52-fw @
+  `02562b9`, GPL-3.0); the guide lists what that firmware never puts on the
+  wire (target gear, front-left wheel) or leaves at 0. synthetic-tested
+  (vectors from the compiled headers), not yet checked on a real TCU.
+  `docs/ULTIMATE-NAG52-CUSTOM-CAN.md`.
+- **`opentune controller watch`**: decode a live bus with any controller
+  definition through the driver's receive-only CAN monitor (listen-only where
+  the adapter allows): latest values every `--interval` or every frame with
+  `--frames`, optional raw recording with `--out`, summary at the end. Never
+  transmits. synthetic-tested (mock bus, scripted monitor).
 - **OpenHaldex offline decoders**: BLE Settings and Diag records, the ESP-NOW
   `OHX` status packet and `CANN` CAN-frame relay (read-only; the signed OHX
   command is not built), simulator payloads, and

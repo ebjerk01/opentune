@@ -1,13 +1,23 @@
 //! `opentune controller`: drivetrain controller definitions (TCU, AWD) —
-//! list, show, validate, match a part number, and decode a CAN log with a
-//! definition's broadcast frame sets. All offline.
+//! list, show, validate, match a part number, decode a CAN log with a
+//! definition's broadcast frame sets (offline), and watch a live bus with them
+//! (receive-only: the adapter's CAN monitor, listen-only where it allows).
 use anyhow::{anyhow, bail, Context, Result};
-use opentune_drivetrain::ctrldef::decode::{fmt_num, summarize, RawFrame, SignalStats};
+use opentune_core::{CanMonitor, Registry};
+use opentune_drivetrain::ctrldef::decode::{
+    fmt_num, summarize, RawFrame, SignalStats, Summarizer, Summary,
+};
 use opentune_drivetrain::ctrldef::{
-    load_dir, ControllerDef, Decoder, LinkContext, LiveSource, Severity, Value,
+    load_dir, ControllerDef, DecodedFrame, Decoder, LinkContext, LiveSource, Severity, Value,
 };
 use opentune_drivetrain::haldex::canlog::parse_log;
+use opentune_telemetry::candump::{format_for_path, monitor_opts, FrameWriter};
+use std::collections::BTreeMap;
+use std::io::{BufWriter, Write};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::Arc;
+use std::time::{Duration, Instant};
 
 #[derive(clap::Subcommand)]
 pub enum ControllerAction {
@@ -80,9 +90,58 @@ pub enum ControllerAction {
         #[arg(long)]
         json: bool,
     },
+    /// Watch a live bus with a definition's frame sets: receive-only through
+    /// the driver's CAN monitor (listen-only where the adapter allows), decoded
+    /// as frames arrive. Prints the latest value of every signal each
+    /// `--interval` and a summary at the end; `--out` also records the raw
+    /// traffic. Never transmits. Runs until `--duration` or Ctrl-C.
+    Watch {
+        /// Definition id, a part number / gearbox code it matches, or a path.
+        def: String,
+        /// Driver id (see `drivers`): socketcan, gsusb, slcan, elm327obd,
+        /// efp02c, openport2 (receive-only), or mock (synthetic traffic).
+        #[arg(long)]
+        driver: String,
+        /// CAN interface (socketcan, gsusb) or serial device (slcan, ELM327,
+        /// openport2).
+        #[arg(long)]
+        port: Option<String>,
+        /// Serial baud of the adapter link.
+        #[arg(long)]
+        baud: Option<String>,
+        /// CAN bitrate in bit/s (default: the frame set's).
+        #[arg(long)]
+        bitrate: Option<u32>,
+        /// Frame set (e.g. customcan, egs51). Needed when sets share ids.
+        #[arg(long)]
+        bus: Option<String>,
+        /// Directory of controller definitions.
+        #[arg(long, default_value = "ctrldefs")]
+        dir: PathBuf,
+        /// Stop after this many seconds (default: until Ctrl-C).
+        #[arg(long)]
+        duration: Option<f64>,
+        /// Seconds between snapshots of the latest values (0 = none).
+        #[arg(long, default_value_t = 1.0)]
+        interval: f64,
+        /// Print every decoded frame as it arrives instead of snapshots.
+        #[arg(long)]
+        frames: bool,
+        /// Also record every received frame (all ids) to this log: candump,
+        /// or CSV / ASC by extension.
+        #[arg(long)]
+        out: Option<PathBuf>,
+        /// Extra driver option `KEY=VALUE` (repeatable), e.g.
+        /// `listen_only=require`.
+        #[arg(long = "opt", value_name = "KEY=VALUE")]
+        opts: Vec<String>,
+        /// Final summary as JSON.
+        #[arg(long)]
+        json: bool,
+    },
 }
 
-pub fn run(action: ControllerAction) -> Result<()> {
+pub fn run(reg: &Registry, action: ControllerAction) -> Result<()> {
     match action {
         ControllerAction::List { dir, json } => list(&dir, json),
         ControllerAction::Show {
@@ -106,6 +165,37 @@ pub fn run(action: ControllerAction) -> Result<()> {
             frames,
             json,
         } => decode(&resolve(&def, &dir)?, &log, bus.as_deref(), frames, json),
+        ControllerAction::Watch {
+            def,
+            driver,
+            port,
+            baud,
+            bitrate,
+            bus,
+            dir,
+            duration,
+            interval,
+            frames,
+            out,
+            opts,
+            json,
+        } => watch(
+            reg,
+            &resolve(&def, &dir)?,
+            WatchArgs {
+                driver,
+                port,
+                baud,
+                bitrate,
+                bus,
+                duration,
+                interval,
+                frames,
+                out,
+                opts,
+                json,
+            },
+        ),
     }
 }
 
@@ -560,21 +650,42 @@ fn decode(
     }
     if frames {
         for (ts, f) in &decoded {
-            let ts = ts.map(|t| format!("{t:.6}")).unwrap_or_default();
-            let sigs: Vec<String> = f
-                .signals
-                .iter()
-                .map(|s| match &s.value {
-                    Value::Number(_) if !s.unit.is_empty() && s.unit != "raw" => {
-                        format!("{}={} {}", s.name, s.value, s.unit)
-                    }
-                    _ => format!("{}={}", s.name, s.value),
-                })
-                .collect();
-            println!("{ts:>18} {:03X} {} {}", f.id, f.frame, sigs.join(" "));
+            println!("{}", frame_line(*ts, f));
         }
         println!();
     }
+    print_summary(d, &label, bus.as_deref(), &summary, parsed.bad_lines);
+    Ok(())
+}
+
+/// `name=value unit` for each signal of a decoded frame.
+fn signals_text(f: &DecodedFrame) -> String {
+    f.signals
+        .iter()
+        .map(|s| match &s.value {
+            Value::Number(_) if !s.unit.is_empty() && s.unit != "raw" => {
+                format!("{}={} {}", s.name, s.value, s.unit)
+            }
+            _ => format!("{}={}", s.name, s.value),
+        })
+        .collect::<Vec<_>>()
+        .join(" ")
+}
+
+/// One decoded frame as a line: timestamp, id, frame name, signals.
+fn frame_line(ts: Option<f64>, f: &DecodedFrame) -> String {
+    let ts = ts.map(|t| format!("{t:.6}")).unwrap_or_default();
+    format!("{ts:>18} {:03X} {} {}", f.id, f.frame, signals_text(f))
+}
+
+/// The text summary shared by `decode` and `watch`.
+fn print_summary(
+    d: &ControllerDef,
+    label: &str,
+    bus: Option<&str>,
+    summary: &Summary,
+    bad_lines: usize,
+) {
     println!(
         "{} ({}), set {}: {} frame(s), {} decoded",
         d.id,
@@ -596,7 +707,7 @@ fn decode(
         println!("\nLive channels:");
         for l in &d.live {
             if let Some(s) = summary.live.get(&l.name) {
-                let in_set = match (&l.source, bus.as_deref()) {
+                let in_set = match (&l.source, bus) {
                     (LiveSource::CanSignal { .. }, None) => true,
                     (LiveSource::CanSignal { bus: b, .. }, Some(x)) => b.eq_ignore_ascii_case(x),
                     _ => false,
@@ -620,10 +731,10 @@ fn decode(
             }
         }
     } else {
-        println!("  no frame of this definition's set(s) in the log");
+        println!("  no frame of this definition's set(s) seen");
     }
-    if parsed.bad_lines > 0 {
-        println!("  ({} unparsed line(s) skipped)", parsed.bad_lines);
+    if bad_lines > 0 {
+        println!("  ({bad_lines} unparsed line(s) skipped)");
     }
     if d.validation < opentune_drivetrain::ctrldef::ValidationState::RealImageTested {
         println!(
@@ -632,5 +743,421 @@ fn decode(
             d.validation.as_str()
         );
     }
+}
+
+/// Options of `controller watch` after the definition is resolved.
+struct WatchArgs {
+    driver: String,
+    port: Option<String>,
+    baud: Option<String>,
+    bitrate: Option<u32>,
+    bus: Option<String>,
+    duration: Option<f64>,
+    interval: f64,
+    frames: bool,
+    out: Option<PathBuf>,
+    opts: Vec<String>,
+    json: bool,
+}
+
+/// How long and how to show a watch.
+struct WatchCfg {
+    duration: Option<Duration>,
+    /// `None`: no snapshots.
+    interval: Option<Duration>,
+    /// Print each decoded frame.
+    frames: bool,
+}
+
+/// The latest decoded frame of each frame name, by id, as a block of lines.
+fn snapshot_text(
+    elapsed: Duration,
+    s: &Summary,
+    latest: &BTreeMap<(u32, String), DecodedFrame>,
+) -> String {
+    let mut out = format!(
+        "--- {:.1} s: {} frame(s), {} decoded\n",
+        elapsed.as_secs_f64(),
+        s.frames,
+        s.decoded
+    );
+    for ((id, name), f) in latest {
+        let n = s.per_frame.get(name).map(|p| p.count).unwrap_or(0);
+        out.push_str(&format!(
+            "0x{id:03X} {name:<12} x{n:<7} {}\n",
+            signals_text(f)
+        ));
+    }
+    out
+}
+
+/// Receive, decode and show frames until `stop`, the duration, or a monitor
+/// error. Only reads from the monitor: [`CanMonitor`] has no transmit path.
+#[allow(clippy::too_many_arguments)]
+fn watch_loop<L: Write>(
+    mon: &mut dyn CanMonitor,
+    dec: &Decoder<'_>,
+    label: &str,
+    accepts: &dyn Fn(u32) -> bool,
+    stop: &AtomicBool,
+    cfg: &WatchCfg,
+    mut log: Option<&mut FrameWriter<L>>,
+    out: &mut dyn Write,
+) -> Result<Summary> {
+    let started = Instant::now();
+    let mut last_snap = Instant::now();
+    let mut sum = Summarizer::new(dec, label);
+    let mut latest: BTreeMap<(u32, String), DecodedFrame> = BTreeMap::new();
+    let mut fresh = false;
+    if let Some(w) = log.as_mut() {
+        w.start()?;
+    }
+    loop {
+        if stop.load(Ordering::Relaxed) {
+            break;
+        }
+        if cfg.duration.is_some_and(|d| started.elapsed() >= d) {
+            break;
+        }
+        match mon.next_frame(100).map_err(|e| anyhow!("{e}"))? {
+            Some(f) => {
+                if let Some(w) = log.as_mut() {
+                    w.write(&f)?;
+                }
+                if accepts(f.id()) {
+                    let ts = f.ts_us as f64 / 1e6;
+                    if let Some(d) = sum.push(RawFrame {
+                        ts: Some(ts),
+                        id: f.id(),
+                        extended: f.extended,
+                        data: f.data(),
+                    }) {
+                        if cfg.frames {
+                            writeln!(out, "{}", frame_line(Some(ts), &d))?;
+                        }
+                        latest.insert((d.id, d.frame.clone()), d);
+                        fresh = true;
+                    }
+                }
+            }
+            None => {
+                if let Some(w) = log.as_mut() {
+                    w.tick(started.elapsed().as_micros() as u64)?;
+                }
+            }
+        }
+        if let Some(iv) = cfg.interval {
+            if !cfg.frames && fresh && last_snap.elapsed() >= iv {
+                last_snap = Instant::now();
+                fresh = false;
+                write!(
+                    out,
+                    "{}",
+                    snapshot_text(started.elapsed(), sum.summary(), &latest)
+                )?;
+                out.flush()?;
+            }
+        }
+    }
+    if let Some(w) = log.as_mut() {
+        w.finish()?;
+    }
+    Ok(sum.finish())
+}
+
+fn watch(reg: &Registry, d: &ControllerDef, a: WatchArgs) -> Result<()> {
+    if d.buses.is_empty() {
+        bail!("{} defines no CAN frame sets to decode with", d.id);
+    }
+    let bus = a
+        .bus
+        .clone()
+        .or_else(|| (d.buses.len() == 1).then(|| d.buses[0].name.clone()));
+    let dec = Decoder::new(d, bus.as_deref()).map_err(|e| anyhow!(e))?;
+    let label = bus.clone().unwrap_or_else(|| "all".into());
+    let duration = match a.duration {
+        Some(s) if s.is_finite() && s > 0.0 => Some(Duration::from_secs_f64(s)),
+        Some(_) => bail!("--duration must be a positive number of seconds"),
+        None => None,
+    };
+    if !(a.interval.is_finite() && a.interval >= 0.0) {
+        bail!("--interval must be 0 or a positive number of seconds");
+    }
+    let cfg = WatchCfg {
+        duration,
+        interval: (a.interval > 0.0).then(|| Duration::from_secs_f64(a.interval)),
+        frames: a.frames,
+    };
+    // The set's bitrate, or the common one of all sets.
+    let set_bitrate = match bus.as_deref() {
+        Some(b) => d.bus(b).map(|s| s.bitrate),
+        None => {
+            let first = d.buses[0].bitrate;
+            d.buses.iter().all(|s| s.bitrate == first).then_some(first)
+        }
+    };
+    let bitrate = a.bitrate.or(set_bitrate);
+    // Without a recording, let the adapter drop ids the definition does not
+    // know; with one, record everything.
+    let ids = dec.ids();
+    let filter = if a.out.is_some() {
+        Vec::new()
+    } else {
+        ids.clone()
+    };
+    let mut opts = monitor_opts(a.port.as_deref(), a.baud.as_deref(), None, bitrate, filter);
+    for kv in &a.opts {
+        let (k, v) = kv
+            .split_once('=')
+            .ok_or_else(|| anyhow!("--opt expects KEY=VALUE, got '{kv}'"))?;
+        opts.options.insert(k.trim().into(), v.trim().into());
+    }
+    let mut drv = reg
+        .make(&a.driver)
+        .ok_or_else(|| anyhow!("unknown driver '{}' (see `opentune drivers`)", a.driver))?;
+    let mon = drv.can_monitor().ok_or_else(|| {
+        anyhow!(
+            "driver '{}' cannot capture raw CAN traffic (see `opentune candump --help`)",
+            a.driver
+        )
+    })?;
+    let file = match &a.out {
+        Some(p) => {
+            Some(std::fs::File::create(p).with_context(|| format!("create {}", p.display()))?)
+        }
+        None => None,
+    };
+    if let Err(e) = mon.start(&opts) {
+        if let Some(p) = &a.out {
+            drop(file);
+            let _ = std::fs::remove_file(p);
+        }
+        bail!("start listening on {}: {e}", a.driver);
+    }
+    eprintln!(
+        "watching {} with {} (set {}, {}) — listen-only: {}{}{}",
+        if mon.describe().is_empty() {
+            a.driver.clone()
+        } else {
+            mon.describe()
+        },
+        d.id,
+        label,
+        bitrate
+            .map(|b| format!("{b} bit/s"))
+            .unwrap_or_else(|| "adapter bitrate".into()),
+        mon.listen_only().as_str(),
+        a.out
+            .as_ref()
+            .map(|p| format!(" — recording → {}", p.display()))
+            .unwrap_or_default(),
+        if duration.is_none() {
+            " (Ctrl-C to stop)"
+        } else {
+            ""
+        }
+    );
+    let stop = Arc::new(AtomicBool::new(false));
+    {
+        let stop = stop.clone();
+        // Best effort: if a handler is already installed, --duration still ends it.
+        let _ = ctrlc::set_handler(move || stop.store(true, Ordering::Relaxed));
+    }
+    let mut writer = file.map(|f| {
+        FrameWriter::new(
+            BufWriter::new(f),
+            a.out.as_deref().map(format_for_path).unwrap_or_default(),
+            &mon.channel(),
+            mon.wall_base_us(),
+        )
+    });
+    let accepts = |id: u32| ids.contains(&id);
+    let res = watch_loop(
+        mon,
+        &dec,
+        &label,
+        &accepts,
+        &stop,
+        &cfg,
+        writer.as_mut(),
+        &mut std::io::stdout(),
+    );
+    let _ = mon.stop();
+    let summary = res.map_err(|e| anyhow!("watch failed: {e}"))?;
+    if a.json {
+        println!("{}", serde_json::to_string_pretty(&summary)?);
+        return Ok(());
+    }
+    println!();
+    print_summary(d, &label, bus.as_deref(), &summary, 0);
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use opentune_core::{MonitorOpts, TimedFrame};
+    use std::collections::VecDeque;
+
+    /// A monitor that hands out scripted frames, then stays quiet.
+    struct Scripted {
+        frames: VecDeque<TimedFrame>,
+        started: bool,
+    }
+
+    impl CanMonitor for Scripted {
+        fn start(&mut self, _: &MonitorOpts) -> opentune_core::Result<()> {
+            self.started = true;
+            Ok(())
+        }
+        fn next_frame(&mut self, _: u64) -> opentune_core::Result<Option<TimedFrame>> {
+            Ok(self.frames.pop_front())
+        }
+        fn stop(&mut self) -> opentune_core::Result<()> {
+            Ok(())
+        }
+        fn wall_base_us(&self) -> u64 {
+            1_700_000_000_000_000
+        }
+    }
+
+    fn nag52() -> ControllerDef {
+        let p = Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../ctrldefs/ultimate-nag52-custom-can.json");
+        ControllerDef::from_json(&std::fs::read_to_string(p).unwrap()).unwrap()
+    }
+
+    fn script() -> Scripted {
+        // Payloads from the firmware's compiled headers (see the drivetrain
+        // test ctrldef_ultimate_nag52_custom_can.rs).
+        let f = |ts, id, d: [u8; 8]| TimedFrame::classic(ts, id, false, d.to_vec());
+        Scripted {
+            frames: VecDeque::from(vec![
+                f(0, 0x100, [0x82, 0x7D, 0x08, 0x66, 0x64, 0x80, 0, 0]),
+                f(1_000, 0x7E8, [0; 8]),
+                f(
+                    2_000,
+                    0x400,
+                    [0x05, 0x01, 0x07, 0x3A, 0x04, 0xB0, 0x6E, 0x40],
+                ),
+                f(3_000, 0x410, [0xA8, 0, 0, 0, 0, 0, 0x09, 0xB0]),
+                f(23_000, 0x410, [0x00, 0, 0, 0, 0, 0, 0, 0]),
+            ]),
+            started: false,
+        }
+    }
+
+    #[test]
+    fn watch_decodes_live_frames_and_records_everything() {
+        let d = nag52();
+        let dec = Decoder::new(&d, None).unwrap();
+        let ids = dec.ids();
+        let mut mon = script();
+        mon.start(&MonitorOpts::default()).unwrap();
+        let stop = AtomicBool::new(false);
+        let cfg = WatchCfg {
+            duration: Some(Duration::from_millis(60)),
+            interval: None,
+            frames: true,
+        };
+        let mut log = Vec::new();
+        let mut w = FrameWriter::new(
+            &mut log,
+            Default::default(),
+            &mon.channel(),
+            mon.wall_base_us(),
+        );
+        let mut out = Vec::new();
+        let s = watch_loop(
+            &mut mon,
+            &dec,
+            "customcan",
+            &|id| ids.contains(&id),
+            &stop,
+            &cfg,
+            Some(&mut w),
+            &mut out,
+        )
+        .unwrap();
+        assert!(mon.started);
+        // The unknown 0x7E8 is recorded but not counted as one of ours.
+        assert_eq!((s.frames, s.decoded), (4, 4));
+        let text = String::from_utf8(out).unwrap();
+        assert!(text.contains("100 ENGINE_100 T_COOLANT=90 degC"), "{text}");
+        assert!(
+            text.contains("A_GEAR=D2") && text.contains("T_OEL=60 degC"),
+            "{text}"
+        );
+        assert!(
+            text.contains("TRQ_REQ_CTRL=normal_speed") && text.contains("TRQ_REQ_TRQ=120 Nm"),
+            "{text}"
+        );
+        assert!(text.contains("TRQ_REQ_TRQ=n/a"), "{text}");
+        let rec = String::from_utf8(log).unwrap();
+        for id in ["100#827D086664800000", "7E8#", "410#A8000000000009B0"] {
+            assert!(rec.contains(id), "{id} not recorded:\n{rec}");
+        }
+    }
+
+    #[test]
+    fn watch_snapshots_show_the_latest_value_per_frame() {
+        let d = nag52();
+        let dec = Decoder::new(&d, None).unwrap();
+        let ids = dec.ids();
+        let mut mon = script();
+        let stop = AtomicBool::new(false);
+        let cfg = WatchCfg {
+            duration: Some(Duration::from_millis(60)),
+            interval: Some(Duration::from_millis(1)),
+            frames: false,
+        };
+        let mut out = Vec::new();
+        let s = watch_loop::<Vec<u8>>(
+            &mut mon,
+            &dec,
+            "customcan",
+            &|id| ids.contains(&id),
+            &stop,
+            &cfg,
+            None,
+            &mut out,
+        )
+        .unwrap();
+        assert_eq!(s.per_frame["UN52_410"].count, 2);
+        let text = String::from_utf8(out).unwrap();
+        let last = text.rsplit("--- ").next().unwrap();
+        // The last snapshot holds the newest 0x410 (no request) and the
+        // older frames' latest values, ordered by id.
+        assert!(last.contains("4 frame(s), 4 decoded"), "{text}");
+        let p100 = last.find("0x100 ENGINE_100").expect("0x100");
+        let p400 = last.find("0x400 UN52_400").expect("0x400");
+        let p410 = last.find("0x410 UN52_410").expect("0x410");
+        assert!(p100 < p400 && p400 < p410, "{last}");
+        assert!(last.contains("TRQ_REQ_CTRL=none"), "{last}");
+    }
+
+    #[test]
+    fn watch_stops_on_the_stop_flag() {
+        let d = nag52();
+        let dec = Decoder::new(&d, None).unwrap();
+        let mut mon = script();
+        let stop = AtomicBool::new(true);
+        let cfg = WatchCfg {
+            duration: None,
+            interval: None,
+            frames: false,
+        };
+        let s = watch_loop::<Vec<u8>>(
+            &mut mon,
+            &dec,
+            "customcan",
+            &|_| true,
+            &stop,
+            &cfg,
+            None,
+            &mut Vec::new(),
+        )
+        .unwrap();
+        assert_eq!(s.frames, 0);
+    }
 }

@@ -108,3 +108,104 @@ fn decode_synthetic_egs51_log() {
     assert!(out.contains("synthetic-tested"), "{out}");
     std::fs::remove_dir_all(&dir).ok();
 }
+
+/// Ultimate-NAG52 custom CAN: payloads produced by the firmware's compiled
+/// headers (see crates/opentune-drivetrain/tests/ctrldef_ultimate_nag52_custom_can.rs).
+#[test]
+fn decode_synthetic_ultimate_nag52_custom_can_log() {
+    let dir = std::env::temp_dir().join(format!("ot-ctrl-un52-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let log = dir.join("un52.log");
+    std::fs::write(
+        &log,
+        "(1.000000) can0 100#827D086664800000\n\
+         (1.000100) can0 120#0F5007080C800BB8\n\
+         (1.000200) can0 400#0501073A04B06E40\n\
+         (1.000300) can0 410#A8000000000009B0\n\
+         (1.020300) can0 410#0000000000000000\n\
+         (1.020400) can0 7E8#0102\n",
+    )
+    .unwrap();
+    let log_s = log.to_str().unwrap();
+    let (ok, out) = cli(&["controller", "show", "UN52", "--signals"]);
+    assert!(ok, "{out}");
+    assert!(
+        out.contains("ultimate-nag52-custom-can") && out.contains("TRQ_REQ_CTRL"),
+        "{out}"
+    );
+    let (ok, out) = cli(&[
+        "controller",
+        "decode",
+        "ultimate-nag52-custom-can",
+        log_s,
+        "--json",
+    ]);
+    assert!(ok, "{out}");
+    let v: serde_json::Value = serde_json::from_str(&out).unwrap();
+    let s = &v["summary"];
+    assert_eq!(
+        (s["frames"].as_u64(), s["decoded"].as_u64()),
+        (Some(6), Some(5))
+    );
+    assert_eq!(s["live"]["Actual gear"]["counts"]["D2"], 1);
+    assert_eq!(s["live"]["ATF temperature"]["max"], 60.0);
+    assert_eq!(s["live"]["Engine speed"]["max"], 2150.0);
+    assert_eq!(s["live"]["Static engine torque"]["max"], 250.0);
+    assert_eq!(s["live"]["Torque request"]["max"], 120.0);
+    assert_eq!(s["live"]["Torque request"]["invalid"], 1);
+    assert_eq!(
+        s["live"]["Torque request type"]["counts"]["normal_speed"],
+        1
+    );
+    let (ok, out) = cli(&["controller", "decode", "UN52", log_s, "--frames"]);
+    assert!(ok, "{out}");
+    assert!(
+        out.contains("A_GEAR=D2") && out.contains("TRQ_REQ_BOUND=less_than"),
+        "{out}"
+    );
+    std::fs::remove_dir_all(&dir).ok();
+}
+
+/// `controller watch` over the mock driver's synthetic bus: runs listen-only,
+/// records every frame with `--out`, and decodes none of the mock's ids.
+#[test]
+fn watch_mock_bus_records_and_summarises() {
+    let dir = std::env::temp_dir().join(format!("ot-ctrl-watch-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let rec = dir.join("watch.log");
+    let (ok, out) = cli(&[
+        "controller",
+        "watch",
+        "ultimate-nag52-custom-can",
+        "--driver",
+        "mock",
+        "--duration",
+        "0.4",
+        "--opt",
+        "mock_realtime=0",
+        "--opt",
+        "mock_frames=50",
+        "--out",
+        rec.to_str().unwrap(),
+    ]);
+    assert!(ok, "{out}");
+    assert!(
+        out.contains("listen-only") && out.contains("set customcan"),
+        "{out}"
+    );
+    assert!(out.contains("0 frame(s), 0 decoded"), "{out}");
+    let text = std::fs::read_to_string(&rec).unwrap();
+    assert_eq!(text.lines().count(), 50, "{text}");
+    assert!(text.contains("280#"), "{text}");
+    // A bad interval is refused before anything opens.
+    let (ok, out) = cli(&[
+        "controller",
+        "watch",
+        "UN52",
+        "--driver",
+        "mock",
+        "--interval=-1",
+    ]);
+    assert!(!ok && out.contains("--interval"), "{out}");
+    std::fs::remove_dir_all(&dir).ok();
+}
