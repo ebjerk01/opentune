@@ -242,7 +242,7 @@ written). Reads work everywhere.
 | phnahes/vw_mk60ec1_abs_decoder, phnahes/vw_ebc460_abs_decoder, mrfixpl/audi-rmc-coding-adaptation-datasets, Mr-MIBonk/vwcoding | No licence. |
 | Leproide/Golf-MK7-VCDS-OBD11-coding, Mr-MIBonk/M.I.B. | GPL-2.0-only: learn-only (and tweak lists, not byte tables). |
 | shamair28/OpenCAFDMap (MIT), SaxMachine/fdl-scout (GPL-3.0) | BMW FDL names keyed by CAFD; OpenCAFDMap's names come largely from BMW psdzdata, fdl-scout's from forums and BimmerCode. BMW FDL coding is also not a byte/bit-on-a-DID model. Checked 2026-11-27. |
-| rnd-ash/ultimate-nag52-fw (GPL-3.0) | The open TCU's own configuration record (`TCM_CORE_CONFIG`, KWP2000 local identifier `0xFE`): openly licensed, but the coding engine has no KWP addressing yet. Not an OEM EGS coding. Checked 2026-11-27. |
+| rnd-ash/ultimate-nag52-fw (GPL-3.0) | The open TCU's own configuration record (`TCM_CORE_CONFIG`, KWP2000 local identifier `0xFE`): openly licensed. Now used: the coding engine has KWP2000 local-identifier addressing, and the [`ultimate-nag52`](../packs/ultimate-nag52/) pack ships this record (see above). Not an OEM EGS coding. Checked 2026-11-27. |
 | VCDS label files, ODIS data, FORScan files, OBDeleven/Carista content | Excluded by policy, never read. |
 
 ## Adding a label set
