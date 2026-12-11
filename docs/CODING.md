@@ -27,6 +27,7 @@ conversion; a mask with a hole (`0x05`) is not one field and is refused.
 | Brand | Shipped | Source of the labels | Evidence |
 |---|---|---|---|
 | VAG | Pack [`vag-mib2-coding`](../packs/vag-mib2-coding/): the long coding of the **MIB2 High** infotainment unit (module 5F), 118 parameters over bytes 0-24, DID `0x0600` | [jilleb/mib2-toolbox](https://github.com/jilleb/mib2-toolbox) `Toolbox/GEM/mqb-coding.esd` @ `a8e2f08` (**MIT**, (c) 2019 Chillout); DID `0x0600` "VW Coding Value" from [bri3d/VW_Flash](https://github.com/bri3d/VW_Flash) `lib/constants.py` @ `293f46d` (BSD-2-Clause) | `synthetic-tested` |
+| VAG | Pack [`vag-mqb-gateway-coding`](../packs/vag-mqb-gateway-coding/): the **drive-profile participant bits** of the MQB data-bus gateway (module 19) long coding, 32 flags over bytes 9-12, DID `0x0600`; the rest of the gateway coding is unnamed | [jilleb/MQB-FPA](https://github.com/jilleb/MQB-FPA) `fpa_dataset.bt` @ `7a302c0` (**GPL-3.0**); DID as above | `synthetic-tested` |
 | VAG, other modules | nothing | no openly licensed byte/bit table found (see below) | — |
 | Ford As-Built | **format only**: line parser, checksum, `.ab` reader, block ↔ DID mapping (`opentune_diag::coding::asbuilt`, `opentune coding asbuilt`) — **no labels** | format: [carp3/AsBuilt-Browser](https://github.com/carp3/AsBuilt-Browser) @ `bbcff56` (**MIT**) and [consp/apim-asbuilt-decode](https://github.com/consp/apim-asbuilt-decode) @ `32ac874` (**GPL-3.0**) | `synthetic-tested` |
 | Ultimate-NAG52 (open TCU) | Pack [`ultimate-nag52`](../packs/ultimate-nag52/): the configuration record ("SCN") of the open-source Ultimate-NAG52 TCU for Mercedes 722.6 gearboxes, 19 parameters over KWP2000 local identifier `0xFE` (28 bytes), the first KWP2000 coding pack | [rnd-ash/ultimate-nag52-fw](https://github.com/rnd-ash/ultimate-nag52-fw) @ `02562b9` and [rnd-ash/ultimate-nag52-config-app](https://github.com/rnd-ash/ultimate-nag52-config-app) @ `3869aa3` (both **GPL-3.0**) | `synthetic-tested` |
@@ -60,6 +61,30 @@ over `opentune-udssim` and over the `vcar` virtual car, and through the CLI's
   source states it. A module that wants a login answers `0x33` and nothing is
   written;
 - that every MIB2 software train uses all 25 bytes the same way.
+
+### VAG: MQB gateway drive-profile bits (`vag-mqb-gateway-coding`)
+
+MQB-FPA documents the gateway's driving-profile (Fahrprofilauswahl, FPA)
+dataset. Each FPA control names the system it steers by its position in the
+gateway long coding: `getLongCodingByteName` in `fpa_dataset.bt` maps control
+`0x01`..`0x20` to "Byte 12, bit 0" .. "Byte 09, bit 7" (AGA, ESP, engine,
+gearbox, AWD, DCC, steering, ACC, ambient light, ...). Those 32 positions
+became 32 on/off parameters with the upstream labels; the five that MQB-FPA
+marks uncertain (`AV`, `MO_BZS`, `SchaltDR`, `Stages DCC` and the
+freewheeling default) say so in their note. Every other gateway coding byte is
+left unnamed, and an edit never touches it. MQB-FPA is GPL-3.0, the same
+family as OpenTune's licence, so no separate notice ships.
+
+Verified: 32 bits, all of bytes 9-12, no overlap; each bit toggles alone and
+leaves bytes 0-8 and 13+ unchanged; a read / decode / edit / write / read-back
+round trip runs over `opentune-udssim`, with **invented** coding bytes.
+
+**Not verified (assumptions):** that MQB-FPA's byte numbering (VAG
+long-coding style, byte 0 first) is the order of the DID `0x0600` data; what a
+set bit does beyond listing the system as a drive-profile participant (the
+gateway dataset decides the profiles); that writing needs no SecurityAccess;
+which gateway part numbers use the layout (MQB-FPA names `3Q0 907 530 Q` and
+later).
 
 Never run against a real unit. Keep the backup the write report prints.
 
@@ -210,6 +235,14 @@ written). Reads work everywhere.
 | jakka351/ABS-Config-ELM327 | No licence. |
 | Korni22/VAG-Coding (GPL-3.0) | Two adaptation-channel notes copied from a forum; no long-coding table. |
 | Cyanlabs As-Built database, Ross-Tech wiki, FORScan forum, motor-talk, OBDeleven / Carista hubs, Scribd/Google-Sheets coding lists | No open licence (all rights reserved). Cross-check only; nothing copied. |
+| jilleb/mib1-toolbox `mqbcoding.esd` (MIT) | MIB1 High adaptation screens (car-function list, bus assignment) through unit-internal persistence keys; no long-coding table and no UDS identifier for them. Checked 2026-11-27. |
+| jilleb/mib2-toolbox `mqb-vehicleConfig.esd` (MIT) | Vehicle-configuration bits in a persistence key with no public UDS identifier; `mqb-coding.esd` @ `af244e7` has the same 117 keys as the shipped pack. Checked 2026-11-27. |
+| lepotane/VAG-ABS-Coding-Calculator (MIT) | ABS/ESP byte meanings taken from a Ross-Tech forum thread, plus scraped vehicle codings with VIN-derived bytes. Checked 2026-11-27. |
+| Leproide/Bosch-MK60EC1-long-coding-builder (GPL-3.0) | Tables credited to an unlicensed Drive2 article; the MK60EC1 is KWP2000 over TP2.0 (the engine speaks UDS DIDs) and its coding carries VIN-derived and mirror-checksum bytes. Checked 2026-11-27. |
+| phnahes/vw_mk60ec1_abs_decoder, phnahes/vw_ebc460_abs_decoder, mrfixpl/audi-rmc-coding-adaptation-datasets, Mr-MIBonk/vwcoding | No licence. |
+| Leproide/Golf-MK7-VCDS-OBD11-coding, Mr-MIBonk/M.I.B. | GPL-2.0-only: learn-only (and tweak lists, not byte tables). |
+| shamair28/OpenCAFDMap (MIT), SaxMachine/fdl-scout (GPL-3.0) | BMW FDL names keyed by CAFD; OpenCAFDMap's names come largely from BMW psdzdata, fdl-scout's from forums and BimmerCode. BMW FDL coding is also not a byte/bit-on-a-DID model. Checked 2026-11-27. |
+| rnd-ash/ultimate-nag52-fw (GPL-3.0) | The open TCU's own configuration record (`TCM_CORE_CONFIG`, KWP2000 local identifier `0xFE`): openly licensed. Now used: the coding engine has KWP2000 local-identifier addressing, and the [`ultimate-nag52`](../packs/ultimate-nag52/) pack ships this record (see above). Not an OEM EGS coding. Checked 2026-11-27. |
 | VCDS label files, ODIS data, FORScan files, OBDeleven/Carista content | Excluded by policy, never read. |
 
 ## Adding a label set

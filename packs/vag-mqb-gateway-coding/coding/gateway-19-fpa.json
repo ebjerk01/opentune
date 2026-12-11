@@ -1,0 +1,303 @@
+{
+  "id": "vag-mqb-gateway-19-fpa",
+  "name": "VAG MQB gateway (19) - drive-profile participant bits (long coding bytes 9-12)",
+  "module": "MQB data-bus gateway J533, VAG module 19 (3Q0 907 530 Q and later, per MQB-FPA). Only long-coding bytes 9-12 are named: one bit per system that takes part in driving-profile selection (Fahrprofilauswahl, FPA). Every other byte of the gateway coding is left unnamed and untouched by edits. Long coding read/written as UDS DID 0x0600. Byte/bit table from jilleb/MQB-FPA (GPL-3.0). Synthetic-tested only: never checked against a real gateway over UDS.",
+  "requires_security": false,
+  "addressing": {
+    "kind": "did",
+    "dids": [
+      1536
+    ]
+  },
+  "source": "jilleb/MQB-FPA fpa_dataset.bt @ 7a302c0 (GPL-3.0, Jille / 'Chillout' and contributors): getLongCodingByteName maps each FPA control to 'Byte N, bit B' of the gateway long coding; DID 0x0600 'VW Coding Value' from bri3d/VW_Flash lib/constants.py @ 293f46d (BSD-2-Clause)",
+  "params": [
+    {
+      "name": "EDS (Rear differential lock)",
+      "byte": 9,
+      "bit": 0,
+      "len": 1,
+      "kind": "bool",
+      "note": "Drive-profile (FPA) participant bit: the system takes part in the gateway's driving-profile selection. Upstream label: \"EDS (Rear differential lock)\".",
+      "source": "fpa_dataset.bt getLongCodingByteName case 0x19"
+    },
+    {
+      "name": "HHC (Hill Hold Control)",
+      "byte": 9,
+      "bit": 1,
+      "len": 1,
+      "kind": "bool",
+      "note": "Drive-profile (FPA) participant bit: the system takes part in the gateway's driving-profile selection. Upstream label: \"HHC (Hill Hold Control)\".",
+      "source": "fpa_dataset.bt getLongCodingByteName case 0x1A"
+    },
+    {
+      "name": "PDC (Park Distance Control)",
+      "byte": 9,
+      "bit": 2,
+      "len": 1,
+      "kind": "bool",
+      "note": "Drive-profile (FPA) participant bit: the system takes part in the gateway's driving-profile selection. Upstream label: \"PDC (Park Distance Control)\".",
+      "source": "fpa_dataset.bt getLongCodingByteName case 0x1B"
+    },
+    {
+      "name": "FMA (Freewheeling, engine off)",
+      "byte": 9,
+      "bit": 3,
+      "len": 1,
+      "kind": "bool",
+      "note": "Drive-profile (FPA) participant bit: the system takes part in the gateway's driving-profile selection. Upstream label: \"FMA (Freewheeling, engine off)\".",
+      "source": "fpa_dataset.bt getLongCodingByteName case 0x1C"
+    },
+    {
+      "name": "Freewheeling, Default ON",
+      "byte": 9,
+      "bit": 4,
+      "len": 1,
+      "kind": "bool",
+      "note": "Drive-profile (FPA) participant bit: the system takes part in the gateway's driving-profile selection. Upstream label: \"Freewheeling, Default ON\".",
+      "source": "fpa_dataset.bt getLongCodingByteName case 0x1D"
+    },
+    {
+      "name": "Modular driving dynamics controller",
+      "byte": 9,
+      "bit": 5,
+      "len": 1,
+      "kind": "bool",
+      "note": "Drive-profile (FPA) participant bit: the system takes part in the gateway's driving-profile selection. Upstream label: \"Modular driving dynamics controller\".",
+      "source": "fpa_dataset.bt getLongCodingByteName case 0x1E"
+    },
+    {
+      "name": "SchaltDR (Operating Mode Selection?)",
+      "byte": 9,
+      "bit": 6,
+      "len": 1,
+      "kind": "bool",
+      "note": "Drive-profile (FPA) participant bit: the system takes part in the gateway's driving-profile selection. Upstream label: \"SchaltDR (Operating Mode Selection?)\". Upstream marks the meaning as uncertain.",
+      "source": "fpa_dataset.bt getLongCodingByteName case 0x1F"
+    },
+    {
+      "name": "Stages DCC (?)",
+      "byte": 9,
+      "bit": 7,
+      "len": 1,
+      "kind": "bool",
+      "note": "Drive-profile (FPA) participant bit: the system takes part in the gateway's driving-profile selection. Upstream label: \"Stages DCC (??)\". Upstream marks the meaning as uncertain.",
+      "source": "fpa_dataset.bt getLongCodingByteName case 0x20"
+    },
+    {
+      "name": "IVB (Multikontursitz)",
+      "byte": 10,
+      "bit": 0,
+      "len": 1,
+      "kind": "bool",
+      "note": "Drive-profile (FPA) participant bit: the system takes part in the gateway's driving-profile selection. Upstream label: \"IVB (Multikontursitz)\".",
+      "source": "fpa_dataset.bt getLongCodingByteName case 0x11"
+    },
+    {
+      "name": "KL (Climate control)",
+      "byte": 10,
+      "bit": 1,
+      "len": 1,
+      "kind": "bool",
+      "note": "Drive-profile (FPA) participant bit: the system takes part in the gateway's driving-profile selection. Upstream label: \"KL (Climate control)\".",
+      "source": "fpa_dataset.bt getLongCodingByteName case 0x12"
+    },
+    {
+      "name": "HSP (Rear Spoiler)",
+      "byte": 10,
+      "bit": 2,
+      "len": 1,
+      "kind": "bool",
+      "note": "Drive-profile (FPA) participant bit: the system takes part in the gateway's driving-profile selection. Upstream label: \"HSP (Rear Spoiler)\".",
+      "source": "fpa_dataset.bt getLongCodingByteName case 0x13"
+    },
+    {
+      "name": "AV (Area View?)",
+      "byte": 10,
+      "bit": 3,
+      "len": 1,
+      "kind": "bool",
+      "note": "Drive-profile (FPA) participant bit: the system takes part in the gateway's driving-profile selection. Upstream label: \"AV (Area View??)\". Upstream marks the meaning as uncertain.",
+      "source": "fpa_dataset.bt getLongCodingByteName case 0x14"
+    },
+    {
+      "name": "RWB (Range calculation)",
+      "byte": 10,
+      "bit": 4,
+      "len": 1,
+      "kind": "bool",
+      "note": "Drive-profile (FPA) participant bit: the system takes part in the gateway's driving-profile selection. Upstream label: \"RWB (Range calculation)\".",
+      "source": "fpa_dataset.bt getLongCodingByteName case 0x15"
+    },
+    {
+      "name": "HDC (Downhill Assistant)",
+      "byte": 10,
+      "bit": 5,
+      "len": 1,
+      "kind": "bool",
+      "note": "Drive-profile (FPA) participant bit: the system takes part in the gateway's driving-profile selection. Upstream label: \"HDC (Downhill Assistant)\".",
+      "source": "fpa_dataset.bt getLongCodingByteName case 0x16"
+    },
+    {
+      "name": "eBKV (Electric Brake Power Amplifier)",
+      "byte": 10,
+      "bit": 6,
+      "len": 1,
+      "kind": "bool",
+      "note": "Drive-profile (FPA) participant bit: the system takes part in the gateway's driving-profile selection. Upstream label: \"eBKV (Electric Brake Power Amplifier)\".",
+      "source": "fpa_dataset.bt getLongCodingByteName case 0x17"
+    },
+    {
+      "name": "AGK (Exhaust valves)",
+      "byte": 10,
+      "bit": 7,
+      "len": 1,
+      "kind": "bool",
+      "note": "Drive-profile (FPA) participant bit: the system takes part in the gateway's driving-profile selection. Upstream label: \"AGK (Exhaust valves)\".",
+      "source": "fpa_dataset.bt getLongCodingByteName case 0x18"
+    },
+    {
+      "name": "VAQ (Front differential lock)",
+      "byte": 11,
+      "bit": 0,
+      "len": 1,
+      "kind": "bool",
+      "note": "Drive-profile (FPA) participant bit: the system takes part in the gateway's driving-profile selection. Upstream label: \"VAQ (Front differential lock)\".",
+      "source": "fpa_dataset.bt getLongCodingByteName case 0x09"
+    },
+    {
+      "name": "AFS (Advanced Front Lighting)",
+      "byte": 11,
+      "bit": 1,
+      "len": 1,
+      "kind": "bool",
+      "note": "Drive-profile (FPA) participant bit: the system takes part in the gateway's driving-profile selection. Upstream label: \"AFS (Advanced Front Lighting)\".",
+      "source": "fpa_dataset.bt getLongCodingByteName case 0x0A"
+    },
+    {
+      "name": "RGS (Seatbelt Tensioner)",
+      "byte": 11,
+      "bit": 2,
+      "len": 1,
+      "kind": "bool",
+      "note": "Drive-profile (FPA) participant bit: the system takes part in the gateway's driving-profile selection. Upstream label: \"RGS (Seatbelt Tensioner)\".",
+      "source": "fpa_dataset.bt getLongCodingByteName case 0x0B"
+    },
+    {
+      "name": "EPS (Electrical Power Steering)",
+      "byte": 11,
+      "bit": 3,
+      "len": 1,
+      "kind": "bool",
+      "note": "Drive-profile (FPA) participant bit: the system takes part in the gateway's driving-profile selection. Upstream label: \"EPS (Electrical Power Steering)\".",
+      "source": "fpa_dataset.bt getLongCodingByteName case 0x0C"
+    },
+    {
+      "name": "ACC (Adaptive Cruise Control)",
+      "byte": 11,
+      "bit": 4,
+      "len": 1,
+      "kind": "bool",
+      "note": "Drive-profile (FPA) participant bit: the system takes part in the gateway's driving-profile selection. Upstream label: \"ACC (Adaptive Cruise Control)\".",
+      "source": "fpa_dataset.bt getLongCodingByteName case 0x0D"
+    },
+    {
+      "name": "SAK (Interior Sound Control)",
+      "byte": 11,
+      "bit": 5,
+      "len": 1,
+      "kind": "bool",
+      "note": "Drive-profile (FPA) participant bit: the system takes part in the gateway's driving-profile selection. Upstream label: \"SAK (Interior Sound Control)\".",
+      "source": "fpa_dataset.bt getLongCodingByteName case 0x0E"
+    },
+    {
+      "name": "MO_StSt (Start/Stop System)",
+      "byte": 11,
+      "bit": 6,
+      "len": 1,
+      "kind": "bool",
+      "note": "Drive-profile (FPA) participant bit: the system takes part in the gateway's driving-profile selection. Upstream label: \"MO_StSt (Start/Stop System)\".",
+      "source": "fpa_dataset.bt getLongCodingByteName case 0x0F"
+    },
+    {
+      "name": "AMB (Ambient Lights)",
+      "byte": 11,
+      "bit": 7,
+      "len": 1,
+      "kind": "bool",
+      "note": "Drive-profile (FPA) participant bit: the system takes part in the gateway's driving-profile selection. Upstream label: \"AMB (Ambient Lights)\".",
+      "source": "fpa_dataset.bt getLongCodingByteName case 0x10"
+    },
+    {
+      "name": "AGA (External Exhaust sound)",
+      "byte": 12,
+      "bit": 0,
+      "len": 1,
+      "kind": "bool",
+      "note": "Drive-profile (FPA) participant bit: the system takes part in the gateway's driving-profile selection. Upstream label: \"AGA (External Exhaust sound)\".",
+      "source": "fpa_dataset.bt getLongCodingByteName case 0x01"
+    },
+    {
+      "name": "ESP (Stability Program)",
+      "byte": 12,
+      "bit": 1,
+      "len": 1,
+      "kind": "bool",
+      "note": "Drive-profile (FPA) participant bit: the system takes part in the gateway's driving-profile selection. Upstream label: \"ESP (Stability Program)\".",
+      "source": "fpa_dataset.bt getLongCodingByteName case 0x02"
+    },
+    {
+      "name": "Freilauf (Sailing/Freerunning)",
+      "byte": 12,
+      "bit": 2,
+      "len": 1,
+      "kind": "bool",
+      "note": "Drive-profile (FPA) participant bit: the system takes part in the gateway's driving-profile selection. Upstream label: \"Freilauf (Sailing/Freerunning)\".",
+      "source": "fpa_dataset.bt getLongCodingByteName case 0x03"
+    },
+    {
+      "name": "MO (Engine Management)",
+      "byte": 12,
+      "bit": 3,
+      "len": 1,
+      "kind": "bool",
+      "note": "Drive-profile (FPA) participant bit: the system takes part in the gateway's driving-profile selection. Upstream label: \"MO (Engine Management)\".",
+      "source": "fpa_dataset.bt getLongCodingByteName case 0x04"
+    },
+    {
+      "name": "GE (Transmission Management)",
+      "byte": 12,
+      "bit": 4,
+      "len": 1,
+      "kind": "bool",
+      "note": "Drive-profile (FPA) participant bit: the system takes part in the gateway's driving-profile selection. Upstream label: \"GE (Transmission Management)\".",
+      "source": "fpa_dataset.bt getLongCodingByteName case 0x05"
+    },
+    {
+      "name": "ALR (All Wheel Drive)",
+      "byte": 12,
+      "bit": 5,
+      "len": 1,
+      "kind": "bool",
+      "note": "Drive-profile (FPA) participant bit: the system takes part in the gateway's driving-profile selection. Upstream label: \"ALR (All Wheel Drive)\".",
+      "source": "fpa_dataset.bt getLongCodingByteName case 0x06"
+    },
+    {
+      "name": "MO_BZS (Engine)",
+      "byte": 12,
+      "bit": 6,
+      "len": 1,
+      "kind": "bool",
+      "note": "Drive-profile (FPA) participant bit: the system takes part in the gateway's driving-profile selection. Upstream label: \"MO_BZS(Engine.......)\". Upstream marks the meaning as uncertain.",
+      "source": "fpa_dataset.bt getLongCodingByteName case 0x07"
+    },
+    {
+      "name": "DR (Damper Control / DCC)",
+      "byte": 12,
+      "bit": 7,
+      "len": 1,
+      "kind": "bool",
+      "note": "Drive-profile (FPA) participant bit: the system takes part in the gateway's driving-profile selection. Upstream label: \"DR (Damper Control / DCC)\".",
+      "source": "fpa_dataset.bt getLongCodingByteName case 0x08"
+    }
+  ]
+}

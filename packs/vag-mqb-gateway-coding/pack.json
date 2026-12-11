@@ -1,0 +1,18 @@
+{
+  "id": "vag-mqb-gateway-coding",
+  "name": "VAG MQB gateway long coding: drive-profile participants (community)",
+  "version": "1.0.0",
+  "maker": "VAG",
+  "platform": "MQB",
+  "vehicles": [
+    "MQB-era vehicles with driving-profile selection and a 3Q0 907 530 Q or later data-bus gateway (module 19)"
+  ],
+  "author": "OpenTune contributors",
+  "license": "GPL-3.0",
+  "description": "Coding-label set for part of the long coding of the MQB data-bus gateway J533 (VAG module 19): the 32 drive-profile participant bits in coding bytes 9-12, one per system that takes part in driving-profile selection (Fahrprofilauswahl: engine, gearbox, DCC, AWD, ESP, steering, ACC, ambient light ...). Every other coding byte is left unnamed and is never changed by an edit. The byte/bit table is converted one-to-one from jilleb/MQB-FPA (GPL-3.0); five labels are marked uncertain there and say so here. Read/written as UDS DID 0x0600. ASSUMPTIONS, not verified: that MQB-FPA's byte numbering (VAG long-coding style, byte 0 first) equals the DID 0x0600 data, and that coding writes need no SecurityAccess (a gateway that demands it answers 0x33 and nothing is written). Evidence: synthetic-tested (udssim read/decode/edit/write round trip with invented coding bytes); never run against a real gateway. A wrong gateway coding can disable functions across the car; keep the backup the write report prints.",
+  "sources": [
+    "jilleb/MQB-FPA fpa_dataset.bt @ 7a302c0 (GPL-3.0, Jille and contributors): getLongCodingByteName, the 'Byte N, bit B' gateway long-coding position of every FPA control; each param's 'source' names its case value",
+    "bri3d/VW_Flash lib/constants.py @ 293f46d (BSD-2-Clause, Copyright (c) 2022-2024 Brian Ledbetter and contributors): DID 0x0600 'VW Coding Value'"
+  ],
+  "evidence": "synthetic-tested"
+}

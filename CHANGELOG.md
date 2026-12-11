@@ -83,6 +83,10 @@ section (alpha/bench builds) until they are vehicle-tested.
   licence-compatible source (own black-box analysis is the clean path); the
   Simos "counter-XOR" is the transport cipher already implemented, not a
   missing checksum.
+- **Coding pack `vag-mqb-gateway-coding`**: the 32 drive-profile participant
+  bits (bytes 9-12) of the MQB gateway (module 19) long coding, DID `0x0600`,
+  from jilleb/MQB-FPA (GPL-3.0). synthetic-tested (udssim round trip); never
+  run against a real gateway.
 
 ### Removed
 - **The Tauri desktop app (`desktop/`).** The native egui/wgpu app (`native/`)
