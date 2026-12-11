@@ -65,6 +65,16 @@ section (alpha/bench builds) until they are vehicle-tested.
   (defeat) scan cut its look-ahead window by bytes and could split a
   multi-byte character (Cyrillic notes did); the window now ends on a
   character boundary.
+- **Subaru M32R TCU checksum: an ambiguous sum 2 never verifies.** When sum 2
+  has a zero low byte, the true negation and FastECU's carry-less form differ
+  by `0x100` and nothing shows which one the TCU checks. `verify` used to accept
+  either stored candidate, so such an image could attest as flash-ready; both
+  sum-2 blocks now report not OK and `correct_with_reference` refuses (nothing
+  written). Found by the Codex CHK11 review.
+- **docs/ARCHITECTURE.md flash data flow:** the orchestrator does not correct
+  checksums. They are corrected (`opentune checksum fix`) and attested
+  (`opentune-attest`) before flashing; `flash_calibration_checked` checks the
+  attestation bound to the exact bytes and writes them unchanged.
 
 ## [0.8.0] - 2026-12-11
 
