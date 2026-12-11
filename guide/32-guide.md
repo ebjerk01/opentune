@@ -12,4 +12,4 @@ This guide. It is bundled with the app and works offline.
 
 The sidebar footer shows `guide: ✓` when the guide files were found. If it
 shows `✗`, the build is missing its guide resources. Reinstall, or read the
-same Markdown files in the project source under `desktop/src-tauri/guide/`.
+same Markdown files in the project source under `guide/`.

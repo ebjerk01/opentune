@@ -24,7 +24,7 @@ install -m755 "$bin" "$app/usr/bin/opentune-native"
 for d in ecudefs database ctrldefs catalog packs; do
     cp -r "$root/$d" "$app/usr/bin/$d"
 done
-cp -r "$root/desktop/src-tauri/guide" "$app/usr/bin/guide"
+cp -r "$root/guide" "$app/usr/bin/guide"
 install -m644 "$here/opentune-native.desktop" "$app/usr/share/applications/"
 install -m644 "$here/opentune-native.desktop" "$app/opentune-native.desktop"
 install -m644 "$native/assets/icon-256.png" "$app/usr/share/icons/hicolor/256x256/apps/opentune-native.png"

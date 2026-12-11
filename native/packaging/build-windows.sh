@@ -55,7 +55,7 @@ cp "$exe" "$dir/"
 for d in ecudefs database ctrldefs catalog packs; do
     cp -r "$root/$d" "$dir/$d"
 done
-cp -r "$root/desktop/src-tauri/guide" "$dir/guide"
+cp -r "$root/guide" "$dir/guide"
 cp "$root/LICENSE" "$dir/LICENSE" 2>/dev/null || true
 cat > "$dir/README.txt" <<EOF
 OpenTune native $version (preview) - Windows x86_64

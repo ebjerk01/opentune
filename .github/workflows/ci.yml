@@ -183,31 +183,30 @@ jobs:
             target/debug/opentune privacy-scan --github "${files[@]}"
           fi
 
-  # The Tauri desktop crate (desktop/src-tauri) opts out of the workspace, so the
-  # `check` job never sees it. Gate it here: fmt, clippy with the default and
-  # the `alpha` feature set (the engine panels), and the tests. Same order as
-  # scripts/check.sh. ubuntu-22.04 matches the release/portable glibc baseline.
-  desktop:
-    name: desktop · fmt · clippy · test
+  # The native (egui) app (native/) opts out of the workspace, so the `check`
+  # job never sees it. Gate it here: fmt, clippy and the tests, --locked so a
+  # stale native/Cargo.lock fails here instead of in the release build. Same
+  # order as scripts/check.sh. ubuntu-22.04 matches the release glibc baseline.
+  native:
+    name: native · fmt · clippy · test
     runs-on: ubuntu-22.04
     defaults:
       run:
-        working-directory: desktop/src-tauri
+        working-directory: native
     steps:
       - name: Checkout
         uses: actions/checkout@v4
 
-      # WebKitGTK and friends are required to compile Tauri 2 on Linux.
-      - name: Install system dependencies (Tauri 2 + libudev)
+      # Build deps for the egui/wgpu app: GTK for the rfd file dialogs, udev for
+      # serialport, xkbcommon/wayland/xcb for winit (as in release.yml).
+      - name: Install system dependencies
         run: |
           sudo apt-get update
           sudo apt-get install -y \
-            libwebkit2gtk-4.1-dev \
-            libayatana-appindicator3-dev \
-            librsvg2-dev \
-            libssl-dev \
-            libudev-dev \
-            pkg-config
+            build-essential pkg-config \
+            libgtk-3-dev libudev-dev libssl-dev \
+            libxkbcommon-dev libwayland-dev \
+            libxcb-render0-dev libxcb-shape0-dev libxcb-xfixes0-dev
 
       - name: Install stable Rust toolchain
         uses: dtolnay/rust-toolchain@stable
@@ -217,47 +216,17 @@ jobs:
       - name: Cache cargo registry and target
         uses: Swatinem/rust-cache@v2
         with:
-          workspaces: desktop/src-tauri
-          key: desktop-ci
+          workspaces: native
+          key: native-ci
 
       - name: Format check
         run: cargo fmt -- --check
 
-      - name: Clippy (default features)
+      - name: Clippy
         run: cargo clippy --locked --all-targets -- -D warnings
 
-      - name: Clippy (--features alpha)
-        run: cargo clippy --locked --all-targets --features alpha -- -D warnings
-
-      - name: Test (--features alpha)
-        run: cargo test --locked --features alpha
-
-  # The UI is plain JS with no bundler, so nothing else would notice a syntax
-  # error before a user opens the panel. Cheap: no Rust, no npm install.
-  ui:
-    name: ui · node --check
-    runs-on: ubuntu-latest
-    steps:
-      - name: Checkout
-        uses: actions/checkout@v4
-
-      - name: Set up Node.js
-        uses: actions/setup-node@v4
-        with:
-          node-version: 20
-
-      - name: Syntax-check the desktop UI and preview scripts
-        run: |
-          rc=0
-          for f in desktop/ui/src/*.js desktop/preview/*.js; do
-            node --check "$f" || { echo "::error file=$f::syntax error"; rc=1; }
-          done
-          exit $rc
-
-      - name: UI unit tests (node --test)
-        if: hashFiles('desktop/ui/tests/**') != ''
-        # Pass files explicitly: Node's directory/glob handling differs by version.
-        run: find desktop/ui/tests -type f \( -name '*.js' -o -name '*.mjs' \) -print0 | sort -z | xargs -0 -r node --test
+      - name: Test
+        run: cargo test --locked
 
   # The release workflow refuses a tag whose version disagrees with the repo, so
   # keep every version field in step on main (scripts/bump-version.sh), and keep
