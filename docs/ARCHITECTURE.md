@@ -276,9 +276,11 @@ Writing a new one is covered in [`DRIVERS.md`](DRIVERS.md).
    `ConnectConfig` derived from the chosen `EcuDef`.
 2. `read_ecu_id` confirms identity; the app loads the matching `EcuDef`.
 3. **Before flashing**, the image is prepared and its checksums corrected as a
-   separate, deliberate step: `opentune-checksum` (`opentune checksum fix`,
-   optionally `--reference` with the owner's stock read) rewrites the family
-   checksum fields, using the algorithm named in the `EcuDef`. Then
+   separate, deliberate step: `opentune-checksum` (`opentune checksum fix`)
+   rewrites the family checksum fields from the image's own bytes, using the
+   algorithm named in the `EcuDef`. The owner's stock read can only verify an
+   image (`--reference` is verify-only: it never writes, because nothing proves
+   the reference is the same ECU and software). Then
    `opentune-attest` re-verifies the corrected bytes and produces a
    `ChecksumAttestation` bound to their SHA-256.
 4. For a calibration change, the app calls

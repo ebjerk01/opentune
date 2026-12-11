@@ -64,8 +64,7 @@
 //! variant and no real Simos read was available to confirm one. Through the
 //! [`ChecksumAlgo`] trait (one image) only CAL blocks that carry their own
 //! address list can be checked; for the ASW1-list software use
-//! [`verify_with_asw1`] / [`correct_with_asw1_and_reference`] with the matching
-//! extracted ASW1 block.
+//! [`verify_with_asw1`] with the matching extracted ASW1 block.
 //!
 //! On top of upstream, this engine refuses (instead of reading garbage or, as
 //! upstream can, recursing forever): a count outside `1..=16` (an OpenTune
@@ -84,15 +83,13 @@
 //! * [`correct`](Ecm3::correct) never writes: it is a no-op when the stored sum
 //!   already matches and **refuses** otherwise — a mismatch cannot be told apart
 //!   from a layout this implementation does not understand.
-//! * [`correct_with_reference`](Ecm3::correct_with_reference) takes the owner's
-//!   own **stock CAL block of the same software**. It writes only when the
-//!   reference locates to the *identical* layout (variant, base, list, ranges,
-//!   initial value, field position) **and the reference's stored sum verifies**
-//!   — proving the algorithm and layout on that software — and only the eight
-//!   bytes of the stored field change.
-//! * A sum that exceeds 64 bits is reported as not matching and never written:
-//!   upstream's arithmetic is unbounded there (it can never match, and its fix
-//!   would fail to pack), so the ECU's behaviour is unknown.
+//! * There is no reference correction: it is verify-only
+//!   ([`crate::REFERENCE_VERIFY_ONLY`]). A stock CAL block of the same layout
+//!   would prove the algorithm, but not that the image is the same software,
+//!   so nothing is written from one.
+//! * A sum that exceeds 64 bits is reported as not matching: upstream's
+//!   arithmetic is unbounded there (it can never match), so the ECU's
+//!   behaviour is unknown.
 //!
 //! The CAL block CRC header at `+0x300` normally covers the ECM3 field, so after
 //! correcting ECM3 the block CRC must be recomputed (VW_Flash fixes ECM3 first,
@@ -426,59 +423,6 @@ pub fn verify_with_asw1(cal: &[u8], asw1: &[u8]) -> Result<BlockStatus> {
     Ok(locate(cal, Some(asw1))?.status(cal))
 }
 
-/// Write the image's ECM3 field, but only when `reference` (the owner's stock
-/// CAL block of the same software) has the identical layout and verifies.
-fn correct_by_reference(
-    cal: &mut [u8],
-    layout: &Layout,
-    reference: &[u8],
-    ref_layout: &Layout,
-) -> Result<Vec<Fix>> {
-    if reference.len() != cal.len() {
-        return refuse("reference and image differ in length");
-    }
-    if layout != ref_layout {
-        return refuse(
-            "the reference's ECM3 layout (ranges, initial value, field) differs from the \
-             image's; not the same software",
-        );
-    }
-    if !ref_layout.status(reference).ok {
-        return refuse("the reference's own ECM3 sum does not verify; nothing proves the layout");
-    }
-    let computed = layout.compute(cal);
-    let Ok(new) = u64::try_from(computed) else {
-        return refuse("the sum exceeds 64 bits; the ECU's behaviour there is unknown");
-    };
-    let old = layout.stored(cal);
-    if new == old {
-        return Ok(Vec::new());
-    }
-    let at = layout.field as usize;
-    cal[at..at + 4].copy_from_slice(&((new >> 32) as u32).to_le_bytes());
-    cal[at + 4..at + 8].copy_from_slice(&(new as u32).to_le_bytes());
-    debug_assert!(layout.status(cal).ok);
-    Ok(vec![Fix {
-        name: layout.name(),
-        offset: layout.field,
-        old,
-        new,
-    }])
-}
-
-/// [`Ecm3::correct_with_reference`] for CAL blocks whose address list lives in
-/// ASW1: `asw1` is the (unchanged) ASW1 block of the same software, and
-/// `reference_cal` the owner's stock CAL block, which must verify with it.
-pub fn correct_with_asw1_and_reference(
-    cal: &mut [u8],
-    asw1: &[u8],
-    reference_cal: &[u8],
-) -> Result<Vec<Fix>> {
-    let layout = locate(cal, Some(asw1))?;
-    let ref_layout = locate(reference_cal, Some(asw1))?;
-    correct_by_reference(cal, &layout, reference_cal, &ref_layout)
-}
-
 /// The `ecm3` checksum algorithm (see the module docs).
 pub struct Ecm3;
 
@@ -522,19 +466,11 @@ impl ChecksumAlgo for Ecm3 {
         if layout.status(image).ok {
             return Ok(Vec::new());
         }
-        refuse(
-            "the stored monitor sum does not match and no real Simos image has validated \
-             this implementation; standalone correction refuses — use \
-             correct_with_reference with your own stock CAL block of the same software",
-        )
-    }
-
-    /// Rewrite the stored sum only when the reference (stock CAL block of the
-    /// same software) has the identical layout and its own sum verifies.
-    fn correct_with_reference(&self, image: &mut [u8], reference: &[u8]) -> Result<Vec<Fix>> {
-        let layout = locate(image, None)?;
-        let ref_layout = locate(reference, None)?;
-        correct_by_reference(image, &layout, reference, &ref_layout)
+        Err(Error::Unsupported(format!(
+            "ecm3: the stored monitor sum does not match and no real Simos image has \
+             validated this implementation; standalone correction refuses ({})",
+            crate::REFERENCE_VERIFY_ONLY
+        )))
     }
 }
 
@@ -694,16 +630,9 @@ mod tests {
         let l = locate(&img, None).unwrap();
         assert_eq!(l.init, 0x0000_0011_0000_0022);
         assert_eq!(l.compute(&img), 0x0000_0011_0403_0223);
-        // Correct via a reference that verifies; check the written bytes.
-        let mut reference = img.clone();
-        put64(&mut reference, 0x400, 0x0000_0011_0403_0223);
-        assert!(ok(&reference));
-        let fixes = Ecm3.correct_with_reference(&mut img, &reference).unwrap();
-        assert_eq!(fixes.len(), 1);
-        assert_eq!(
-            &img[0x400..0x408],
-            &[0x11, 0x00, 0x00, 0x00, 0x23, 0x02, 0x03, 0x04]
-        );
+        // The stored field reads high word first, each word little-endian.
+        img[0x400..0x408].copy_from_slice(&[0x11, 0x00, 0x00, 0x00, 0x23, 0x02, 0x03, 0x04]);
+        assert!(ok(&img));
     }
 
     #[test]
@@ -738,54 +667,6 @@ mod tests {
     }
 
     #[test]
-    fn reference_correction() {
-        let stock = s18_cal();
-        let mut tuned = stock.clone();
-        tuned[0x5000] = tuned[0x5000].wrapping_add(1);
-        let fixes = Ecm3.correct_with_reference(&mut tuned, &stock).unwrap();
-        assert_eq!(fixes.len(), 1);
-        assert_eq!(fixes[0].offset, 0x400);
-        assert_eq!(fixes[0].new, fixes[0].old + 1);
-        assert!(ok(&tuned));
-        // Only the data byte and the 8-byte field differ.
-        let diff: Vec<usize> = (0..tuned.len()).filter(|&i| tuned[i] != stock[i]).collect();
-        assert!(diff
-            .iter()
-            .all(|&i| i == 0x5000 || (0x400..0x408).contains(&i)));
-        // Idempotent.
-        assert!(Ecm3
-            .correct_with_reference(&mut tuned, &stock)
-            .unwrap()
-            .is_empty());
-    }
-
-    #[test]
-    fn reference_correction_refusals() {
-        let stock = s18_cal();
-        let mut tuned = stock.clone();
-        tuned[0x5000] ^= 0x01;
-        // Reference that does not verify.
-        let mut bad_ref = stock.clone();
-        bad_ref[0x5001] ^= 0x01;
-        let before = tuned.clone();
-        assert!(Ecm3.correct_with_reference(&mut tuned, &bad_ref).is_err());
-        // Reference with a different layout (other ranges).
-        let other = cal_with(&S18, 0x1_0000_0000, &[(0xA080_1000, 0xA080_1FFF)]);
-        assert!(Ecm3.correct_with_reference(&mut tuned, &other).is_err());
-        // Different initial value.
-        let mut init_ref = stock.clone();
-        put64(&mut init_ref, 0x408, 0x2_0000_0000);
-        let c = locate(&init_ref, None).unwrap().compute(&init_ref) as u64;
-        put64(&mut init_ref, 0x400, c);
-        assert!(Ecm3.correct_with_reference(&mut tuned, &init_ref).is_err());
-        // Different length.
-        assert!(Ecm3
-            .correct_with_reference(&mut tuned, &stock[..stock.len() - 4])
-            .is_err());
-        assert_eq!(tuned, before, "left untouched");
-    }
-
-    #[test]
     fn overflow_past_64_bits_is_never_written() {
         let mut img = blank_cal(&S18);
         img[0x1000..0x1004].fill(0xFF);
@@ -798,18 +679,27 @@ mod tests {
         let wrapped = l.compute(&img) as u64;
         put64(&mut img, 0x400, wrapped);
         assert!(!ok(&img), "a wrapped value is not accepted");
-        // A verifying reference of the same layout (word 0, sum u64::MAX - 1)
-        // still does not let the overflowing sum be written.
-        let mut reference = img.clone();
-        reference[0x1000..0x1004].fill(0);
-        put64(&mut reference, 0x400, u64::MAX - 1);
-        assert!(ok(&reference));
         let before = img.clone();
-        let err = Ecm3
-            .correct_with_reference(&mut img, &reference)
-            .unwrap_err();
-        assert!(format!("{err}").contains("64 bits"), "{err}");
+        assert!(Ecm3.correct(&mut img).is_err());
         assert_eq!(img, before);
+    }
+
+    /// A blank or unrelated CAL-sized image next to a verifying stock CAL
+    /// block: nothing corrects it, and it is left unchanged.
+    #[test]
+    fn blank_or_unrelated_image_is_never_modified() {
+        let stock = s18_cal();
+        assert!(ok(&stock));
+        let blank = vec![0u8; stock.len()];
+        let unrelated: Vec<u8> = (0..stock.len()).map(|i| (i * 7 + 3) as u8).collect();
+        let mut tuned = stock.clone();
+        tuned[0x5000] ^= 0x01;
+        for img in [blank, unrelated, tuned] {
+            let mut x = img.clone();
+            assert!(Ecm3.correct(&mut x).is_err());
+            assert!(crate::correct_bad_only(&Ecm3, &mut x).is_err());
+            assert_eq!(x, img, "image unchanged");
+        }
     }
 
     #[test]
@@ -848,11 +738,6 @@ mod tests {
         for (what, mut img) in cases {
             assert!(Ecm3.verify(&img).unwrap().is_empty(), "{what}");
             assert!(Ecm3.correct(&mut img).is_err(), "{what}");
-            let reference = img.clone();
-            assert!(
-                Ecm3.correct_with_reference(&mut img, &reference).is_err(),
-                "{what}"
-            );
         }
     }
 
@@ -926,14 +811,10 @@ mod tests {
         assert_eq!(l.ranges, vec![(0x2000, 0x3000)]);
         assert!(verify_with_asw1(&cal, &asw1).unwrap().ok);
 
-        // Reference correction through ASW1.
-        let stock = cal.clone();
+        // An edit is detected through ASW1 (and never corrected).
         let mut tuned = cal;
         tuned[0x2800] ^= 0x40;
         assert!(!verify_with_asw1(&tuned, &asw1).unwrap().ok);
-        let fixes = correct_with_asw1_and_reference(&mut tuned, &asw1, &stock).unwrap();
-        assert_eq!(fixes.len(), 1);
-        assert!(verify_with_asw1(&tuned, &asw1).unwrap().ok);
 
         // Wrong ASW1 length, and neither list mapping: refused.
         assert!(verify_with_asw1(&tuned, &asw1[..asw1.len() - 4]).is_err());

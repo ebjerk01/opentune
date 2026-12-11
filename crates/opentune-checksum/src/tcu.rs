@@ -71,11 +71,9 @@
 //!   deliberately conservative: it does nothing when the image is already
 //!   self-consistent and otherwise **refuses** (a mismatch is ambiguous — it
 //!   could be an edited CAL or a non-ZF-8HP image, and writing a CRC at a fixed
-//!   offset on an unconfirmed layout could brick). Correcting an edited image
-//!   requires the owner's known-good stock dump via
-//!   [`correct_with_reference`](ChecksumAlgo::correct_with_reference): the
-//!   reference must itself validate at the fixed layout (proving the offsets for
-//!   that firmware) before any write is made.
+//!   offset on an unconfirmed layout could brick). An edited image is not
+//!   corrected: reference correction is verify-only
+//!   ([`crate::REFERENCE_VERIFY_ONLY`]).
 //! * **`haldex`** locates a block by its *data-independent* embedded length
 //!   field (`cs_loc+0x4`, which an edited calibration never changes). Locating
 //!   proves the layout, not the algorithm, and no real Haldex Gen5 dump has
@@ -83,10 +81,9 @@
 //!   "supported") and corrects **match-first** like `dq250`: standalone
 //!   `correct` writes only when at least one located block's stored checksum
 //!   already matches in that image (an image whose every block was edited is
-//!   refused); otherwise [`correct_with_reference`](ChecksumAlgo::correct_with_reference)
-//!   corrects against the owner's untouched stock dump, every block of which
-//!   must validate first. It only ever writes the 2 checksum bytes of a
-//!   structurally-located block and refuses an image where no block is located.
+//!   refused; reference correction is verify-only). It only ever writes the 2
+//!   checksum bytes of a structurally-located block and refuses an image where
+//!   no block is located.
 //!
 //! A value that cannot be computed is never guessed.
 use crate::{
@@ -550,48 +547,19 @@ impl ChecksumAlgo for CcittTrailer {
     /// Match-first: the trailer is layout-agnostic and unvalidated on a real
     /// dump, so a mismatch is ambiguous (an edited image, or not a CCITT
     /// trailer at all) and standalone `correct` REFUSES it; an image that
-    /// already validates needs nothing. Correct an edited image with
-    /// [`correct_with_reference`](ChecksumAlgo::correct_with_reference).
+    /// already validates needs nothing. An edited image is not corrected
+    /// (reference correction is verify-only).
     fn correct(&self, image: &mut [u8]) -> Result<Vec<Fix>> {
         let (stored, computed) = ccitt_eval(image)?;
         if stored != computed {
-            return Err(Error::Unsupported(
+            return Err(Error::Unsupported(format!(
                 "the CRC-CCITT trailer does not match and the scheme is not validated on a \
                  real dump, so a mismatch cannot be told from a non-CCITT image; refusing to \
-                 write. Correct against your own untouched stock dump instead (see \
-                 crate::tcu docs)"
-                    .into(),
-            ));
+                 write ({})",
+                crate::REFERENCE_VERIFY_ONLY
+            )));
         }
         Ok(Vec::new())
-    }
-
-    /// Correct against the owner's untouched stock dump: the reference must be
-    /// the same length and its own CCITT trailer must validate, proving the
-    /// trailer layout for this firmware before anything is written.
-    fn correct_with_reference(&self, image: &mut [u8], reference: &[u8]) -> Result<Vec<Fix>> {
-        let ok_ref =
-            reference.len() == image.len() && ccitt_eval(reference).is_ok_and(|(s, c)| s == c);
-        if !ok_ref {
-            return Err(Error::Unsupported(
-                "the reference is not a same-length image whose CRC-CCITT trailer validates; \
-                 it cannot prove the layout, refusing to correct (see crate::tcu docs)"
-                    .into(),
-            ));
-        }
-        let (stored, computed) = ccitt_eval(image)?;
-        let split = image.len() - 2;
-        let mut fixes = Vec::new();
-        if computed != stored {
-            image[split..split + 2].copy_from_slice(&computed.to_be_bytes());
-            fixes.push(Fix {
-                name: "tcu-ccitt-trailer".into(),
-                offset: split as u32,
-                old: stored as u64,
-                new: computed as u64,
-            });
-        }
-        Ok(fixes)
     }
 }
 
@@ -660,18 +628,8 @@ fn zf8hp_status(img: &[u8]) -> Option<BlockStatus> {
 /// 8HP dump was on hand. Because the layout is fixed-offset with no
 /// self-describing header, standalone [`correct`](ChecksumAlgo::correct) refuses
 /// to write unless the image is already self-consistent; an edited image is
-/// corrected only through
-/// [`correct_with_reference`](ChecksumAlgo::correct_with_reference) with a
-/// known-good stock dump that itself validates the layout (anti-brick).
+/// not corrected (reference correction is verify-only, anti-brick).
 pub struct Zf8hpCal;
-
-impl Zf8hpCal {
-    /// Recognised only when the CAL CRC already validates — proving the fixed
-    /// layout against a real stored value, exactly like [`Dq250Jamcrc`].
-    fn recognised(img: &[u8]) -> bool {
-        matches!(zf8hp_eval(img), Some((s, c)) if s == c)
-    }
-}
 
 impl ChecksumAlgo for Zf8hpCal {
     fn id(&self) -> &str {
@@ -686,8 +644,7 @@ impl ChecksumAlgo for Zf8hpCal {
     /// checksum over a [`Representation::RawFullImage`] (the CAL block lives at its
     /// absolute flash base inside a full decrypted read). Recognition is always
     /// [`Recognition::Consistent`], never "supported": no real ZF 8HP dump has
-    /// validated the fixed layout for the project yet (a validating stored CRC
-    /// still gates [`correct_with_reference`](ChecksumAlgo::correct_with_reference)).
+    /// validated the fixed layout for the project yet.
     fn verify_report(
         &self,
         image: &[u8],
@@ -710,61 +667,22 @@ impl ChecksumAlgo for Zf8hpCal {
     /// Anti-brick: do nothing when already self-consistent, otherwise **refuse**.
     /// A mismatch at the fixed offset is ambiguous (edited CAL vs non-ZF-8HP
     /// image) and no real dump was available to confirm the layout, so writing a
-    /// CRC here could brick. Use
-    /// [`correct_with_reference`](Self::correct_with_reference) with a stock dump
-    /// to correct an edited image.
+    /// CRC here could brick. A stock dump cannot correct it either: reference
+    /// correction is verify-only.
     fn correct(&self, image: &mut [u8]) -> Result<Vec<Fix>> {
         match zf8hp_eval(image) {
             Some((stored, computed)) if stored == computed => Ok(Vec::new()),
-            Some(_) => Err(Error::Unsupported(
-                "ZF 8HP CAL CRC does not match and no reference was given: the fixed-offset \
-                 layout is unconfirmed (no real dump on hand), so refusing to write a CRC at \
-                 0x180244 — pass the owner's known-good stock dump via correct_with_reference \
-                 (see crate::tcu docs)"
-                    .into(),
-            )),
+            Some(_) => Err(Error::Unsupported(format!(
+                "ZF 8HP CAL CRC does not match: the fixed-offset layout is unconfirmed (no \
+                 real dump on hand), so refusing to write a CRC at 0x180244 ({})",
+                crate::REFERENCE_VERIFY_ONLY
+            ))),
             None => Err(Error::Unsupported(
                 "not a ZF 8HP full image (too short to hold the CAL_DATA region \
                  0x190000..=0x1FFD5F); refusing to guess (see crate::tcu docs)"
                     .into(),
             )),
         }
-    }
-
-    /// Correct the CAL CRC using the owner's known-good **stock dump** to confirm
-    /// the fixed-offset layout first. The reference must itself validate at the
-    /// documented layout (its stored CRC equals the CRC computed over its own
-    /// `CAL_DATA`); only then is `image` re-checksummed at the same offsets and
-    /// its CRC rewritten if stale. If the reference does not validate, the layout
-    /// is unconfirmed and the call refuses rather than risk a brick.
-    fn correct_with_reference(&self, image: &mut [u8], reference: &[u8]) -> Result<Vec<Fix>> {
-        if !Self::recognised(reference) {
-            return Err(Error::Unsupported(
-                "ZF 8HP reference image does not validate at the documented CAL layout \
-                 (stored CRC at 0x180244 != CRC over 0x190000..=0x1FFD5F); cannot confirm the \
-                 fixed-offset layout, refusing to correct (see crate::tcu docs)"
-                    .into(),
-            ));
-        }
-        let Some((stored, computed)) = zf8hp_eval(image) else {
-            return Err(Error::Unsupported(
-                "target is not a ZF 8HP full image (too short for the CAL_DATA region); \
-                 refusing to guess (see crate::tcu docs)"
-                    .into(),
-            ));
-        };
-        let mut fixes = Vec::new();
-        if stored != computed {
-            image[ZF8HP_CAL_CRC_OFF..ZF8HP_CAL_CRC_OFF + 4]
-                .copy_from_slice(&computed.to_be_bytes());
-            fixes.push(Fix {
-                name: "zf8hp-CAL".into(),
-                offset: ZF8HP_CAL_CRC_OFF as u32,
-                old: stored as u64,
-                new: computed as u64,
-            });
-        }
-        Ok(fixes)
     }
 }
 
@@ -1008,9 +926,8 @@ impl ChecksumAlgo for HaldexGen5 {
     /// Match-first: the algorithm is unvalidated on real dumps, so it only
     /// writes when at least one located block's stored checksum already equals
     /// the computed one in THIS image (the word-sum proven against a real
-    /// stored value first). Otherwise use [`correct_with_reference`].
-    ///
-    /// [`correct_with_reference`]: ChecksumAlgo::correct_with_reference
+    /// stored value first). Otherwise it refuses: reference correction is
+    /// verify-only.
     fn correct(&self, image: &mut [u8]) -> Result<Vec<Fix>> {
         let (_, blocks) = find_haldex_blocks(image);
         if !blocks.is_empty()
@@ -1018,34 +935,12 @@ impl ChecksumAlgo for HaldexGen5 {
                 .iter()
                 .any(|b| b.eval(image).is_some_and(|(s, c)| s == c))
         {
-            return Err(Error::Unsupported(
+            return Err(Error::Unsupported(format!(
                 "no located Haldex Gen5 block's stored checksum matches the computed one, \
                  so the (not yet real-dump-validated) word-sum is unproven on this image; \
-                 refusing to write. Correct against your own untouched stock dump instead \
-                 (correct with a reference; see crate::tcu docs)"
-                    .into(),
-            ));
-        }
-        haldex_fix(image)
-    }
-
-    /// Correct `image` against the owner's untouched stock dump: every block
-    /// located in `reference` must already validate (proving the word-sum
-    /// against real stored values for this firmware) before anything is
-    /// written.
-    fn correct_with_reference(&self, image: &mut [u8], reference: &[u8]) -> Result<Vec<Fix>> {
-        let (_, refs) = find_haldex_blocks(reference);
-        let all_ok = !refs.is_empty()
-            && refs
-                .iter()
-                .all(|b| b.eval(reference).is_some_and(|(s, c)| s == c));
-        if !all_ok {
-            return Err(Error::Unsupported(
-                "the Haldex Gen5 reference image does not validate (no located block, or a \
-                 block whose stored checksum differs); it cannot prove the algorithm, \
-                 refusing to correct (see crate::tcu docs)"
-                    .into(),
-            ));
+                 refusing to write ({})",
+                crate::REFERENCE_VERIFY_ONLY
+            )));
         }
         haldex_fix(image)
     }
@@ -1346,14 +1241,11 @@ mod tests {
             Error::Unsupported(_)
         ));
         assert_eq!(img, before);
-        // Against the validating stock dump it is corrected.
-        let fixes = algo.correct_with_reference(&mut img, &stock).unwrap();
-        assert_eq!(fixes.len(), 1);
-        assert!(algo.verify(&img).unwrap().iter().all(|s| s.ok));
-        // A reference that does not validate, or another length, is refused.
-        let mut e = before.clone();
-        assert!(algo.correct_with_reference(&mut e, &before).is_err());
-        assert!(algo.correct_with_reference(&mut e, &stock[..100]).is_err());
+        // The stock dump cannot correct it: reference correction is verify-only.
+        let msg = algo.correct(&mut img).unwrap_err().to_string();
+        assert!(msg.contains("verify-only"), "{msg}");
+        assert_eq!(img, before);
+        assert!(algo.verify(&stock).unwrap().iter().all(|s| s.ok));
     }
 
     /// Fixture regression against the real `DQ381 full.bin`. CI has no access, so
@@ -1449,7 +1341,7 @@ mod tests {
     }
 
     #[test]
-    fn zf8hp_edited_cal_refused_standalone_but_fixed_with_reference() {
+    fn zf8hp_edited_cal_refused_and_never_corrected_from_a_reference() {
         let stock = synthetic_zf8hp();
         let algo = Zf8hpCal;
 
@@ -1464,40 +1356,37 @@ mod tests {
         assert_eq!(rep[0].recognition, Recognition::Consistent);
         assert!(!rep[0].is_supported());
 
-        // Anti-brick: standalone correct REFUSES (ambiguous, unconfirmed layout).
-        assert!(matches!(
-            algo.correct(&mut edited.clone()).unwrap_err(),
-            Error::Unsupported(_)
-        ));
+        // Anti-brick: standalone correct REFUSES (ambiguous, unconfirmed layout)
+        // and writes nothing. A validating stock dump does not change that:
+        // reference correction is verify-only.
+        let before = edited.clone();
+        let msg = algo.correct(&mut edited).unwrap_err().to_string();
+        assert!(msg.contains("verify-only"), "{msg}");
+        assert_eq!(edited, before);
+        assert!(algo.verify(&stock).unwrap().iter().all(|s| s.ok));
+    }
 
-        // With the owner's validating stock dump, the layout is confirmed and the
-        // edited image is corrected; it then round-trips and is idempotent.
-        let fixes = algo.correct_with_reference(&mut edited, &stock).unwrap();
-        assert_eq!(fixes.len(), 1);
-        assert_eq!(fixes[0].name, "zf8hp-CAL");
-        assert_eq!(fixes[0].offset, ZF8HP_CAL_CRC_OFF as u32);
-        assert!(algo.verify(&edited).unwrap().iter().all(|s| s.ok));
-        assert!(algo
-            .correct_with_reference(&mut edited.clone(), &stock)
-            .unwrap()
-            .is_empty());
+    /// A blank or unrelated full-size image next to a validating ZF 8HP stock
+    /// dump: nothing corrects it, and it is left byte-for-byte unchanged.
+    #[test]
+    fn zf8hp_blank_or_unrelated_image_is_never_modified() {
+        let algo = Zf8hpCal;
+        let stock = synthetic_zf8hp();
+        assert!(algo.verify(&stock).unwrap().iter().all(|s| s.ok));
+        let blank = vec![0u8; stock.len()];
+        let unrelated: Vec<u8> = (0..stock.len()).map(|i| (i * 7 + 3) as u8).collect();
+        for img in [blank, unrelated] {
+            let mut x = img.clone();
+            assert!(algo.correct(&mut x).is_err());
+            assert!(crate::correct_bad_only(&algo, &mut x).is_err());
+            assert!(algo.verify(&x).unwrap().iter().all(|s| !s.ok));
+            assert_eq!(x, img, "image unchanged");
+        }
     }
 
     #[test]
-    fn zf8hp_refuses_bad_reference_and_short_image() {
+    fn zf8hp_refuses_short_image() {
         let algo = Zf8hpCal;
-        let stock = synthetic_zf8hp();
-
-        // A reference that does not validate cannot confirm the layout → refuse.
-        let mut bad_ref = stock.clone();
-        bad_ref[ZF8HP_CAL_CRC_OFF] ^= 0xFF; // corrupt the reference's own CRC
-        let mut target = stock.clone();
-        target[ZF8HP_CAL_REGION_START] ^= 0x01;
-        assert!(matches!(
-            algo.correct_with_reference(&mut target, &bad_ref)
-                .unwrap_err(),
-            Error::Unsupported(_)
-        ));
 
         // Too short to hold CAL_DATA → verify empty, correct refuses.
         let mut small = vec![0u8; 0x1000];
@@ -1587,12 +1476,11 @@ mod tests {
             Error::Unsupported(_)
         ));
         assert_eq!(m, before, "a refusal writes nothing");
-        // … and the untouched stock block as the reference corrects it.
-        let fixes = algo.correct_with_reference(&mut m, &img).unwrap();
-        assert_eq!(fixes.len(), 1);
-        assert_eq!(fixes[0].name, "haldex-CAL");
-        assert!(algo.verify(&m).unwrap().iter().all(|s| s.ok));
-        assert!(algo.correct(&mut m.clone()).unwrap().is_empty());
+        // … and the untouched stock block cannot correct it either (reference
+        // correction is verify-only).
+        let msg = algo.correct(&mut m).unwrap_err().to_string();
+        assert!(msg.contains("verify-only"), "{msg}");
+        assert_eq!(m, before);
     }
 
     /// The 10-byte header window is excluded from the sum: a covered word
@@ -1644,25 +1532,26 @@ mod tests {
         assert!(st[0].ok);
         let mut m = img.clone();
         m[0x9000] ^= 0xFF;
-        assert!(algo.correct(&mut m.clone()).is_err(), "match-first");
-        let fixes = algo.correct_with_reference(&mut m, &img).unwrap();
-        assert_eq!(fixes.len(), 1);
-        assert_eq!(fixes[0].name, "haldex-ASW");
-        assert!(algo.verify(&m).unwrap().iter().all(|s| s.ok));
-        // A reference that does not validate proves nothing: refused.
-        let mut bad_ref = img.clone();
-        bad_ref[0x9000] ^= 0x01;
-        let mut m2 = img.clone();
-        m2[0x9000] ^= 0xFF;
-        assert!(matches!(
-            algo.correct_with_reference(&mut m2, &bad_ref).unwrap_err(),
-            Error::Unsupported(_)
-        ));
-        assert!(matches!(
-            algo.correct_with_reference(&mut m2, &[0u8; 0x100])
-                .unwrap_err(),
-            Error::Unsupported(_)
-        ));
+        let before = m.clone();
+        assert!(algo.correct(&mut m).is_err(), "match-first");
+        assert_eq!(m, before);
+    }
+
+    /// A blank or unrelated image next to a validating Haldex stock block:
+    /// nothing corrects it, and it is left byte-for-byte unchanged.
+    #[test]
+    fn haldex_blank_or_unrelated_image_is_never_modified() {
+        let algo = HaldexGen5;
+        let stock = synthetic_haldex_block("ASW", 0x3DB80);
+        assert!(algo.verify(&stock).unwrap().iter().all(|s| s.ok));
+        let blank = vec![0u8; 0x8_0000];
+        let unrelated: Vec<u8> = (0..stock.len()).map(|i| (i * 7 + 3) as u8).collect();
+        for img in [blank, unrelated] {
+            let mut x = img.clone();
+            assert!(algo.correct(&mut x).is_err());
+            assert!(crate::correct_bad_only(&algo, &mut x).is_err());
+            assert_eq!(x, img, "image unchanged");
+        }
     }
 
     /// Build a synthetic full Haldex bin-file (`0x50000`) with CAL/ASW/VERSION at
@@ -1765,12 +1654,6 @@ mod tests {
         assert_eq!(st.len(), 1, "CAL located in the full ZF 8HP read");
         assert!(st[0].ok, "the real ZF 8HP CAL CRC must verify");
         assert!(algo.correct(&mut img.clone()).unwrap().is_empty());
-        // The real dump validates the fixed layout, so it is its own reference.
-        let mut m = img.clone();
-        m[ZF8HP_CAL_CRC_OFF..ZF8HP_CAL_CRC_OFF + 4].fill(0);
-        let fixes = algo.correct_with_reference(&mut m, &img).unwrap();
-        assert_eq!(fixes.len(), 1);
-        assert_eq!(m, img, "corrected image byte-identical to the real dump");
     }
 
     /// Real Haldex Gen5 dump regression. No-op without fixtures.

@@ -46,10 +46,10 @@
 //!   [`correct`](SimosCrc::correct) does; the Hyundai and K2053 tuners patched
 //!   a compensation dword instead, leaving the stock CRC valid);
 //! * Ford EMS (Focus III 1.6) CAL header `0x140300` and Lada/Renault EMS3120
-//!   `0x1C300`: the tuned file carries a new, verifying CRC, reproduced byte
-//!   for byte by [`correct_with_reference`](SimosCrc::correct_with_reference).
-//!   These reads carry a single header, so an uncorrected tune has no
-//!   verifying header left and standalone `correct` refuses (no recognition);
+//!   `0x1C300`: the tuned file carries a new, verifying CRC. These reads carry
+//!   a single header, so an uncorrected tune has no verifying header left and
+//!   standalone `correct` refuses (no recognition). The stock read does not
+//!   help: reference correction is verify-only ([`crate::REFERENCE_VERIFY_ONLY`]);
 //! * a read-only scan of the library (29 296 files of full-read sizes,
 //!   headers at block base + `0x300`) found 778 headers in Continental/Siemens
 //!   reads (Sim2K-24x, Ford EMS, EMS3120, K205x, BMW MSD8x); 776 verify. The
@@ -239,10 +239,11 @@ impl SimosCrc {
             ));
         }
         if headers.iter().all(|h| h.compute(image) != h.stored) {
-            return Err(Error::Unsupported(
-                "simos-crc: no header verifies, so the layout is not recognised; refusing to guess"
-                    .into(),
-            ));
+            return Err(Error::Unsupported(format!(
+                "simos-crc: no header verifies, so the layout is not recognised; refusing to \
+                 guess ({})",
+                crate::REFERENCE_VERIFY_ONLY
+            )));
         }
         Ok(headers)
     }
@@ -296,46 +297,12 @@ impl ChecksumAlgo for SimosCrc {
         if let Some((i, _)) = bad.iter().find(|(i, _)| headers[*i].covers_boot()) {
             return Err(Error::Unsupported(format!(
                 "simos-crc: the startup-boot header at 0x{:X} does not verify — unknown \
-                 variant; refusing (use correct_with_reference with your stock read)",
-                headers[*i].offset
+                 variant; refusing ({})",
+                headers[*i].offset,
+                crate::REFERENCE_VERIFY_ONLY
             )));
         }
         let idx: Vec<usize> = bad.into_iter().map(|(i, _)| i).collect();
-        rewrite(image, &headers, &idx)
-    }
-
-    /// Rewrite only headers that verify on the **reference** (the owner's own
-    /// stock read of the same software). A header that already fails the same
-    /// way on the reference is left untouched; any other failing header makes
-    /// the whole correction refuse.
-    fn correct_with_reference(&self, image: &mut [u8], reference: &[u8]) -> Result<Vec<Fix>> {
-        if reference.len() != image.len() {
-            return Err(Error::Unsupported(
-                "simos-crc: reference and image differ in length".into(),
-            ));
-        }
-        // Recognition comes from the reference: the tuned image may fail
-        // every header it shares with it.
-        let headers = parse_headers(image);
-        Self::recognised(reference)?;
-        let reference_headers = parse_headers(reference);
-        let mut idx = Vec::new();
-        for (i, _) in failing(image, &headers) {
-            let h = &headers[i];
-            let twin = reference_headers
-                .iter()
-                .find(|r| r.offset == h.offset && r.areas == h.areas);
-            match twin {
-                Some(r) if r.compute(reference) == r.stored => idx.push(i),
-                Some(r) if r.stored == h.stored => {} // fails on stock too: leave it
-                _ => {
-                    return Err(Error::Unsupported(format!(
-                        "simos-crc: header at 0x{:X} is not validated by the reference; refusing",
-                        h.offset
-                    )))
-                }
-            }
-        }
         rewrite(image, &headers, &idx)
     }
 }
@@ -437,30 +404,19 @@ mod tests {
         assert_eq!(img, before, "left untouched");
     }
 
+    /// A tune whose only failing header sits next to a stock read that fails
+    /// the same boot header (as on BMW MSD81): standalone correct refuses, and
+    /// no reference correction exists to work around it. Nothing is written.
     #[test]
-    fn reference_correction_leaves_stock_failures_alone() {
-        // Stock with a boot header that does not verify (as on BMW MSD81).
+    fn a_failing_boot_header_is_never_corrected_from_a_reference() {
         let mut stock = image();
         stock[0x304] ^= 0x01;
         let mut tuned = stock.clone();
         tuned[0x1_9000] ^= 0xFF;
-        let fixes = SimosCrc.correct_with_reference(&mut tuned, &stock).unwrap();
-        assert_eq!(fixes.len(), 1);
-        assert_eq!(fixes[0].offset, 0x1_0304);
-        assert_eq!(
-            &tuned[0x304..0x308],
-            &stock[0x304..0x308],
-            "boot CRC untouched"
-        );
-        // A header failing on the image but verifying nowhere: refused.
-        let mut other = image();
-        other[0x1_9000] ^= 0xFF;
-        let mut broken_ref = image();
-        broken_ref[0x1_0304] ^= 0x01;
-        broken_ref[0x1_9001] ^= 0x01;
-        assert!(SimosCrc
-            .correct_with_reference(&mut other, &broken_ref)
-            .is_err());
+        let before = tuned.clone();
+        let err = SimosCrc.correct(&mut tuned).unwrap_err().to_string();
+        assert!(err.contains("verify-only"), "{err}");
+        assert_eq!(tuned, before);
     }
 
     #[test]
@@ -565,9 +521,6 @@ mod tests {
                 assert!(SimosCrc.correct(&mut a).is_err(), "{stem}");
                 assert_eq!(a, uncorrected);
             }
-            let mut b = uncorrected;
-            SimosCrc.correct_with_reference(&mut b, &ori).unwrap();
-            assert_eq!(b, m, "{stem}: reference correction");
             checked += 1;
         }
         assert!(
@@ -589,10 +542,5 @@ mod tests {
         let mut img = stock.clone();
         assert!(SimosCrc.correct(&mut img).is_err(), "standalone refuses");
         assert_eq!(img, stock);
-        // With the stock read as reference, the stock failure is left alone.
-        assert!(SimosCrc
-            .correct_with_reference(&mut img, &stock)
-            .unwrap()
-            .is_empty());
     }
 }

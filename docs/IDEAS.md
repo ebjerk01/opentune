@@ -5,8 +5,9 @@ A living backlog of features worth building. Grouped by theme; rough effort in
 emissions defeat, odometer fraud, or theft.
 
 ## Checksums & integrity
-- `[M]` **EDC17** (TriCore) — VAG 2.0 TDI CR and others *(done: verify + correct; VAG constant
-  bootstrapped from your own stock via `checksum fix --reference`)*.
+- `[M]` **EDC17** (TriCore) — VAG 2.0 TDI CR and others *(done: verify + correct with validated
+  library constants; without one, your own stock read can only verify an image:
+  reference correction is verify-only)*.
 - `[M]` **Simos PCR2.1** — VAG 1.6 TDI CR *(done: self-contained on-image directory)*.
 - `[S]` **EDC16-CR in-situ** confirmation (constants validated, needs a live word-wise dump).
 - `[M]` **Checksum plugin system** — load ECU checksum algorithms as data/plugins so new

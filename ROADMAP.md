@@ -48,7 +48,7 @@ Everything here operates on a flash `.bin`.
 
 ### Checksums (anti-brick: `correct` refuses to guess) — *see the coverage matrix*
 - [x] `ChecksumAlgo` engine (verify + correct) + generic CRC32 helper
-- [x] **EDC16 (MPC56x), EDC17 (TriCore, + `--reference` bootstrap), Simos PCR2.1, VAG EDC15** — all solved and validated against real dumps
+- [x] **EDC16 (MPC56x), EDC17 (TriCore; `--reference` is verify-only), Simos PCR2.1, VAG EDC15** — all solved and validated against real dumps
 - [x] **Mercedes EDC15C6 (CR1)** — *solved (clean-room) and self-correcting.* Same loop structure as the public VAG EDC15 algorithm, Mercedes constants: seed `(0,0)` for every block, mid-loop add `0x3962`, finalisation `a += 0x8432`, `b ^= 0x4711`, stored LE as `(b<<16)|a`. Constants derived by exhaustive search against the owner's own stock and tuned dumps; exactly one parameter set reproduces all 15 slots of the Sprinter 2.2 CDI (`1037351686`) stock **and** ECU-flashed tuned image (incl. the four tune-changed calibration blocks) and all blocks of three further Mercedes stock/tuned pairs not used in the search (133/133 blocks). Block chain discovered from the data: each block = data (often opened by a `0x5555`/`0xA5A5`/`0xAAAA` magic) + halfword `0xC058` + 32-bit LE checksum ending on a 256-byte boundary; a block starts right after the previous stored word, or after fill at the next 4 KiB-aligned non-fill offset. Refuses unrecognised images and ambiguous block boundaries.
 
 ### Maps & calibration
@@ -90,7 +90,7 @@ Everything here operates on a flash `.bin`.
 | Family | Example engines | Checksum | Identify | Real maps | Bus |
 |---|---|---|---|---|---|
 | **EDC16** (MPC56x) | VAG 1.9/2.0 TDI PD, BMW/KIA | ✅ solved (cal read bench/boot) | ✅ keys (live: Golf 1.9 TDI) | ✅ EDC16U34 (18 maps) | KWP2000/TP2.0 |
-| **EDC17** (TriCore) | later CR diesels incl. VAG | ✅ solved (+`--reference`) | def | — | OBD (bench/boot for full read) |
+| **EDC17** (TriCore) | later CR diesels incl. VAG | ✅ solved (`--reference` verify-only) | def | — | OBD (bench/boot for full read) |
 | **Simos PCR2.1** | VAG 1.6 TDI CR | ✅ solved | def | 🔄 47 raw tables (diff-confirmed, no axes) | OBD (bench/boot) |
 | **EDC15** (VAG TDI) | VAG 1.9 TDI | ✅ solved (clean-room) | — | — | K-line/OBD |
 | **EDC15C6** (Merc CR1) | Mercedes CDI (OM6xx) | ✅ solved (clean-room) | def | 🔄 10 maps | K-line |

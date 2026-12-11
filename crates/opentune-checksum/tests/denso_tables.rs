@@ -267,18 +267,17 @@ fn synthetic_images_round_trip_against_the_upstream_model() {
         let before = tuned.clone();
         assert!(a.verify(&tuned).unwrap().iter().any(|b| !b.ok));
 
-        // Standalone correction refuses; the stock reference corrects.
+        // Standalone correction refuses (and reference correction is
+        // verify-only), so nothing is written.
         assert!(a.correct(&mut tuned).is_err(), "{}", v.0);
         assert_eq!(tuned, before);
-        let fixes = a.correct_with_reference(&mut tuned, &stock).unwrap();
-        assert!(!fixes.is_empty());
-        assert!(a.verify(&tuned).unwrap().iter().all(|b| b.ok));
 
-        // Byte for byte what the upstream routine writes.
+        // What the upstream routine writes is exactly what the descriptor
+        // accepts.
         let mut by_model = before.clone();
         assert!(!model_all(&mut by_model, v));
-        assert_eq!(tuned, by_model, "{}: same corrected bytes", v.0);
-        assert!(model_all(&mut tuned.clone(), v));
+        assert!(a.verify(&by_model).unwrap().iter().all(|b| b.ok), "{}", v.0);
+        assert!(model_all(&mut by_model.clone(), v));
 
         // Wrong image size: refused before anything is read.
         assert!(a.verify(&stock[..v.1 - 4]).is_err());
@@ -312,7 +311,7 @@ fn tables_the_rules_cannot_read_are_refused_not_guessed() {
         let mut img = stock.clone();
         f(&mut img);
         let mut w = img.clone();
-        let r = a.verify(&img).is_err() && a.correct_with_reference(&mut w, &stock).is_err();
+        let r = a.verify(&img).is_err() && a.correct(&mut w).is_err();
         assert_eq!(w, img, "nothing written");
         r
     };

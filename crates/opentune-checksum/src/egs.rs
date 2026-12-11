@@ -68,10 +68,9 @@
 //!   only the low 16 bits (the first two bytes) of each stale module's stored
 //!   word — the range count N is never changed. Otherwise it refuses and writes
 //!   nothing.
-//! * [`correct_with_reference`](ChecksumAlgo::correct_with_reference) takes the
-//!   owner's untouched stock read: it must be accepted under the same layout with
-//!   the same descriptors (header addresses, N and ranges) as the image and with
-//!   **every** module verifying; then the image's stale modules are corrected.
+//! * There is no reference correction: it is verify-only
+//!   ([`crate::REFERENCE_VERIFY_ONLY`]). An image whose every module is stale
+//!   stays refused even next to a verifying stock read.
 //!
 //! Each [`BlockStatus`] is named `<id>-A` / `<id>-B`; its `region` is the file
 //! offset span from the first range's start to the last range's end (inclusive,
@@ -376,47 +375,9 @@ fn correct_platform(p: &Platform, img: &mut [u8]) -> Result<Vec<Fix>> {
     {
         return Err(Error::Unsupported(format!(
             "{}: no module's stored CRC matches, so base and seed are unproven on this \
-             image; refusing to write (correct against your own untouched stock read)",
-            p.id
-        )));
-    }
-    Ok(rewrite(p, &loc, img))
-}
-
-fn correct_platform_with_reference(
-    p: &Platform,
-    img: &mut [u8],
-    reference: &[u8],
-) -> Result<Vec<Fix>> {
-    let loc = locate(p, img).ok_or_else(|| not_recognised(p))?;
-    let Some(rloc) = locate(p, reference) else {
-        return Err(Error::Unsupported(format!(
-            "{}: the reference does not validate structurally; refusing",
-            p.id
-        )));
-    };
-    let same = rloc.layout == loc.layout
-        && rloc.modules.len() == loc.modules.len()
-        && rloc
-            .modules
-            .iter()
-            .zip(&loc.modules)
-            .all(|(r, d)| r.module == d.module && r.header == d.header && r.ranges == d.ranges);
-    if !same {
-        return Err(Error::Unsupported(format!(
-            "{}: the reference has a different layout or descriptors than the image; refusing",
-            p.id
-        )));
-    }
-    if let Some(r) = rloc
-        .modules
-        .iter()
-        .find(|r| rloc.compute(reference, p.seed, r) != r.stored)
-    {
-        return Err(Error::Unsupported(format!(
-            "{}: reference module {} does not verify, so it cannot prove base and seed; \
-             refusing",
-            p.id, r.module
+             image; refusing to write ({})",
+            p.id,
+            crate::REFERENCE_VERIFY_ONLY
         )));
     }
     Ok(rewrite(p, &loc, img))
@@ -449,16 +410,6 @@ macro_rules! egs_algo {
             /// Match-first (see the module docs).
             fn correct(&self, image: &mut [u8]) -> Result<Vec<Fix>> {
                 correct_platform(&$platform, image)
-            }
-
-            /// Against the owner's stock read of the same software, every module
-            /// of which must verify (see the module docs).
-            fn correct_with_reference(
-                &self,
-                image: &mut [u8],
-                reference: &[u8],
-            ) -> Result<Vec<Fix>> {
-                correct_platform_with_reference(&$platform, image, reference)
             }
         }
     };
@@ -806,41 +757,24 @@ mod tests {
         assert_eq!(img, before, "nothing written");
     }
 
+    /// Every module stale (or a blank / unrelated image) next to a verifying
+    /// stock read: nothing corrects it, and it is left unchanged.
     #[test]
-    fn reference_correction() {
+    fn stale_blank_or_unrelated_images_are_never_modified() {
         let stock = egs53_image(0x2_02D4, EGS53_A);
+        assert!(Egs53.verify(&stock).unwrap().iter().all(|b| b.ok));
         let mut tuned = stock.clone();
         tuned[0x3_0000] ^= 1;
         tuned[0x9_5000] ^= 1;
-        let fixes = Egs53.correct_with_reference(&mut tuned, &stock).unwrap();
-        assert_eq!(fixes.len(), 2);
-        assert_eq!(fixes[0].offset, 0x2_02D4);
-        assert_eq!(fixes[1].offset, 0x8_E0A4);
-        assert!(Egs53.verify(&tuned).unwrap().iter().all(|b| b.ok));
-        assert_eq!(tuned[0x2_02D6..0x2_02D8], [8, 0], "N untouched");
-        assert_eq!(tuned[0x8_E0A6..0x8_E0A8], [5, 0], "N untouched");
-
-        // A reference with a stale module is refused.
-        let mut broken = stock.clone();
-        broken[0x9_5000] ^= 1;
-        let mut t = stock.clone();
-        t[0x3_0000] ^= 1;
-        let before = t.clone();
-        assert!(Egs53.correct_with_reference(&mut t, &broken).is_err());
-        assert_eq!(t, before);
-
-        // A reference with different descriptors (other module-A header) is refused.
-        let mut a7 = vec![(0x2_0010, 0x2_02CF), (0x2_0400, 0x3_FFFF)];
-        a7.extend_from_slice(&EGS53_A[3..]);
-        let other = egs53_image(0x2_0334, &a7);
-        assert!(Egs53.correct_with_reference(&mut t, &other).is_err());
-        // A reference of another layout (flash-data-only read) is refused.
-        let data = stock[0x2_0000..].to_vec();
-        assert!(Egs53.correct_with_reference(&mut t, &data).is_err());
-        // An unrecognised image is refused even with a good reference.
-        let mut junk = vec![0u8; 0xC_0000];
-        assert!(Egs53.correct_with_reference(&mut junk, &stock).is_err());
-        assert_eq!(t, before);
+        let blank = vec![0u8; stock.len()];
+        let unrelated: Vec<u8> = (0..stock.len()).map(|i| (i * 7 + 3) as u8).collect();
+        for img in [tuned, blank, unrelated] {
+            let mut x = img.clone();
+            let err = Egs53.correct(&mut x).unwrap_err().to_string();
+            assert!(err.contains("refusing"), "{err}");
+            assert!(crate::correct_bad_only(&Egs53, &mut x).is_err());
+            assert_eq!(x, img, "image unchanged");
+        }
     }
 
     /// The owner's own reconstructed images (never committed):

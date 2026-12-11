@@ -320,40 +320,32 @@ mod edc17_like {
 }
 
 #[test]
-fn edc17_compensation_word_inside_a_changed_region_is_carved_out() {
+fn edc17_compensation_word_without_a_library_constant_travels_as_patch_data() {
+    // The outer block has no library constant, so only a reference could
+    // recompute its compensation word, and reference correction is
+    // verify-only. `create` therefore does not carve the word out: it stays
+    // in the patch, and applying the recipe to the same stock read reproduces
+    // the tuned file, which verifies against the target as the reference.
     use edc17_like::*;
     let s = stock();
     let t = tuned(&s);
     let (r, _) = create(&s, &t, &opts()).unwrap();
-    // The compensation dword is a checksum field, not part of any patch.
-    assert_eq!(
-        r.checksum_fields,
-        vec![Range {
-            start: (OUTER.1 - 4) as u64,
-            end: OUTER.1 as u64
-        }]
+    assert!(r.checksum_fields.is_empty(), "{:?}", r.checksum_fields);
+    assert!(
+        r.patches
+            .iter()
+            .any(|p| p.offset < OUTER.1 as u64 && p.offset + p.len() as u64 > (OUTER.1 - 4) as u64),
+        "the compensation word is part of a patch"
     );
-    for p in &r.patches {
-        assert!(
-            p.offset + p.len() as u64 <= (OUTER.1 - 4) as u64 || p.offset >= OUTER.1 as u64,
-            "patch @0x{:X} overlaps the compensation word",
-            p.offset
-        );
-    }
-    assert_eq!(r.patches.len(), 2);
-    assert_eq!((r.patches[1].offset, r.patches[1].len()), (0x2FE0, 0x16));
-    // Context stops at the field (6 bytes, not 8): it is recomputed per target.
-    assert_eq!(r.patches[1].context_after, hex(&s[0x2FF6..0x2FFC]));
 
     let r = Recipe::from_json(&r.to_json()).unwrap();
     let rep = apply(&r, &s, &ApplyOptions::default());
     assert_eq!(rep.refusal, None, "{rep:?}");
     assert_eq!(rep.output.as_deref(), Some(&t[..]));
     assert!(rep.identical_to_recipe_result);
-    assert_eq!(rep.checksum_fixes.len(), 1, "{:?}", rep.checksum_fixes);
+    assert!(rep.checksum_fixes.is_empty(), "{:?}", rep.checksum_fixes);
     let att = rep.attestation.unwrap();
     assert!(att.satisfied, "{}", att.note);
-    assert!(att.note.contains("byte-identical to the reference"));
     assert!(rep.unverified_blocks.is_empty());
 
     // The tuned image is recognised as already carrying the recipe.
@@ -367,34 +359,30 @@ fn edc17_compensation_word_inside_a_changed_region_is_carved_out() {
 }
 
 #[test]
-fn edc17_old_recipe_with_the_word_inside_a_patch_still_corrects() {
-    // A recipe whose patch covers the compensation word (as created before the
-    // carve-out) still yields a correct, attested image: the correction
-    // recomputes the word for the target.
+fn edc17_word_needing_recomputation_is_refused_not_reference_corrected() {
+    // A recipe whose patched bytes leave the outer block off its constant
+    // (here: a wrong compensation word in the patch). Before, apply recomputed
+    // the word from the target as a reference; now reference correction is
+    // verify-only, so the attestation fails and nothing is output.
     use edc17_like::*;
     let s = stock();
     let t = tuned(&s);
     let (mut r, _) = create(&s, &t, &opts()).unwrap();
-    let p = r.patches.pop().unwrap();
-    r.patches.push(Patch {
-        original: format!("{}{}", p.original, hex(&s[0x2FF6..0x3000])),
-        new: format!("{}{}", p.new, hex(&t[0x2FF6..0x3000])),
-        context_after: hex(&s[0x3000..0x3008]),
-        ..p
-    });
-    r.checksum_fields.clear();
-    let excluded: Vec<Range> = r
+    let p = r
         .patches
-        .iter()
-        .map(|p| Range {
-            start: p.offset,
-            end: p.offset + p.len() as u64,
-        })
-        .collect();
-    r.source.unchanged_sha256 = unchanged_hash(&s, &merge_ranges(excluded));
+        .iter_mut()
+        .find(|p| p.offset < OUTER.1 as u64 && p.offset + p.len() as u64 >= OUTER.1 as u64)
+        .expect("patch with the compensation word");
+    let mut new = p.new.clone();
+    let last = new.len() - 2;
+    let flipped = if &new[last..] == "00" { "01" } else { "00" };
+    new.replace_range(last.., flipped);
+    p.new = new;
     let rep = apply(&r, &s, &ApplyOptions::default());
-    assert_eq!(rep.refusal, None, "{rep:?}");
-    assert_eq!(rep.output.as_deref(), Some(&t[..]));
+    let why = rep.refusal.as_deref().expect("refused");
+    assert!(why.contains("attestation not satisfied"), "{why}");
+    assert!(why.contains("verify-only"), "{why}");
+    assert!(rep.output.is_none());
 }
 
 #[test]

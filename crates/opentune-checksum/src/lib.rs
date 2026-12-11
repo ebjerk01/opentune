@@ -192,16 +192,10 @@ pub trait ChecksumAlgo {
     /// Recompute and write correct checksums in place; return what changed.
     fn correct(&self, image: &mut [u8]) -> Result<Vec<Fix>>;
 
-    /// Correct using a known-good **reference image** (e.g. the owner's own
-    /// untouched stock dump) to bootstrap per-block target values that are not
-    /// baked into this library. The default ignores the reference and behaves
-    /// exactly like [`correct`](Self::correct) — correct for algorithms whose
-    /// targets are self-contained in the image (EDC16, PCR2.1, EDC15). EDC17
-    /// overrides it: the VAG per-block constant is firmware-specific, so it is
-    /// recovered from the reference rather than guessed.
-    fn correct_with_reference(&self, image: &mut [u8], _reference: &[u8]) -> Result<Vec<Fix>> {
-        self.correct(image)
-    }
+    // There is deliberately no `correct_with_reference`: reference correction
+    // is verify-only (see [`REFERENCE_VERIFY_ONLY`]). A stock reference can
+    // judge an image (`opentune-attest`'s `attest_image_with_reference`), but
+    // nothing here writes a checksum derived from one.
 
     /// Correct **only the blocks whose stored checksum does not match the
     /// computed one**, leaving every already-correct block byte-for-byte
@@ -228,6 +222,20 @@ pub trait ChecksumAlgo {
         None
     }
 }
+
+/// Why there is no reference *correction*, for error and help text.
+///
+/// A known-good reference (the owner's own untouched stock read) can only
+/// **verify** an image. It is never used to write checksums: nothing checks
+/// that the reference is the same ECU and software as the image, so a valid
+/// reference could "correct" an unrelated image, even a blank one, and the
+/// result would then verify against that same reference.
+pub const REFERENCE_VERIFY_ONLY: &str = "reference correction is verify-only: a stock \
+    reference can check an image (checksum attest --reference) but is never used to \
+    write checksums, because nothing proves the reference is the same ECU and software \
+    as the image (a valid reference could otherwise 'correct' an unrelated or even \
+    blank image). Only algorithms that correct an image from its own bytes write \
+    checksums";
 
 /// Report every checksum-protected block and whether its stored value matches
 /// the computed one, without modifying the image. A thin, intention-revealing
@@ -310,10 +318,12 @@ pub struct AlgoInfo {
     pub name: &'static str,
     /// ECU/checksum family grouping (e.g. `"edc17"`, `"generic"`).
     pub family: &'static str,
-    /// Whether correcting generally needs a known-good **reference image** (the
-    /// owner's own stock dump) to bootstrap a firmware-specific target value.
-    /// Only EDC17's VAG per-block constant needs this when no validated library
-    /// constant is bundled; everything else self-corrects from the image alone.
+    /// Whether an **edited** image generally cannot be corrected from its own
+    /// bytes (a firmware-specific target value, or a layout not yet confirmed on
+    /// a real dump). Such an image can only be verified against the owner's own
+    /// stock read; reference correction is verify-only
+    /// ([`REFERENCE_VERIFY_ONLY`]), so these algorithms never write a checksum
+    /// they cannot derive from the image itself.
     pub needs_reference: bool,
     /// One-line human description, including any id aliases and known caveats.
     pub notes: &'static str,
@@ -351,9 +361,10 @@ pub fn algorithms() -> Vec<AlgoInfo> {
             needs_reference: true,
             notes: "FADECAFE/CAFEAFFE directory of CRC32 blocks. The VAG per-block \
                     target constant is firmware-specific: a validated library \
-                    constant corrects standalone, otherwise pass the owner's stock \
-                    dump (correct_with_reference) to recover it; unknown blocks are \
-                    surfaced but never guessed.",
+                    constant corrects standalone; without one an edited image is not \
+                    corrected (reference correction is verify-only: the owner's stock \
+                    dump can only verify it via attest --reference); unknown blocks \
+                    are surfaced but never guessed.",
         },
         AlgoInfo {
             id: "pcr21",
@@ -403,8 +414,8 @@ pub fn algorithms() -> Vec<AlgoInfo> {
                     BMW dumps (MS43 boot+cal 13/13, MS42 cal 32/32). MS41 (256 KiB) and \
                     MS43's two 32-bit runtime monitor sums are not handled (refused, \
                     never guessed). Standalone correct fixes only a constant-init \
-                    section; a stale cal/program needs the owner's stock dump via \
-                    correct_with_reference.",
+                    section; a stale cal/program is not corrected (reference \
+                    correction is verify-only).",
         },
         AlgoInfo {
             id: "dq250",
@@ -458,8 +469,8 @@ pub fn algorithms() -> Vec<AlgoInfo> {
                     0x190000..=0x1FFD5F, stored big-endian at 0x180244. AES variants \
                     (4M0/8W0) and Gen3 TriCore not claimed. CRC-32 vectors + synthetic \
                     only (no real dump): standalone correct refuses an edited image \
-                    (fixed-offset layout unconfirmed) — correct_with_reference with a \
-                    validating stock dump is required; never guessed.",
+                    (fixed-offset layout unconfirmed) and reference correction is \
+                    verify-only; never guessed.",
         },
         AlgoInfo {
             id: "haldex",
@@ -485,9 +496,10 @@ pub fn algorithms() -> Vec<AlgoInfo> {
                     power-of-two read. Real-image-tested on Continental Sim2K-24x \
                     (Hyundai/Kia), K205x diesel, Ford EMS and EMS3120 stock+tuned \
                     reads; VAG Simos 8/10/12/18 not claimed (no read available). \
-                    Standalone correct needs one header still verifying (single-header \
-                    Ford/EMS3120 reads: pass the stock read as reference) and refuses \
-                    an image whose startup-boot header fails (BMW MSD8x).",
+                    Standalone correct needs one header still verifying (an edited \
+                    single-header Ford/EMS3120 read is refused; reference correction \
+                    is verify-only) and refuses an image whose startup-boot header \
+                    fails (BMW MSD8x).",
         },
         AlgoInfo {
             id: "subaru-tcu-m32r",
@@ -498,8 +510,8 @@ pub fn algorithms() -> Vec<AlgoInfo> {
                     0x8020.. must equal 0x5AA5A55A (balance @0x8020), and the two's \
                     complement of the sum of every word except 0x8000..0x8007 is \
                     stored @0x8000 (copy @0x8004). Synthetic-tested only (FastECU \
-                    port): standalone correct refuses an edited image; pass a \
-                    validating stock dump. A sum-2 low byte of zero is ambiguous \
+                    port): standalone correct refuses an edited image (reference \
+                    correction is verify-only). A sum-2 low byte of zero is ambiguous \
                     upstream: never verified OK and never written.",
         },
         AlgoInfo {
@@ -510,7 +522,8 @@ pub fn algorithms() -> Vec<AlgoInfo> {
             notes: "Big-endian 16-bit word sum over 12 fixed regions \
                     (0x1000..0x80000 minus four gaps) must equal 0x5AA5; balance \
                     @0x7FFF4. Synthetic-tested only (FastECU port): standalone \
-                    correct refuses an edited image; pass a validating stock dump.",
+                    correct refuses an edited image (reference correction is \
+                    verify-only).",
         },
         AlgoInfo {
             id: "subaru-tcu-mh8104",
@@ -520,7 +533,8 @@ pub fn algorithms() -> Vec<AlgoInfo> {
             notes: "Big-endian 32-bit word sum over 0x8000..0x80000 minus 0xFFFA \
                     (FastECU's fixed adjustments) must equal 0x5AA45AAB; balance \
                     @0x81FC. Synthetic-tested only (FastECU port): standalone \
-                    correct refuses an edited image; pass a validating stock dump.",
+                    correct refuses an edited image (reference correction is \
+                    verify-only).",
         },
         AlgoInfo {
             id: "ecm3",
@@ -532,8 +546,7 @@ pub fn algorithms() -> Vec<AlgoInfo> {
                     0x520/0x540) on an extracted Simos 8/10/12/16/18 CAL block, stored \
                     high word first at CAL +0x400 (or +0x438). Synthetic only (no real \
                     Simos image): always Consistent; standalone correct refuses a mismatch \
-                    — correct_with_reference with a verifying stock CAL block of the same \
-                    software is required; full reads refused.",
+                    (reference correction is verify-only); full reads refused.",
         },
         AlgoInfo {
             id: "egs52",
@@ -546,8 +559,8 @@ pub fn algorithms() -> Vec<AlgoInfo> {
                     images (34/34 EGS52+EGS53 modules). 1 MiB image (offset = CPU \
                     address) or a read of just CPU 0x90000..0xFFFFF, accepted only when \
                     every descriptor validates structurally. Match-first: correct writes the \
-                    low 16 bits only while one module still matches; otherwise pass the \
-                    stock read as reference.",
+                    low 16 bits only while one module still matches; otherwise it \
+                    refuses (reference correction is verify-only).",
         },
         AlgoInfo {
             id: "egs53",
@@ -560,7 +573,8 @@ pub fn algorithms() -> Vec<AlgoInfo> {
                     768 KiB image (offset = CPU address) or a read of just CPU \
                     0x20000..0xBFFFF. \
                     Match-first: correct writes the low 16 bits only while one module \
-                    still matches; otherwise pass the stock read as reference.",
+                    still matches; otherwise it refuses (reference correction is \
+                    verify-only).",
         },
     ];
     // CHK-10: append the shipped data-driven configs so a data-defined id is
@@ -822,8 +836,8 @@ mod tests {
             }
         }
         let find = |id: &str| infos.iter().find(|a| a.id == id).copied().unwrap();
-        // Only EDC17 is flagged as reference-needing (the one algo that overrides
-        // correct_with_reference for its firmware-specific constant).
+        // EDC17 is flagged: without a library constant an edited image cannot
+        // be corrected from its own bytes (a reference only verifies it).
         assert!(find("edc17").needs_reference);
         for id in ["crc32-tail", "edc16", "pcr21", "edc15c6", "egs52", "egs53"] {
             assert!(

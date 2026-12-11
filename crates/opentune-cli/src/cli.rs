@@ -1175,20 +1175,23 @@ pub enum ChecksumAction {
         algo: String,
         file: PathBuf,
     },
-    /// Correct checksums in place (writes the file).
+    /// Correct checksums in place (writes the file). Only algorithms that
+    /// correct an image from its own bytes write; with --reference nothing is
+    /// written.
     Fix {
         /// Algorithm id, or `file:PATH[#ID]` for a data-defined algorithm.
         #[arg(long)]
         algo: String,
         file: PathBuf,
-        /// Known-good reference image (your own untouched stock dump) used to
-        /// recover per-block constants the library doesn't ship — needed for
-        /// EDC17 (VAG constants are firmware-specific); ignored by self-contained
-        /// algorithms (edc16/pcr21/edc15c).
+        /// VERIFY-ONLY: check the file against your own untouched stock read
+        /// and report every block; the file is never written. Reference
+        /// correction was removed: nothing proves the reference is the same ECU
+        /// and software, so a valid reference could "correct" an unrelated or
+        /// even blank image. Exits non-zero unless every block verifies.
         #[arg(long)]
         reference: Option<PathBuf>,
         /// Fix only the blocks whose checksum is currently BAD, leaving valid
-        /// blocks byte-for-byte untouched. (Ignored alongside --reference.)
+        /// blocks byte-for-byte untouched. (Not used with --reference.)
         #[arg(long)]
         only_bad: bool,
     },
@@ -1207,8 +1210,8 @@ pub enum ChecksumAction {
         #[arg(long)]
         out: Option<PathBuf>,
         /// Your own untouched stock read of the same ECU. EDC17 blocks without a
-        /// library constant are then judged against it (as `fix --reference`
-        /// corrected them); other algorithms ignore it.
+        /// library constant are then judged against it (verify only, nothing is
+        /// written); other algorithms ignore it.
         #[arg(long)]
         reference: Option<PathBuf>,
     },
