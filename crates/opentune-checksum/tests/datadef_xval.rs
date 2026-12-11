@@ -65,26 +65,15 @@ fn same_status(a: &[BlockStatus], b: &[BlockStatus]) {
     }
 }
 
-/// Verify agrees on `imgs`; correcting `edited` against `stock` writes the
-/// same bytes and reports the same fixes.
-fn agree_with_reference(native: &dyn ChecksumAlgo, data: &DataAlgo, stock: &[u8], edited: &[u8]) {
+/// Verify agrees on the stock and the edited image (including the balance
+/// each would need). Neither corrects the edited image: standalone correction
+/// refuses and reference correction is verify-only.
+fn agree_and_refuse(native: &dyn ChecksumAlgo, data: &DataAlgo, stock: &[u8], edited: &[u8]) {
     for img in [stock, edited] {
         same_status(&native.verify(img).unwrap(), &data.verify(img).unwrap());
     }
-    let (mut a, mut b) = (edited.to_vec(), edited.to_vec());
-    let fa = native.correct_with_reference(&mut a, stock).unwrap();
-    let fb = data.correct_with_reference(&mut b, stock).unwrap();
-    assert!(!fa.is_empty());
-    assert_eq!(a, b, "corrected bytes differ");
-    assert_eq!(
-        fa.iter()
-            .map(|f| (f.name.clone(), f.offset, f.old, f.new))
-            .collect::<Vec<_>>(),
-        fb.iter()
-            .map(|f| (f.name.clone(), f.offset, f.old, f.new))
-            .collect::<Vec<_>>()
-    );
-    assert!(data.verify(&b).unwrap().iter().all(|s| s.ok));
+    assert!(data.verify(stock).unwrap().iter().all(|s| s.ok));
+    assert!(data.verify(edited).unwrap().iter().any(|s| !s.ok));
     // Both refuse to correct the edited image standalone, writing nothing.
     let (mut a, mut b) = (edited.to_vec(), edited.to_vec());
     assert!(native.correct(&mut a).is_err());
@@ -137,7 +126,7 @@ fn subaru_sh7055_descriptor_matches_native() {
         gap[0x2800] ^= 0xFF;
         same_status(&native.verify(&gap).unwrap(), &data.verify(&gap).unwrap());
         assert!(data.verify(&gap).unwrap()[0].ok);
-        agree_with_reference(&*native, &data, &stock, &edited);
+        agree_and_refuse(&*native, &data, &stock, &edited);
     }
 }
 
@@ -167,7 +156,7 @@ fn subaru_mh8104_descriptor_matches_native() {
         let stock = balanced(&*native, raw, 0x81FC, 4);
         let mut edited = stock.clone();
         edited[0x7_0001] = edited[0x7_0001].wrapping_add(1);
-        agree_with_reference(&*native, &data, &stock, &edited);
+        agree_and_refuse(&*native, &data, &stock, &edited);
     }
     // All-zero image: the balance must be the raw target 0x5AA5_5AA5.
     let zero = vec![0u8; LEN];

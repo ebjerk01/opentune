@@ -65,8 +65,8 @@ section (alpha/bench builds) until they are vehicle-tested.
   path as a compiled algorithm, and complements the built-in data-driven
   descriptor-CRC engine (CHK-10, `datadriven`), which covers the in-image
   descriptor walk. Conservative by design: results are consistent-only, a
-  mismatch is corrected only with a validating `--reference` (or a
-  `real-image-tested` descriptor that declares standalone correction), `example`
+  mismatch is corrected only by a `real-image-tested` descriptor that declares
+  standalone correction (a `--reference` only verifies), `example`
   descriptors never write, ambiguous layouts are refused at load time, and
   provenance is mandatory. Attestations made with a descriptor record its
   SHA-256, and the new `opentune checksum recheck` refuses a changed image or
@@ -76,8 +76,8 @@ section (alpha/bench builds) until they are vehicle-tested.
 - **Subaru Denso ECU table checksums as descriptors**
   (`docs/checksum-descriptors/subaru-denso-ecu-tables.json`): SH7055, SH7058,
   SH72531, 1N83M 4M and the SH7058/SH7059/SH72543 diesels, from
-  miikasyvanen/FastECU (GPL-3.0). synthetic-tested only, so every fix needs your
-  own stock read as `--reference`.
+  miikasyvanen/FastECU (GPL-3.0). synthetic-tested only, so they never correct
+  an image; your own stock read can verify one with `--reference`.
 - **Research notes for the CHK-11 / CHK-12 checksum leads**
   (`docs/research/checksum-leads-chk11-chk12.md`): Volvo TF80-SC / AW55 have no
   licence-compatible source (own black-box analysis is the clean path); the
@@ -89,6 +89,26 @@ section (alpha/bench builds) until they are vehicle-tested.
   run against a real gateway.
 
 ### Removed
+- **Reference correction is now verify-only.** `checksum fix --reference`
+  and the library's `ChecksumAlgo::correct_with_reference` used to write
+  checksums derived from a stock reference (EDC17's firmware constant, ZF 8HP,
+  Haldex, MS4x, the Subaru TCUs, ECM3, EGS52/53, Simos CRC headers,
+  crc32-tail, CRC-CCITT, data-driven and descriptor checksums). Nothing checked
+  that the reference was the same ECU and software as the image, so a valid
+  stock reference could "correct" an unrelated image, even a blank 512 KiB
+  one, which then verified against that same reference. The trait method (and
+  `ecm3::correct_with_asw1_and_reference`) is removed; `fix --reference` now
+  only verifies the file against the reference, prints every block and writes
+  nothing (non-zero exit unless every block verifies), and the refusals say
+  why (`opentune_checksum::REFERENCE_VERIFY_ONLY`). Standalone correction with
+  proven algorithms (EDC16, EDC17 library constants, PCR2.1, EDC15, ME7, DQ
+  TCUs, match-first engines) is unchanged. Recipe `apply` now corrects
+  standalone only and attests against the target as before; `create` finds
+  checksum fields with the standalone correction, so a field only a reference
+  could recompute (an EDC17 block without a library constant) travels as patch
+  data. Edited images of reference-gated families (EDC17 without a library
+  constant, ZF 8HP, Subaru TCUs, MS4x cal, ECM3, `with-reference`
+  descriptors) can no longer be corrected by OpenTune.
 - **The Tauri desktop app (`desktop/`).** The native egui/wgpu app (`native/`)
   is now the only desktop frontend; v0.8.0 was the last release with Tauri
   bundles. Installed Tauri AppImages already moved to the native app with the

@@ -58,8 +58,7 @@
 //!   is **unverifiable**: `verify` reports both sum-2 blocks as not OK whatever
 //!   is stored (the computed column shows the candidate the stored field
 //!   matches, else the true negation), so such an image can never pass a
-//!   checksum attestation, and `correct` / `correct_with_reference` refuse it
-//!   and write nothing. FastECU writes the sum-2 value to `0x8000` **and** `0x8004`
+//!   checksum attestation, and `correct` refuses it and writes nothing. FastECU writes the sum-2 value to `0x8000` **and** `0x8004`
 //!   (it reads only `0x8000`), so the copy at `0x8004` is reported as its own
 //!   block.
 //! * **SH7055.** The region table is `(start, length)` with the length in
@@ -89,19 +88,14 @@
 //!   validates and otherwise **refuses**. A mismatch at a fixed offset is
 //!   ambiguous: it could be an edited image or a different firmware/layout, and
 //!   writing a balance word on a guess could brick the unit.
-//! * [`correct_with_reference`](ChecksumAlgo::correct_with_reference) corrects
-//!   an edited image only when the owner's known-good stock dump is
-//!   **exactly 512 KiB and validates in full** with the same algorithm. That
-//!   proves the offsets and targets for that firmware. Only then are the
-//!   balance/sum fields rewritten. The M32R zero-low-byte case is refused even
-//!   with a reference (see above), and nothing is written on any refusal.
-//!
-//! **Limitation: the reference proves the layout, not the target's identity.**
-//! The gate checks the target's size and that the reference validates; it
-//! cannot tell an edit of the same software from a read of another unit, other
-//! firmware or a blank image. Pass only the untouched stock read of the same
-//! unit the target was edited from. A target/reference identity check is an
-//! open item (Codex review 2026-11-23).
+//! * There is **no reference correction** (it is verify-only,
+//!   [`crate::REFERENCE_VERIFY_ONLY`]). It used to rewrite the balance/sum
+//!   fields of an edited image once a validating 512 KiB stock dump was given,
+//!   but a reference proves the layout, not the target's identity: it could
+//!   not tell an edit of the same software from a read of another unit, other
+//!   firmware or a blank image (Codex review 2026-11-23). A stock dump can
+//!   still be compared with `checksum verify` / `attest`; nothing is written
+//!   from it.
 //!
 //! A value that cannot be computed is never guessed.
 use crate::{
@@ -153,17 +147,9 @@ fn wrong_size(id: &str, len: usize) -> Error {
 
 fn standalone_refusal(id: &str) -> Error {
     Error::Unsupported(format!(
-        "{id}: checksum does not match and no reference was given. The fixed-offset layout \
-         is unconfirmed (no real dump on hand), so no balance word is written. Pass the \
-         owner's known-good stock dump via correct_with_reference (see crate::subaru_tcu docs)"
-    ))
-}
-
-fn bad_reference(id: &str) -> Error {
-    Error::Unsupported(format!(
-        "{id}: the reference image is not a full 512 KiB read that validates in full with \
-         this algorithm. The layout cannot be confirmed, so nothing is corrected (see \
-         crate::subaru_tcu docs)"
+        "{id}: checksum does not match. The fixed-offset layout is unconfirmed (no real \
+         dump on hand), so no balance word is written ({}; see crate::subaru_tcu docs)",
+        crate::REFERENCE_VERIFY_ONLY
     ))
 }
 
@@ -198,31 +184,6 @@ fn correct_standalone(algo: &dyn ChecksumAlgo, image: &[u8]) -> Result<Vec<Fix>>
         Ok(Vec::new())
     } else {
         Err(standalone_refusal(algo.id()))
-    }
-}
-
-/// Reference/size gate shared by the three `correct_with_reference` impls.
-fn check_reference(algo: &dyn ChecksumAlgo, image: &[u8], reference: &[u8]) -> Result<()> {
-    if image.len() != IMAGE_LEN {
-        return Err(wrong_size(algo.id(), image.len()));
-    }
-    if reference.len() != IMAGE_LEN || !validates(algo, reference) {
-        return Err(bad_reference(algo.id()));
-    }
-    Ok(())
-}
-
-/// Write a big-endian 32-bit field if it differs, recording the [`Fix`].
-fn set_be32(img: &mut [u8], off: usize, new: u32, name: &str, fixes: &mut Vec<Fix>) {
-    let old = be32(img, off);
-    if old != new {
-        img[off..off + 4].copy_from_slice(&new.to_be_bytes());
-        fixes.push(Fix {
-            name: name.into(),
-            offset: off as u32,
-            old: old as u64,
-            new: new as u64,
-        });
     }
 }
 
@@ -278,8 +239,8 @@ fn m32r_sum2_expect(sum2: u32) -> M32rSum2Expect {
 /// flash methods): sum 1 with a balance word at `0x8020` → `0x5AA5_A55A`, and
 /// the two's complement of sum 2 stored at `0x8000` (copy at `0x8004`).
 ///
-/// Synthetic-tested only. Standalone correct refuses a mismatch; correct with a
-/// validating stock reference; a zero low byte in sum 2 is unverifiable: never
+/// Synthetic-tested only. Standalone correct refuses a mismatch (reference
+/// correction is verify-only); a zero low byte in sum 2 is unverifiable: never
 /// reported OK and never corrected (see the [module docs](self)).
 pub struct SubaruTcuM32r;
 
@@ -360,43 +321,6 @@ impl ChecksumAlgo for SubaruTcuM32r {
     fn correct(&self, image: &mut [u8]) -> Result<Vec<Fix>> {
         correct_standalone(self, image)
     }
-
-    /// Correct after a validating stock reference confirms the layout. Order
-    /// matters: the sum-1 balance (which sum 2 covers) is settled first, then
-    /// sum 2 is taken and both of its fields written. All-or-nothing: on a
-    /// refusal the image is left untouched.
-    fn correct_with_reference(&self, image: &mut [u8], reference: &[u8]) -> Result<Vec<Fix>> {
-        check_reference(self, image, reference)?;
-        let mut work = image.to_vec();
-        let mut fixes = Vec::new();
-
-        let sum1 = m32r_sum1(&work);
-        let bal = be32(&work, M32R_BAL1_OFF).wrapping_add(M32R_SUM1_TARGET.wrapping_sub(sum1));
-        set_be32(&mut work, M32R_BAL1_OFF, bal, "m32r-sum1", &mut fixes);
-
-        let expected = match m32r_sum2_expect(m32r_sum2(&work)) {
-            M32rSum2Expect::Exact(e) => e,
-            M32rSum2Expect::Ambiguous { negation, upstream } => {
-                return Err(Error::Unsupported(format!(
-                    "subaru-tcu-m32r: the corrected sum 2 has a zero low byte, so the \
-                     stored field is ambiguous ({negation:#010X} true negation vs \
-                     {upstream:#010X} FastECU's carry-less bytewise form) and no real \
-                     dump shows which one the TCU checks. Refusing to write \
-                     (see crate::subaru_tcu docs)"
-                )));
-            }
-        };
-        set_be32(&mut work, M32R_SUM2_OFF, expected, "m32r-sum2", &mut fixes);
-        set_be32(
-            &mut work,
-            M32R_SUM2_COPY_OFF,
-            expected,
-            "m32r-sum2-copy",
-            &mut fixes,
-        );
-        image.copy_from_slice(&work);
-        Ok(fixes)
-    }
 }
 
 // ---------------------------------------------------------------------------
@@ -433,8 +357,8 @@ fn sh7055_sum(img: &[u8]) -> u16 {
 /// **Subaru Denso SH7055** automatic TCU (512 KiB): 16-bit big-endian word
 /// sum over 12 fixed regions must equal `0x5AA5`; balance word at `0x7_FFF4`.
 ///
-/// Synthetic-tested only. Standalone correct refuses a mismatch; correct with a
-/// validating stock reference (see the [module docs](self)).
+/// Synthetic-tested only. Standalone correct refuses a mismatch (reference
+/// correction is verify-only; see the [module docs](self)).
 pub struct SubaruTcuSh7055;
 
 impl ChecksumAlgo for SubaruTcuSh7055 {
@@ -475,26 +399,6 @@ impl ChecksumAlgo for SubaruTcuSh7055 {
     fn correct(&self, image: &mut [u8]) -> Result<Vec<Fix>> {
         correct_standalone(self, image)
     }
-
-    /// Rewrite the balance word after a validating stock reference confirms
-    /// the layout.
-    fn correct_with_reference(&self, image: &mut [u8], reference: &[u8]) -> Result<Vec<Fix>> {
-        check_reference(self, image, reference)?;
-        let sum = sh7055_sum(image);
-        let old = be16(image, SH7055_BAL_OFF);
-        let new = old.wrapping_add(SH7055_TARGET.wrapping_sub(sum));
-        let mut fixes = Vec::new();
-        if new != old {
-            image[SH7055_BAL_OFF..SH7055_BAL_OFF + 2].copy_from_slice(&new.to_be_bytes());
-            fixes.push(Fix {
-                name: "sh7055-sum16".into(),
-                offset: SH7055_BAL_OFF as u32,
-                old: old as u64,
-                new: new as u64,
-            });
-        }
-        Ok(fixes)
-    }
 }
 
 // ---------------------------------------------------------------------------
@@ -523,8 +427,8 @@ fn mh8104_checksum(img: &[u8]) -> u32 {
 /// CVT): 32-bit big-endian word sum over `[0x8000, 0x8_0000)` with fixed
 /// adjustments must equal `0x5AA4_5AAB`; balance word at `0x81FC`.
 ///
-/// Synthetic-tested only. Standalone correct refuses a mismatch; correct with a
-/// validating stock reference (see the [module docs](self)).
+/// Synthetic-tested only. Standalone correct refuses a mismatch (reference
+/// correction is verify-only; see the [module docs](self)).
 pub struct SubaruTcuMh8104;
 
 impl ChecksumAlgo for SubaruTcuMh8104 {
@@ -562,17 +466,6 @@ impl ChecksumAlgo for SubaruTcuMh8104 {
     /// No-op when the image validates; otherwise refuses (see the module docs).
     fn correct(&self, image: &mut [u8]) -> Result<Vec<Fix>> {
         correct_standalone(self, image)
-    }
-
-    /// Rewrite the balance word after a validating stock reference confirms
-    /// the layout.
-    fn correct_with_reference(&self, image: &mut [u8], reference: &[u8]) -> Result<Vec<Fix>> {
-        check_reference(self, image, reference)?;
-        let c = mh8104_checksum(image);
-        let new = be32(image, MH8104_BAL_OFF).wrapping_add(MH8104_TARGET.wrapping_sub(c));
-        let mut fixes = Vec::new();
-        set_be32(image, MH8104_BAL_OFF, new, "mh8104-sum32", &mut fixes);
-        Ok(fixes)
     }
 }
 
@@ -648,10 +541,6 @@ mod tests {
                     "{} {len:#X}",
                     algo.id()
                 );
-                let good_ref = vec![0u8; IMAGE_LEN]; // validity irrelevant: target size refused first
-                assert!(is_unsupported(
-                    algo.correct_with_reference(&mut img, &good_ref)
-                ));
                 assert_eq!(img, vec![0u8; len], "nothing written");
             }
         }
@@ -780,7 +669,7 @@ mod tests {
     }
 
     #[test]
-    fn m32r_edit_refused_standalone_fixed_with_reference() {
+    fn m32r_edit_refused_and_never_corrected_from_a_reference() {
         let algo = SubaruTcuM32r;
         let stock = m32r_stock();
         let mut edited = stock.clone();
@@ -793,23 +682,16 @@ mod tests {
         let b = algo.verify(&edited).unwrap();
         assert!(!block(&b, "m32r-sum1").ok && !block(&b, "m32r-sum2").ok);
 
-        let fixes = algo.correct_with_reference(&mut edited, &stock).unwrap();
-        // The balance absorbs the edit exactly. Sum 2 covers both the edited
-        // word and the balance, whose changes cancel, so sum 2 returns to its
-        // stock value and the sum-2 fields need no rewrite.
-        let names: Vec<_> = fixes.iter().map(|f| f.name.as_str()).collect();
-        assert_eq!(names, ["m32r-sum1"]);
-        assert_eq!(fixes[0].offset, 0x8020);
+        // The required balance absorbs the edit exactly; nothing writes it
+        // (reference correction is verify-only).
         assert_eq!(
-            fixes[0].new as u32,
-            (fixes[0].old as u32).wrapping_sub(0x0010_0000)
+            block(&b, "m32r-sum1").computed as u32,
+            be32(&stock, 0x8020).wrapping_sub(0x0010_0000)
         );
-        assert!(all_ok(&algo, &edited));
-        assert!(algo
-            .correct_with_reference(&mut edited.clone(), &stock)
-            .unwrap()
-            .is_empty());
-        assert_eq!(edited[..0x8020], stock[..0x8020]);
+        let msg = algo.correct(&mut edited).unwrap_err().to_string();
+        assert!(msg.contains("verify-only"), "{msg}");
+        assert_eq!(edited, before);
+        assert!(all_ok(&algo, &stock));
     }
 
     #[test]
@@ -818,11 +700,12 @@ mod tests {
         let stock = m32r_stock();
         let mut edited = stock.clone();
         edited[0x10] ^= 0x40;
-        let fixes = algo.correct_with_reference(&mut edited, &stock).unwrap();
-        let names: Vec<_> = fixes.iter().map(|f| f.name.as_str()).collect();
-        assert_eq!(names, ["m32r-sum2", "m32r-sum2-copy"]);
+        // 0x10 lies outside sum 1 (0x8020..) but inside sum 2: only the sum-2
+        // fields go stale; the balance stays valid.
+        let b = algo.verify(&edited).unwrap();
+        assert!(block(&b, "m32r-sum1").ok);
+        assert!(!block(&b, "m32r-sum2").ok && !block(&b, "m32r-sum2-copy").ok);
         assert_eq!(be32(&edited, 0x8020), be32(&stock, 0x8020));
-        assert!(all_ok(&algo, &edited));
     }
 
     /// Zero image whose sum 2 (after sealing sum 1) has a zero low byte:
@@ -861,29 +744,15 @@ mod tests {
             let mut t = img.clone();
             assert!(is_unsupported(algo.correct(&mut t)));
             assert_eq!(t, before, "standalone refusal writes nothing");
-            let mut t = img.clone();
-            assert!(is_unsupported(
-                algo.correct_with_reference(&mut t, &m32r_stock())
-            ));
-            assert_eq!(t, before, "reference refusal writes nothing");
-            // Nor can such an image serve as the reference for another.
-            let mut e = m32r_stock();
-            e[0x9000] ^= 1;
-            let e_before = e.clone();
-            assert!(is_unsupported(algo.correct_with_reference(&mut e, &img)));
-            assert_eq!(e, e_before);
         }
 
-        // Neither candidate stored: verify flags it, and even with a valid
-        // reference nothing is written (the value can't be confirmed).
+        // Neither candidate stored: verify flags it, nothing is written.
         let mut img = m32r_low_byte_zero_base();
         put32(&mut img, 0x8000, 0x1111_1111);
         put32(&mut img, 0x8004, 0x1111_1111);
         assert!(!all_ok(&algo, &img));
         let before = img.clone();
-        assert!(is_unsupported(
-            algo.correct_with_reference(&mut img, &m32r_stock())
-        ));
+        assert!(is_unsupported(algo.correct(&mut img)));
         assert_eq!(img, before);
 
         // Candidates split across the two copies → also refused.
@@ -891,48 +760,7 @@ mod tests {
         put32(&mut img, 0x8000, 0xA55A_5A00);
         put32(&mut img, 0x8004, 0xA55A_5900);
         assert!(!all_ok(&algo, &img));
-        assert!(is_unsupported(
-            algo.correct_with_reference(&mut img, &m32r_stock())
-        ));
-    }
-
-    #[test]
-    fn m32r_edit_landing_on_zero_low_byte_is_refused_atomically() {
-        let algo = SubaruTcuM32r;
-        // Ambiguous base with stale sum-2 fields plus a sum-1 edit: the balance
-        // would absorb the edit (sum 2 unchanged, low byte still zero), but the
-        // sum-2 fields can't be settled → refuse, and the balance must NOT have
-        // been half-written.
-        let mut img = m32r_low_byte_zero_base();
-        put32(&mut img, 0x8000, 0x2222_2222);
-        put32(&mut img, 0x8004, 0x2222_2222);
-        img[0x9002] = 0x55;
-        let before = img.clone();
-        assert!(is_unsupported(
-            algo.correct_with_reference(&mut img, &m32r_stock())
-        ));
-        assert_eq!(img, before, "all-or-nothing");
-    }
-
-    #[test]
-    fn m32r_bad_reference_refused() {
-        let algo = SubaruTcuM32r;
-        let stock = m32r_stock();
-        let mut target = stock.clone();
-        target[0x9000] ^= 1;
-        for corrupt in [0x8020usize, 0x8000, 0x8004, 0x10] {
-            let mut bad = stock.clone();
-            bad[corrupt] ^= 0x80;
-            let before = target.clone();
-            assert!(
-                is_unsupported(algo.correct_with_reference(&mut target, &bad)),
-                "{corrupt:#X}"
-            );
-            assert_eq!(target, before);
-        }
-        assert!(is_unsupported(
-            algo.correct_with_reference(&mut target, &stock[..0x4_0000])
-        ));
+        assert!(is_unsupported(algo.correct(&mut img)));
     }
 
     // ---- SH7055 ----------------------------------------------------------
@@ -1032,7 +860,7 @@ mod tests {
     }
 
     #[test]
-    fn sh7055_edit_refused_standalone_fixed_with_reference() {
+    fn sh7055_edit_refused_and_never_corrected_from_a_reference() {
         let algo = SubaruTcuSh7055;
         let stock = sh7055_stock();
         let mut edited = stock.clone();
@@ -1040,23 +868,11 @@ mod tests {
         let before = edited.clone();
         assert!(is_unsupported(algo.correct(&mut edited)));
         assert_eq!(edited, before);
-        let fixes = algo.correct_with_reference(&mut edited, &stock).unwrap();
-        assert_eq!(fixes.len(), 1);
-        assert_eq!(fixes[0].name, "sh7055-sum16");
-        assert_eq!(fixes[0].offset, 0x7_FFF4);
-        assert_eq!(fixes[0].new as u16, (fixes[0].old as u16).wrapping_sub(3));
-        assert!(all_ok(&algo, &edited));
-        assert!(algo
-            .correct_with_reference(&mut edited.clone(), &stock)
-            .unwrap()
-            .is_empty());
-
-        // A reference that doesn't validate can't confirm the layout.
-        let mut bad = stock.clone();
-        bad[0x7_FFF5] ^= 1;
-        let mut t = before.clone();
-        assert!(is_unsupported(algo.correct_with_reference(&mut t, &bad)));
-        assert_eq!(t, before);
+        // Verify reports the balance that would settle it; nothing writes it.
+        let b = algo.verify(&edited).unwrap();
+        assert!(!b[0].ok);
+        assert_eq!(b[0].computed as u16, (b[0].stored as u16).wrapping_sub(3));
+        assert!(all_ok(&algo, &stock));
     }
 
     // ---- MH8104 ----------------------------------------------------------
@@ -1123,7 +939,7 @@ mod tests {
     }
 
     #[test]
-    fn mh8104_edit_refused_standalone_fixed_with_reference() {
+    fn mh8104_edit_refused_and_never_corrected_from_a_reference() {
         let algo = SubaruTcuMh8104;
         let stock = mh8104_stock();
         let mut edited = stock.clone();
@@ -1131,37 +947,41 @@ mod tests {
         let before = edited.clone();
         assert!(is_unsupported(algo.correct(&mut edited)));
         assert_eq!(edited, before);
-        let fixes = algo.correct_with_reference(&mut edited, &stock).unwrap();
-        assert_eq!(fixes.len(), 1);
-        assert_eq!(fixes[0].name, "mh8104-sum32");
-        assert_eq!(fixes[0].offset, 0x81FC);
-        assert!(all_ok(&algo, &edited));
-        assert!(algo
-            .correct_with_reference(&mut edited.clone(), &stock)
-            .unwrap()
-            .is_empty());
+        assert!(!all_ok(&algo, &edited));
+        assert!(all_ok(&algo, &stock));
+    }
 
-        let mut bad = stock.clone();
-        bad[0x9000] ^= 1;
-        let mut t = before.clone();
-        assert!(is_unsupported(algo.correct_with_reference(&mut t, &bad)));
-        assert_eq!(t, before);
+    /// A blank or unrelated 512 KiB image next to a validating stock read of
+    /// the same scheme: nothing corrects it, and it is left unchanged.
+    #[test]
+    fn blank_or_unrelated_image_is_never_modified() {
+        let cases: [(&dyn ChecksumAlgo, Vec<u8>); 3] = [
+            (&SubaruTcuM32r, m32r_stock()),
+            (&SubaruTcuSh7055, sh7055_stock()),
+            (&SubaruTcuMh8104, mh8104_stock()),
+        ];
+        for (algo, stock) in cases {
+            assert!(all_ok(algo, &stock), "{}", algo.id());
+            let blank = vec![0u8; IMAGE_LEN];
+            let unrelated: Vec<u8> = (0..IMAGE_LEN).map(|i| (i * 7 + 3) as u8).collect();
+            for img in [blank, unrelated] {
+                let mut x = img.clone();
+                assert!(is_unsupported(algo.correct(&mut x)), "{}", algo.id());
+                assert!(is_unsupported(crate::correct_bad_only(algo, &mut x)));
+                assert!(!all_ok(algo, &x));
+                assert_eq!(x, img, "{}: image unchanged", algo.id());
+            }
+        }
     }
 
     #[test]
-    fn references_are_not_interchangeable() {
-        // A stock image sealed for one scheme does not validate as another, so
-        // it cannot serve as the other's reference.
+    fn stock_images_are_not_interchangeable() {
+        // A stock image sealed for one scheme does not validate as another.
         let m = m32r_stock();
         let s = sh7055_stock();
         let x = mh8104_stock();
         assert!(!all_ok(&SubaruTcuSh7055, &m));
         assert!(!all_ok(&SubaruTcuMh8104, &s));
         assert!(!all_ok(&SubaruTcuM32r, &x));
-        let mut t = s.clone();
-        t[0x4000] ^= 1;
-        assert!(is_unsupported(
-            SubaruTcuSh7055.correct_with_reference(&mut t, &m)
-        ));
     }
 }

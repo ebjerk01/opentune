@@ -73,10 +73,9 @@
 //!   **constant-init** (code/boot) section, and otherwise **refuses**
 //!   ([`Error::Unsupported`]): a stale cal/program section's init is the firmware
 //!   ID word, which a stale stored CRC cannot disambiguate — so it is never
-//!   guessed. Pass the owner's untouched stock dump to
-//!   [`correct_with_reference`](ChecksumAlgo::correct_with_reference): the true
-//!   per-section init is recovered from the reference (which verifies) and used
-//!   to recompute every stale section. Hence `needs_reference` is set for `ms4x`.
+//!   guessed. A stock dump does not change that: reference correction is
+//!   verify-only ([`crate::REFERENCE_VERIFY_ONLY`]), so a stale cal/program
+//!   section is never corrected. Hence `needs_reference` is set for `ms4x`.
 
 use crate::{
     crc16_arc_seeded, BlockReport, BlockStatus, ChecksumAlgo, ChecksumKind, Fix, Recognition,
@@ -282,13 +281,6 @@ fn resolve_init(img: &[u8], desc: &Descriptor, init: Init) -> Option<u16> {
     }
 }
 
-/// Recover the firmware init of a section from a known-good image where the
-/// section verifies (used with a stock reference). Unlike [`resolve_init`] this
-/// takes the stored CRC the reference actually carries.
-fn recover_init(img: &[u8], desc: &Descriptor, init: Init) -> Option<u16> {
-    resolve_init(img, desc, init)
-}
-
 /// The recognised family for `img`, or `None` (refuse) when the image is not a
 /// 512 KiB MS42/MS43 with a well-formed slot layout.
 fn family(img: &[u8]) -> Option<&'static Family> {
@@ -397,9 +389,9 @@ impl ChecksumAlgo for Ms4x {
         if secs.iter().any(|s| !s.status.ok && !s.const_init) {
             return Err(Error::Unsupported(format!(
                 "ms4x ({}): a calibration/program CRC is stale and its firmware init \
-                 cannot be recovered from the image alone; pass the owner's stock dump \
-                 to correct_with_reference",
-                fam.id
+                 cannot be recovered from the image alone; refusing ({})",
+                fam.id,
+                crate::REFERENCE_VERIFY_ONLY
             )));
         }
         let mut fixes = Vec::new();
@@ -416,47 +408,6 @@ impl ChecksumAlgo for Ms4x {
                     name: s.status.name.clone(),
                     offset: s.slot as u32,
                     old: s.status.stored,
-                    new: new as u64,
-                });
-            }
-        }
-        Ok(fixes)
-    }
-
-    fn correct_with_reference(&self, image: &mut [u8], reference: &[u8]) -> Result<Vec<Fix>> {
-        let fam = family(image)
-            .ok_or_else(|| Error::Unsupported("ms4x: not a recognised MS42/MS43 image".into()))?;
-        let ref_fam = family(reference).ok_or_else(|| {
-            Error::Unsupported("ms4x: reference is not a recognised MS42/MS43 image".into())
-        })?;
-        if fam.id != ref_fam.id {
-            return Err(Error::Unsupported(format!(
-                "ms4x: reference is {} but image is {}",
-                ref_fam.id, fam.id
-            )));
-        }
-        let mut fixes = Vec::new();
-        for sec in fam.sections {
-            let (Some(desc), Some(ref_desc)) = (
-                parse(image, sec.slot, sec.mem_base),
-                parse(reference, sec.slot, sec.mem_base),
-            ) else {
-                continue;
-            };
-            // Recover this section's firmware init from the reference (genuine
-            // stock, so it verifies). If the reference itself does not verify
-            // the section (e.g. a program CRC seeded from a non-ASCII field),
-            // its init is unknown — skip it rather than guess.
-            let Some(init) = recover_init(reference, &ref_desc, sec.init) else {
-                continue;
-            };
-            let new = crc_blocks(image, &desc.blocks, init);
-            if new != desc.stored {
-                image[sec.slot..sec.slot + 2].copy_from_slice(&new.to_le_bytes());
-                fixes.push(Fix {
-                    name: sec.name.to_string(),
-                    offset: sec.slot as u32,
-                    old: desc.stored as u64,
                     new: new as u64,
                 });
             }
@@ -539,20 +490,35 @@ mod tests {
     }
 
     #[test]
-    fn edited_cal_refuses_standalone_but_fixes_with_reference() {
+    fn edited_cal_is_refused_and_never_corrected_from_a_reference() {
         let stock = synth_ms42();
         let mut tuned = stock.clone();
         // edit a calibration byte -> cal CRC goes stale
         tuned[0x48123] ^= 0xFF;
         let algo = Ms4x;
-        // the cal section is now stale and its init is window-derived: standalone refuses
-        assert!(algo.correct(&mut tuned.clone()).is_err());
-        // with the stock reference, the cal CRC is recomputed and the image verifies
-        let fixes = algo.correct_with_reference(&mut tuned, &stock).unwrap();
-        assert_eq!(fixes.len(), 1, "only the cal CRC changed");
-        assert_eq!(fixes[0].name, "calibration");
-        let rep = algo.verify_report(&tuned, Representation::Unknown).unwrap();
-        assert!(rep.iter().all(|r| r.is_supported()), "verifies after fix");
+        // the cal section is now stale and its init is window-derived: standalone
+        // refuses, and the stock dump cannot correct it (verify-only)
+        let before = tuned.clone();
+        let msg = algo.correct(&mut tuned).unwrap_err().to_string();
+        assert!(msg.contains("verify-only"), "{msg}");
+        assert_eq!(tuned, before);
+        let rep = algo.verify_report(&stock, Representation::Unknown).unwrap();
+        assert!(rep.iter().all(|r| r.is_supported()), "stock verifies");
+    }
+
+    /// A blank or unrelated 512 KiB image next to a verifying stock dump:
+    /// nothing corrects it, and it is left unchanged.
+    #[test]
+    fn blank_or_unrelated_image_is_never_modified() {
+        let algo = Ms4x;
+        let blank = vec![0u8; IMAGE_LEN];
+        let unrelated: Vec<u8> = (0..IMAGE_LEN).map(|i| (i * 7 + 3) as u8).collect();
+        for img in [blank, unrelated] {
+            let mut x = img.clone();
+            assert!(algo.correct(&mut x).is_err());
+            assert!(crate::correct_bad_only(&algo, &mut x).is_err());
+            assert_eq!(x, img, "image unchanged");
+        }
     }
 
     #[test]
@@ -560,10 +526,6 @@ mod tests {
         let img = synth_ms42();
         let algo = Ms4x;
         assert!(algo.correct(&mut img.clone()).unwrap().is_empty());
-        assert!(algo
-            .correct_with_reference(&mut img.clone(), &img)
-            .unwrap()
-            .is_empty());
     }
 
     /// Fixture test over the owner's own BMW library dumps (never committed):
@@ -617,32 +579,14 @@ mod tests {
                 other_total += 1;
                 other_ok += usize::from(r.is_supported());
             }
-            // Real-image reference round-trip: a calibration edit goes stale, is
-            // refused standalone, and is restored byte-for-byte via the stock
-            // reference (recovering the firmware init).
+            // A calibration edit goes stale and is refused standalone (never
+            // corrected: reference correction is verify-only).
             let cal_block = cal.status.region.address as usize;
             let mut edited = img.clone();
             edited[cal_block + 0x40] ^= 0xFF;
             assert!(
                 algo.correct(&mut edited.clone()).is_err(),
                 "{}: stale cal must be refused standalone",
-                path.display()
-            );
-            let fixes = algo.correct_with_reference(&mut edited, &img).unwrap();
-            assert!(
-                fixes.iter().any(|f| f.name == "calibration"),
-                "{}: reference correction must rewrite the cal CRC",
-                path.display()
-            );
-            let after = algo
-                .verify_report(&edited, Representation::Unknown)
-                .unwrap();
-            assert!(
-                after
-                    .iter()
-                    .find(|r| r.status.name == "calibration")
-                    .is_some_and(|r| r.is_supported()),
-                "{}: cal must verify after reference correction",
                 path.display()
             );
         }

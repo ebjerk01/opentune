@@ -41,9 +41,8 @@
 //!   module already matches, and then only the stored-CRC field bits of stale
 //!   modules (the range count is never touched). Otherwise it refuses. A
 //!   config that sets `needs-reference` (its seed is not known standalone) is
-//!   corrected only through
-//!   [`correct_with_reference`](ChecksumAlgo::correct_with_reference) against a
-//!   fully-verifying stock read with the same layout and descriptors.
+//!   never corrected: reference correction is verify-only
+//!   ([`crate::REFERENCE_VERIFY_ONLY`]).
 //!
 //! # Provenance
 //!
@@ -546,8 +545,9 @@ fn correct_standalone(cfg: &DataDrivenConfig, img: &mut [u8]) -> Result<Vec<Fix>
     if cfg.needs_reference {
         return Err(Error::Unsupported(format!(
             "{}: this family's seed is firmware-specific and not known standalone; \
-             correct against your own untouched stock read (correct_with_reference)",
-            cfg.id
+             refusing ({})",
+            cfg.id,
+            crate::REFERENCE_VERIFY_ONLY
         )));
     }
     let any_match = loc
@@ -557,42 +557,9 @@ fn correct_standalone(cfg: &DataDrivenConfig, img: &mut [u8]) -> Result<Vec<Fix>
     if !any_match {
         return Err(Error::Unsupported(format!(
             "{}: no module's stored CRC matches, so base and seed are unproven on this \
-             image; refusing to write (correct against your own untouched stock read)",
-            cfg.id
-        )));
-    }
-    Ok(rewrite(cfg, &loc, img))
-}
-
-fn correct_reference(cfg: &DataDrivenConfig, img: &mut [u8], reference: &[u8]) -> Result<Vec<Fix>> {
-    let loc = locate(cfg, img).ok_or_else(|| not_recognised(cfg))?;
-    let Some(rloc) = locate(cfg, reference) else {
-        return Err(Error::Unsupported(format!(
-            "{}: the reference does not validate structurally; refusing",
-            cfg.id
-        )));
-    };
-    let same = rloc.layout == loc.layout
-        && rloc.modules.len() == loc.modules.len()
-        && rloc
-            .modules
-            .iter()
-            .zip(&loc.modules)
-            .all(|(r, d)| r.module == d.module && r.header == d.header && r.ranges == d.ranges);
-    if !same {
-        return Err(Error::Unsupported(format!(
-            "{}: the reference has a different layout or descriptors than the image; refusing",
-            cfg.id
-        )));
-    }
-    if let Some(r) = rloc
-        .modules
-        .iter()
-        .find(|r| compute(cfg, &rloc, reference, r) != r.stored)
-    {
-        return Err(Error::Unsupported(format!(
-            "{}: reference module {} does not verify, so it cannot prove base and seed; refusing",
-            cfg.id, r.module
+             image; refusing to write ({})",
+            cfg.id,
+            crate::REFERENCE_VERIFY_ONLY
         )));
     }
     Ok(rewrite(cfg, &loc, img))
@@ -659,10 +626,6 @@ impl ChecksumAlgo for DataDrivenCrc<'_> {
 
     fn correct(&self, image: &mut [u8]) -> Result<Vec<Fix>> {
         correct_standalone(self.cfg, image)
-    }
-
-    fn correct_with_reference(&self, image: &mut [u8], reference: &[u8]) -> Result<Vec<Fix>> {
-        correct_reference(self.cfg, image, reference)
     }
 }
 
@@ -1031,7 +994,8 @@ mod tests {
     #[test]
     fn needs_reference_config_refuses_standalone_correct() {
         // A config flagged needs-reference refuses standalone correction even
-        // when a module matches, and corrects against a verifying reference.
+        // when a module matches; a verifying stock read does not change that
+        // (reference correction is verify-only).
         let json = SYNTH16.replace(
             "\"algorithm\": \"crc16-arc\",",
             "\"algorithm\": \"crc16-arc\",\n        \"needs-reference\": true,",
@@ -1042,12 +1006,10 @@ mod tests {
         let mut tuned = stock.clone();
         tuned[0x88] ^= 0x11; // corrupt module M's data
 
-        assert!(matches!(
-            algo.correct(&mut tuned),
-            Err(Error::Unsupported(_))
-        ));
-        let fixes = algo.correct_with_reference(&mut tuned, &stock).unwrap();
-        assert_eq!(fixes.len(), 1);
-        assert!(algo.verify(&tuned).unwrap().iter().all(|b| b.ok));
+        let before = tuned.clone();
+        let msg = algo.correct(&mut tuned).unwrap_err().to_string();
+        assert!(msg.contains("verify-only"), "{msg}");
+        assert_eq!(tuned, before);
+        assert!(algo.verify(&stock).unwrap().iter().all(|b| b.ok));
     }
 }

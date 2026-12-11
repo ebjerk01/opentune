@@ -16,10 +16,11 @@
 //!    bytes and context must match exactly at the recorded offset, or, only in
 //!    the explicit [`ApplyMode::Relocate`] mode, the context+original sequence
 //!    must occur **exactly once** elsewhere (zero or several matches refuse);
-//! 3. writes the new bytes, runs the checksum correction for the family (with
-//!    the unmodified target as the reference image), and attests the result
-//!    with `opentune-attest` against that same reference — an unsatisfied
-//!    attestation refuses the whole apply. The only exception is the explicit
+//! 3. writes the new bytes, runs the family's standalone checksum correction
+//!    (never a correction derived from a reference image: reference correction
+//!    is verify-only, `opentune_checksum::REFERENCE_VERIFY_ONLY`), and attests
+//!    the result with `opentune-attest` against the unmodified target as the
+//!    reference — an unsatisfied attestation refuses the whole apply. The only exception is the explicit
 //!    [`ApplyOptions::allow_unverified`] override, and only for blocks the
 //!    algorithm *cannot* verify (never for a checksum that verifiably fails):
 //!    the output is then produced with an attestation that stays
@@ -362,6 +363,9 @@ fn reverted(stock: &[u8], tuned: &[u8], set: &[(usize, usize)]) -> Vec<u8> {
 }
 
 /// Reverting exactly `set` and correcting reproduces `tuned` byte-for-byte.
+/// Only the algorithm's standalone correction is used (on a scratch copy):
+/// reference correction is verify-only, so a field only a reference could
+/// recompute is not found here and stays part of the patch data.
 fn confirms(
     algo: &dyn opentune_checksum::ChecksumAlgo,
     stock: &[u8],
@@ -369,7 +373,7 @@ fn confirms(
     set: &[(usize, usize)],
 ) -> bool {
     let mut x = reverted(stock, tuned, set);
-    algo.correct_with_reference(&mut x, stock).is_ok() && x == tuned
+    algo.correct(&mut x).is_ok() && x == tuned
 }
 
 fn small_region_fields(
@@ -394,7 +398,7 @@ fn small_region_fields(
             *b = !*b;
         }
     }
-    let Ok(fixes) = algo.correct_with_reference(&mut probe, stock) else {
+    let Ok(fixes) = algo.correct(&mut probe) else {
         return Vec::new();
     };
     let cands: Vec<(usize, usize)> = small
@@ -441,7 +445,7 @@ fn carved_fields(
         }
     }
     let before = probe.clone();
-    let Ok(fixes) = algo.correct_with_reference(&mut probe, stock) else {
+    let Ok(fixes) = algo.correct(&mut probe) else {
         return Vec::new();
     };
     // A fix's offset is where its field starts; the bytes the correction
@@ -1092,7 +1096,11 @@ pub fn apply_with(
         };
         out[at..at + d.new.len()].copy_from_slice(&d.new);
     }
-    match algo.correct_with_reference(&mut out, target) {
+    // Standalone correction only. When the algorithm cannot correct this
+    // image from its own bytes, the patched image must verify as it is (the
+    // attestation below decides); a reference never writes a checksum.
+    let mut standalone_refusal = None;
+    match algo.correct(&mut out) {
         Ok(fixes) => {
             rep.checksum_fixes = fixes
                 .iter()
@@ -1104,7 +1112,7 @@ pub fn apply_with(
                 })
                 .collect();
         }
-        Err(e) => return rep.refuse(format!("checksum correction ({algo_id}) failed: {e}")),
+        Err(e) => standalone_refusal = Some(e.to_string()),
     }
     // Attest against the unmodified target: blocks the algorithm cannot judge
     // alone (EDC17 code / nested sub-blocks) are verified as byte-identical to
@@ -1124,7 +1132,16 @@ pub fn apply_with(
                 } else {
                     ""
                 };
-                return rep.refuse(format!("attestation not satisfied: {note}{hint}"));
+                let why = standalone_refusal
+                    .as_deref()
+                    .map(|e| {
+                        format!(
+                            " (standalone checksum correction ({algo_id}) refused: {e}; {})",
+                            opentune_checksum::REFERENCE_VERIFY_ONLY
+                        )
+                    })
+                    .unwrap_or_default();
+                return rep.refuse(format!("attestation not satisfied: {note}{hint}{why}"));
             }
         }
         Err(e) => return rep.refuse(format!("attestation failed: {e}")),

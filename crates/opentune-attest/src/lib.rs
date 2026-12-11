@@ -169,7 +169,7 @@ impl ReferenceAttestation {
 /// For EDC17 (`algo.id() == "edc17"`) this uses
 /// `opentune_checksum::edc17::verify_with_reference`: library-constant blocks
 /// are checked as usual, other top-level blocks against the constant recovered
-/// from the reference (the model `correct_with_reference` writes), and nested
+/// from the reference (verify only: no checksum is ever written from it), and nested
 /// sub-blocks of unknown rule only when byte-identical to the reference —
 /// otherwise they are [`Basis::Unverifiable`] and the attestation is NOT
 /// satisfied. Every other algorithm is self-contained and is attested exactly
@@ -386,6 +386,46 @@ mod tests {
         img
     }
 
+    /// Reference attestation only verifies: a blank or unrelated image is
+    /// never satisfied against a valid stock reference, and is not modified
+    /// (the API takes it by shared reference).
+    #[test]
+    fn blank_or_unrelated_image_never_attests_against_a_valid_reference() {
+        let stock = edc17_stock();
+        let algo = opentune_checksum::get("edc17").unwrap();
+        assert!(
+            attest_image_with_reference(&*algo, "edc17", &stock, &stock)
+                .unwrap()
+                .attestation
+                .satisfied
+        );
+        let blank = vec![0u8; stock.len()];
+        let unrelated: Vec<u8> = (0..stock.len()).map(|i| (i * 7 + 3) as u8).collect();
+        for img in [blank, unrelated] {
+            let before = img.clone();
+            if let Ok(r) = attest_image_with_reference(&*algo, "edc17", &img, &stock) {
+                assert!(!r.attestation.satisfied);
+            }
+            assert_eq!(img, before);
+        }
+        // The same for every self-contained algorithm against a 512 KiB
+        // reference: a blank 512 KiB image never attests.
+        for id in [
+            "zf8hp",
+            "haldex",
+            "subaru-tcu-m32r",
+            "subaru-tcu-sh7055",
+            "ms4x",
+            "ecm3",
+        ] {
+            let algo = opentune_checksum::get(id).unwrap();
+            let blank = vec![0u8; 0x8_0000];
+            if let Ok(r) = attest_image_with_reference(&*algo, id, &blank, &blank) {
+                assert!(!r.attestation.satisfied, "{id}");
+            }
+        }
+    }
+
     #[test]
     fn edc17_plain_attestation_is_never_satisfied_without_a_reference() {
         // Blocks without a library constant cannot be confirmed alone.
@@ -402,10 +442,15 @@ mod tests {
         assert!(r.attestation.satisfied, "{}", r.attestation.note);
         assert_eq!(r.attestation.covered.len(), 2);
 
-        // Tune outside the nested block, corrected with the reference: satisfied.
+        // A tune outside the nested block whose outer block holds the firmware
+        // constant (as a correctly checksummed tune does): satisfied.
+        let forge = |img: &mut Vec<u8>| {
+            let x = opentune_checksum::edc17::forge_last_dword(&img[0x100..0x200], 0x0BAD_F00D);
+            img[0x1FC..0x200].copy_from_slice(&x);
+        };
         let mut t = stock.clone();
         t[0x1A0] ^= 0x42;
-        algo.correct_with_reference(&mut t, &stock).unwrap();
+        forge(&mut t);
         let r = attest_image_with_reference(&*algo, "edc17", &t, &stock).unwrap();
         assert!(r.attestation.satisfied, "{}", r.attestation.note);
         assert!(r.attestation.verify_for(&t).is_ok());
@@ -421,7 +466,7 @@ mod tests {
         // Tune inside the nested block: unverifiable, never satisfied.
         let mut n = stock.clone();
         n[0x150] ^= 0x42;
-        algo.correct_with_reference(&mut n, &stock).unwrap();
+        forge(&mut n);
         let r = attest_image_with_reference(&*algo, "edc17", &n, &stock).unwrap();
         assert!(!r.attestation.satisfied);
         assert_eq!(r.unverifiable().len(), 1);

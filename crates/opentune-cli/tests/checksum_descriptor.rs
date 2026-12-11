@@ -32,8 +32,9 @@ fn cli_runs_a_descriptor_through_verify_fix_and_attest() {
     let dir = std::env::temp_dir().join(format!("ot-cli-desc-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
 
-    // A user descriptor (with-reference correction) derived from the example
-    // layout, so `fix --reference` is exercised; the example itself never writes.
+    // A user descriptor (with-reference: never corrected standalone) derived
+    // from the example layout, so the verify-only `fix --reference` is
+    // exercised; the example itself never writes.
     let src = std::fs::read_to_string(example("example-crc16-xmodem-trailer.json")).unwrap();
     let user = src
         .replace("example-crc16-xmodem-trailer", "user-crc16-trailer")
@@ -78,20 +79,42 @@ fn cli_runs_a_descriptor_through_verify_fix_and_attest() {
     ]);
     assert!(!out.status.success(), "{}", text(&out));
     assert_eq!(std::fs::read(&edited_path).unwrap(), edited);
-    // ... and the stock reference corrects it.
-    let out = cli(&[
-        "checksum",
-        "fix",
-        "--algo",
-        &spec,
-        "--reference",
-        stock_path.to_str().unwrap(),
-        edited_path.to_str().unwrap(),
-    ]);
+    // ... and the stock reference does not correct it either: reference
+    // correction is verify-only, it reports and writes nothing.
+    let fix_ref = |path: &std::path::Path| {
+        cli(&[
+            "checksum",
+            "fix",
+            "--algo",
+            &spec,
+            "--reference",
+            stock_path.to_str().unwrap(),
+            path.to_str().unwrap(),
+        ])
+    };
+    let out = fix_ref(&edited_path);
+    assert!(!out.status.success(), "{}", text(&out));
+    assert!(text(&out).contains("verify-only"), "{}", text(&out));
+    assert!(text(&out).contains("NOT modified"), "{}", text(&out));
+    assert_eq!(std::fs::read(&edited_path).unwrap(), edited);
+
+    // A blank (erased, 0xFF) image of the same size against the valid stock
+    // reference: not corrected, not modified.
+    let blank = vec![0xFFu8; stock.len()];
+    let blank_path = dir.join("blank.bin");
+    std::fs::write(&blank_path, &blank).unwrap();
+    let out = fix_ref(&blank_path);
+    assert!(!out.status.success(), "{}", text(&out));
+    assert!(text(&out).contains("verify-only"), "{}", text(&out));
+    assert_eq!(std::fs::read(&blank_path).unwrap(), blank);
+
+    // The stock image itself verifies against the reference; still no write.
+    let copy_path = dir.join("stock-copy.bin");
+    std::fs::write(&copy_path, &stock).unwrap();
+    let out = fix_ref(&copy_path);
     assert!(out.status.success(), "{}", text(&out));
-    let fixed = std::fs::read(&edited_path).unwrap();
-    let want = datadef::crc(&fixed[..0x7FFE], 16, 0x1021, 0, false, false, 0) as u16;
-    assert_eq!(fixed[0x7FFE..], want.to_be_bytes());
+    assert!(text(&out).contains("nothing written"), "{}", text(&out));
+    assert_eq!(std::fs::read(&copy_path).unwrap(), stock);
 
     // Attest works too.
     let out = cli(&[
@@ -99,7 +122,7 @@ fn cli_runs_a_descriptor_through_verify_fix_and_attest() {
         "attest",
         "--algo",
         &spec,
-        edited_path.to_str().unwrap(),
+        stock_path.to_str().unwrap(),
     ]);
     assert!(out.status.success(), "{}", text(&out));
     assert!(text(&out).contains("\"satisfied\": true"), "{}", text(&out));

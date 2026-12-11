@@ -109,9 +109,12 @@ never partially patched.
    *some but not all* patches is refused (a partial or different tune); one that
    carries *all* of them is a verified no-op.
 3. **Checksums.** The new bytes are written and the checksum algorithm
-   (`--checksum`, else the recipe's) corrects the image, using the untouched
-   target as the reference image (needed by EDC17). No known algorithm →
-   refused.
+   (`--checksum`, else the recipe's) corrects the image from its own bytes
+   (standalone). A reference never writes a checksum (reference correction is
+   verify-only), so a field only a reference could recompute (an EDC17 block
+   without a library constant) is carried in the recipe as patch data
+   instead: `create` finds checksum fields with the standalone correction
+   only. No known algorithm → refused.
 4. **Attestation.** `opentune-attest` verifies every checksum block of the
    output, again with the untouched target as the reference
    (`attest_image_with_reference`; only EDC17 uses it, every other algorithm
@@ -131,14 +134,13 @@ itself. The reference-aware attestation judges each block on a stated basis:
 | Block | Verified when | Basis in the note |
 |---|---|---|
 | has a validated library constant | `crc32(block) == K` | by algorithm |
-| other top-level block | `crc32(block) == crc32(reference block)` (the constant `correct_with_reference` recovers and writes) | against the reference constant |
+| other top-level block | `crc32(block) == crc32(reference block)` (verify only; nothing is written from it) | against the reference constant |
 | any block whose bytes equal the reference's | always (its checksum holds exactly as in the ECU's own image) | byte-identical to the reference |
 | nested sub-block changed vs the reference, or a block the reference lacks | **never** — its rule is unknown | cannot be verified |
 
 The reference must be the same size and verify on every library-constant
-block, otherwise the attestation errors. Nested sub-blocks are never written by
-`correct_with_reference` (forging them to the stock CRC is not what the ECU
-expects: real tunes change their CRC).
+block, otherwise the attestation errors. Nothing is ever written from the
+reference: reference correction is verify-only.
 
 A tune that changes a nested sub-block is therefore **refused** by default,
 naming the block. `--allow-unverified` (`ApplyOptions::allow_unverified`)
@@ -152,7 +154,10 @@ On the 15 real stock/tuned EDC17 pairs (EDC17C08, CP11, CP14, CP42),
 file with a satisfied attestation; the 2 CP42 pairs refused because the tune
 changed the nested map-descriptor sub-block at `0x3005A8` (with
 `--allow-unverified`: byte-identical, attestation unsatisfied). Before this,
-all 15 were refused.
+all 15 were refused. (Measured while reference correction still wrote
+checksums; it is verify-only now, so a block without a library constant keeps
+its compensation word as patch data and the result must verify as-is. Not
+re-measured on these pairs.)
 
 Relocation is for re-reads whose layout shifted (e.g. a different read range
 or a re-based dump) — **not** for moving a calibration onto different

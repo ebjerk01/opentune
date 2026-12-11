@@ -80,9 +80,8 @@ The data-driven engine honours the same rules as the hardcoded ones:
   supported.
 - `correct` is **match-first**: it writes only when a module already matches,
   and then only the stored-CRC field bits of stale modules (N is never
-  touched). A `needs-reference` config refuses standalone and corrects only via
-  `correct_with_reference` against a fully-verifying stock read with the same
-  layout and descriptors.
+  touched). A `needs-reference` config refuses standalone and is never
+  corrected: reference correction is verify-only.
 
 ## Provenance and licensing (GPL-3.0)
 

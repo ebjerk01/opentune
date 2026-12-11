@@ -34,7 +34,8 @@ Wherever the CLI takes a checksum algorithm id, pass `file:PATH` instead, or
 
 ```sh
 opentune checksum verify --algo file:docs/checksum-descriptors/example-crc16-xmodem-trailer.json image.bin
-opentune checksum fix    --algo file:my-tcu.json#my-tcu-cal --reference stock.bin edited.bin
+opentune checksum fix    --algo file:my-tcu.json#my-tcu-cal edited.bin   # standalone descriptors only
+opentune checksum fix    --algo file:my-tcu.json#my-tcu-cal --reference stock.bin edited.bin   # verify-only, writes nothing
 opentune checksum attest --algo file:my-tcu.json image.bin --out att.json
 ```
 
@@ -84,9 +85,12 @@ conservative:
   - When every block already validates, it writes nothing.
   - On a mismatch it refuses, unless the descriptor says `"correction": "standalone"`.
   - The loader accepts `standalone` only with `validation` `real-image-tested` or better.
-- **Correct with a reference** (`--reference`). This works only when the
-  reference has the same length and **every** block validates on it. The
-  reference proves the layout for that firmware.
+- **No reference correction.** `--reference` is verify-only: it reports the
+  image against your stock read and never writes. A validating reference
+  proves the layout, but not that the image is the same ECU and software, so
+  a reference could otherwise "correct" an unrelated or even blank image. A
+  `with-reference` descriptor (the default) therefore never corrects an
+  edited image.
 - **`example` descriptors** are placeholder data. They verify, but they never
   write anything.
 - **Table blocks** read their ranges from the image, so they are checked on
@@ -139,7 +143,7 @@ rejected.
 | `family` | Grouping, e.g. a manufacturer or controller family. |
 | `notes` | Optional free text: aliases, caveats. |
 | `validation` | Evidence level: `example`, `implemented`, `synthetic-tested`, `real-image-tested`, `bench-tested` or `vehicle-tested` (the vocabulary of DEVELOPMENT.md §7). |
-| `correction` | `with-reference` (the default) or `standalone`; see the safety rules. |
+| `correction` | `with-reference` (the default: never corrected, a stock read only verifies) or `standalone`; see the safety rules. |
 | `image_len` | Optional. The exact image length the layout applies to. Any other length is refused. |
 | `provenance` | Required object: `source` and `license`, plus optional `file` and `commit`. |
 | `blocks` | One or more protected blocks, corrected in this order. |
@@ -240,8 +244,9 @@ big-endian words in the range; the descriptors write that as `init`
 0xA55A5AA6 with a `twos-complement` result. A stored value of 0x5AA5A55A marks
 an entry as disabled.
 
-Evidence level: **`synthetic-tested`**, not validated on any real image. Every
-fix therefore needs your own untouched stock read as `--reference`.
+Evidence level: **`synthetic-tested`**, not validated on any real image, so
+these descriptors never correct an image (`with-reference`): your own untouched
+stock read can only verify one with `--reference`.
 `crates/opentune-checksum/tests/denso_tables.rs` builds synthetic images and
 round-trips verify and fix against an independent port of the upstream routine,
 byte for byte.

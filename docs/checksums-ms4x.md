@@ -64,10 +64,10 @@ ASCII identification strings.
   section to verify (match-first, as in EGS/EDC15).
 * `correct` standalone rewrites only a stale **constant-init** (code/boot)
   section and otherwise **refuses**: a stale cal/program init is the firmware ID
-  word, which a stale stored CRC cannot disambiguate. Pass the owner's untouched
-  stock dump to `correct_with_reference` — the true per-section init is recovered
-  from the reference (which verifies) and used to recompute every stale section.
-  Hence `ms4x` is flagged `needs_reference`.
+  word, which a stale stored CRC cannot disambiguate. A stock dump does not
+  change that: reference correction is verify-only (nothing proves the stock
+  dump is the same software as the image). Hence `ms4x` is flagged
+  `needs_reference`.
 
 ## Validation (owner's library, stock images)
 

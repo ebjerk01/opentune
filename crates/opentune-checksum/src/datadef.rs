@@ -55,10 +55,11 @@
 //!   validates. On a mismatch it refuses unless the descriptor declares
 //!   `"correction": "standalone"`, which the loader only accepts for a
 //!   `real-image-tested` (or better) descriptor;
-//! * [`correct_with_reference`](ChecksumAlgo::correct_with_reference) corrects
-//!   only when the reference is a same-length image on which **every** block
-//!   validates (that proves the layout for this firmware);
-//! * an `example` descriptor never writes, with or without a reference;
+//! * there is no reference correction: a `"correction": "with-reference"`
+//!   descriptor (the default) is never corrected, because reference correction
+//!   is verify-only ([`crate::REFERENCE_VERIFY_ONLY`]). A stock image can still
+//!   be compared against it with `checksum verify` / `attest`;
+//! * an `example` descriptor never writes;
 //! * the loader rejects layouts whose correction would be ambiguous: a stored
 //!   field inside its own covered bytes, a balance word outside them, two
 //!   blocks writing the same bytes, or a block whose written field lies inside
@@ -66,9 +67,7 @@
 //!   earlier block — order such blocks so the inner one comes first). A table's
 //!   ranges are only known per image, so the same rule is re-checked on every
 //!   image, and an entry whose range covers a field of its own table or of a
-//!   later block refuses that image;
-//! * a table must read the same layout (every entry's range and field) from the
-//!   image and from the reference before a reference-gated correction writes.
+//!   later block refuses that image.
 //!
 //! A loaded descriptor records the SHA-256 of the descriptor text it came from
 //! ([`DataAlgo::descriptor_sha256`]); `opentune-attest` binds it into the
@@ -179,7 +178,9 @@ pub enum Validation {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default, Deserialize)]
 #[serde(rename_all = "kebab-case")]
 pub enum Correction {
-    /// Only against a same-length reference image on which every block validates.
+    /// Never corrected: an edited image is refused. The name is kept for
+    /// descriptor compatibility; a stock reference can only verify an image
+    /// (reference correction is verify-only, [`crate::REFERENCE_VERIFY_ONLY`]).
     #[default]
     WithReference,
     /// Also standalone (requires `real-image-tested` or better).
@@ -678,7 +679,9 @@ impl DataAlgo {
         raw.build(digest(text))
     }
 
-    /// Whether correcting an edited image needs a validating reference.
+    /// Whether an edited image cannot be corrected standalone (the descriptor
+    /// is `with-reference`). Such an image is never corrected: reference
+    /// correction is verify-only.
     pub fn needs_reference(&self) -> bool {
         self.correction == Correction::WithReference
     }
@@ -792,17 +795,6 @@ impl DataAlgo {
     }
 }
 
-/// One resolved block's origin, coverage and written field.
-type LayoutEntry<'a> = (usize, &'a [(usize, usize)], (usize, usize));
-
-/// Coverage and written field of every resolved block, to compare layouts.
-fn layout(blocks: &Resolved) -> Vec<LayoutEntry<'_>> {
-    blocks
-        .iter()
-        .map(|(o, b)| (*o, b.segments.as_slice(), b.field()))
-        .collect()
-}
-
 impl ChecksumAlgo for DataAlgo {
     fn id(&self) -> &str {
         &self.id
@@ -833,32 +825,10 @@ impl ChecksumAlgo for DataAlgo {
         self.refuse_example()?;
         if self.correction != Correction::Standalone {
             return Err(Error::Unsupported(format!(
-                "{}: checksum does not match and no reference was given. A data-defined \
-                 fixed-offset layout cannot tell an edited image from a different firmware, \
-                 so nothing is written. Correct against your own untouched stock image \
-                 (correct with a reference)",
-                self.id
-            )));
-        }
-        Ok(Self::fix(&blocks, image))
-    }
-
-    fn correct_with_reference(&self, image: &mut [u8], reference: &[u8]) -> Result<Vec<Fix>> {
-        let blocks = self.resolve(image)?;
-        if Self::all_ok(&blocks, image) {
-            return Ok(Vec::new());
-        }
-        self.refuse_example()?;
-        let proven = reference.len() == image.len()
-            && self
-                .resolve(reference)
-                .is_ok_and(|r| Self::all_ok(&r, reference) && layout(&r) == layout(&blocks));
-        if !proven {
-            return Err(Error::Unsupported(format!(
-                "{}: the reference is not a same-length image on which every block \
-                 validates with the same layout (table ranges) as this image; it cannot \
-                 prove the layout, refusing to correct",
-                self.id
+                "{}: checksum does not match. A data-defined fixed-offset layout cannot \
+                 tell an edited image from a different firmware, so nothing is written ({})",
+                self.id,
+                crate::REFERENCE_VERIFY_ONLY
             )));
         }
         Ok(Self::fix(&blocks, image))
@@ -1878,7 +1848,7 @@ mod tests {
     }
 
     #[test]
-    fn stored_and_balance_roundtrip_with_reference() {
+    fn stored_and_balance_blocks_verify_and_are_never_corrected_from_a_reference() {
         let algo = DataAlgo::from_json(&desc(&format!("{CRC_BLOCK},{BAL_BLOCK}"), "")).unwrap();
         assert!(algo.needs_reference());
         let mut stock = pattern(0x80);
@@ -1906,31 +1876,39 @@ mod tests {
             Err(Error::Unsupported(_))
         ));
         assert_eq!(edited, before);
-        // A non-validating or wrong-length reference is refused.
-        assert!(algo.correct_with_reference(&mut edited, &before).is_err());
-        assert!(algo
-            .correct_with_reference(&mut edited, &stock[..0x40])
-            .is_err());
+        // The refusal says why a stock reference does not help.
+        let msg = algo.correct(&mut edited).unwrap_err().to_string();
+        assert!(msg.contains("verify-only"), "{msg}");
+        assert!(crate::correct_bad_only(&algo, &mut edited).is_err());
         assert_eq!(edited, before);
-        // The validating stock image corrects it; only the two fields move.
-        let fixes = algo.correct_with_reference(&mut edited, &stock).unwrap();
+        // Only the two fields would move (the ungated test helper shows it).
+        let fixes = algo.fix_all(&mut edited).unwrap();
         assert_eq!(fixes.len(), 2);
         assert_eq!((fixes[0].name.as_str(), fixes[0].offset), ("crc", 0x10));
         assert_eq!((fixes[1].name.as_str(), fixes[1].offset), ("bal", 0x7E));
-        assert!(algo.verify(&edited).unwrap().iter().all(|b| b.ok));
-        for (i, (a, b)) in edited.iter().zip(before.iter()).enumerate() {
-            if !(0x10..0x12).contains(&i) && !(0x7E..0x80).contains(&i) {
-                assert_eq!(a, b, "byte {i:#X} must be untouched");
-            }
-        }
-        // Idempotent, and the generic layer agrees.
-        assert!(algo.correct(&mut edited).unwrap().is_empty());
-        assert!(crate::correct_bad_only(&algo, &mut edited)
-            .unwrap()
-            .is_empty());
+        // The generic layer agrees on the stock image.
+        assert!(algo.correct(&mut stock.clone()).unwrap().is_empty());
         let reports =
-            crate::report_detailed(&algo, &edited, crate::Representation::RawFullImage).unwrap();
+            crate::report_detailed(&algo, &stock, crate::Representation::RawFullImage).unwrap();
         assert!(reports.iter().all(|r| r.status.ok && !r.is_supported()));
+    }
+
+    /// A blank or unrelated image next to a validating stock image: a
+    /// reference-gated descriptor corrects neither, and leaves them unchanged.
+    #[test]
+    fn blank_or_unrelated_image_is_never_modified() {
+        let algo = DataAlgo::from_json(&desc(&format!("{CRC_BLOCK},{BAL_BLOCK}"), "")).unwrap();
+        let mut stock = pattern(0x80);
+        algo.fix_all(&mut stock).unwrap();
+        assert!(algo.verify(&stock).unwrap().iter().all(|b| b.ok));
+        let blank = vec![0u8; stock.len()];
+        let unrelated: Vec<u8> = (0..stock.len()).map(|i| (i * 7 + 3) as u8).collect();
+        for img in [blank, unrelated] {
+            let mut x = img.clone();
+            assert!(algo.correct(&mut x).is_err());
+            assert!(crate::correct_bad_only(&algo, &mut x).is_err());
+            assert_eq!(x, img, "image unchanged");
+        }
     }
 
     #[test]
@@ -1955,7 +1933,6 @@ mod tests {
         let mut edited = stock.clone();
         edited[0] ^= 1;
         assert!(algo.correct(&mut edited).is_err());
-        assert!(algo.correct_with_reference(&mut edited, &stock).is_err());
         assert_eq!(edited[0], stock[0] ^ 1);
         // ... but they verify.
         assert!(algo.verify(&stock).unwrap()[0].ok);
@@ -2174,7 +2151,7 @@ mod tests {
     }
 
     #[test]
-    fn table_entries_roundtrip_with_reference() {
+    fn table_entries_verify_and_are_never_corrected_from_a_reference() {
         let algo = DataAlgo::from_json(&desc(&table_block("t", "0x300", ""), "")).unwrap();
         let mut stock = table_image();
         assert_eq!(algo.fix_all(&mut stock).unwrap().len(), 2);
@@ -2197,26 +2174,17 @@ mod tests {
         let before = edited.clone();
         assert!(algo.correct(&mut edited).is_err());
         assert_eq!(edited, before);
-        let fixes = algo.correct_with_reference(&mut edited, &stock).unwrap();
+        let v = algo.verify(&edited).unwrap();
+        assert!(v[0].ok && !v[1].ok, "only the edited entry fails");
+        // Only that entry's field would move (the ungated test helper).
+        let fixes = algo.fix_all(&mut edited).unwrap();
         assert_eq!(fixes.len(), 1);
         assert_eq!((fixes[0].name.as_str(), fixes[0].offset), ("t[1]", 0x314));
-        assert!(algo.verify(&edited).unwrap().iter().all(|b| b.ok));
         for (i, (a, b)) in edited.iter().zip(&before).enumerate() {
             if !(0x314..0x318).contains(&i) {
                 assert_eq!(a, b, "byte {i:#X} must be untouched");
             }
         }
-        assert!(algo.correct(&mut edited).unwrap().is_empty());
-
-        // A validating reference whose table describes other ranges (another
-        // firmware) does not prove this image's layout.
-        let mut other = table_image();
-        put(&mut other, 0x300, 1, 0x100, 0x1F0, 0);
-        algo.fix_all(&mut other).unwrap();
-        assert!(algo.verify(&other).unwrap().iter().all(|b| b.ok));
-        let mut e2 = before.clone();
-        assert!(algo.correct_with_reference(&mut e2, &other).is_err());
-        assert_eq!(e2, before);
     }
 
     #[test]
@@ -2230,7 +2198,7 @@ mod tests {
         let refused = |img: &[u8]| {
             let mut w = img.to_vec();
             let r = matches!(algo.verify(img), Err(Error::Unsupported(_)))
-                && algo.correct_with_reference(&mut w, img).is_err();
+                && algo.correct(&mut w).is_err();
             assert_eq!(w, img, "a refused image is never written");
             r
         };
@@ -2267,7 +2235,7 @@ mod tests {
         assert!(algo.verify(&stock).unwrap().iter().all(|b| b.ok));
         let mut edited = stock.clone();
         edited[0x20] ^= 1;
-        let fixes = algo.correct_with_reference(&mut edited, &stock).unwrap();
+        let fixes = algo.fix_all(&mut edited).unwrap();
         let names: Vec<_> = fixes.iter().map(|f| f.name.as_str()).collect();
         assert_eq!(names, ["t[0]", "crc"]);
         assert!(algo.verify(&edited).unwrap().iter().all(|b| b.ok));

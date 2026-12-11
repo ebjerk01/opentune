@@ -86,9 +86,17 @@
 //!   comp word; they use a different (unconfirmed) rule (neither a trailing
 //!   CRC-32/Bosch-CRC/word-sum of the body nor a CRC stored elsewhere in the
 //!   image — checked on all 15 pairs). They are left as `Unknown` here —
-//!   surfaced, never written, not even by `correct_with_reference`;
-//!   [`verify_with_reference`] accepts one only when it is byte-identical to
-//!   the owner's reference image.
+//!   surfaced, never written; [`verify_with_reference`] accepts one only
+//!   when it is byte-identical to the owner's reference image.
+//!
+//! ## Reference images are verify-only
+//!
+//! A top-level block without a library constant cannot be corrected: its
+//! target `K` is firmware-specific. The owner's own stock read can **verify**
+//! such a block ([`verify_with_reference`], `K = crc32(reference block)`), but
+//! is never used to write one. Nothing proves that a reference is the same ECU
+//! and software as the image, so forging to a reference's `K` could "correct"
+//! an unrelated or even blank image (see [`crate::REFERENCE_VERIFY_ONLY`]).
 //! * (RESOLVED) The VAG Passat CC (CFGB) CP14 constants are now pinned — see the
 //!   `EDC17CP14/CFGB` rows. They were recovered from the owner's own two stock
 //!   cal reads (SW 1037396433 & 1037397843: the 512 KiB cal partition re-bases
@@ -370,8 +378,8 @@ pub enum RefBasis {
     /// CRC checked against a validated library constant ([`KNOWN_CONSTS`]).
     LibraryConstant,
     /// CRC checked against `K = crc32(reference block)` — the firmware
-    /// constant recovered from the owner's stock dump, exactly the model
-    /// [`Edc17::correct_with_reference`] corrects to. Top-level blocks only.
+    /// constant recovered from the owner's stock dump (verify only: nothing
+    /// is ever written from it). Top-level blocks only.
     ReferenceConstant,
     /// The block's bytes are byte-identical to the reference image's, so
     /// whatever its (possibly unknown) rule is, it holds exactly as it did in
@@ -402,7 +410,7 @@ pub struct RefBlockStatus {
 ///
 /// * library constant → `crc == K`;
 /// * other top-level block present in the reference → `crc == crc32(ref)`
-///   (the reference-constant model `correct_with_reference` writes);
+///   (the reference-constant model; verify only, never written);
 /// * nested sub-block → ok only when byte-identical to the reference,
 ///   otherwise [`RefBasis::Unverifiable`] (never claimed ok).
 ///
@@ -608,11 +616,11 @@ impl ChecksumAlgo for Edc17 {
         // guessed). If not a single known block is present, we cannot validate
         // anything and refuse rather than pretend.
         if !blocks.iter().any(|b| known_const(b.start, b.end).is_some()) {
-            return Err(Error::Unsupported(
+            return Err(Error::Unsupported(format!(
                 "EDC17: no block with a validated target constant in this image; \
-                 refusing to guess (see FINDINGS.md)"
-                    .into(),
-            ));
+                 refusing to guess (see FINDINGS.md; {})",
+                crate::REFERENCE_VERIFY_ONLY
+            )));
         }
         let mut fixes = Vec::new();
         for b in &blocks {
@@ -632,75 +640,6 @@ impl ChecksumAlgo for Edc17 {
                 image[store..store + 4].copy_from_slice(&want);
                 fixes.push(Fix {
                     name: format!("{}@0x{:06X}", kc.variant, b.start),
-                    offset: store as u32,
-                    old: old as u64,
-                    new: want_u as u64,
-                });
-            }
-        }
-        Ok(fixes)
-    }
-
-    /// Correct EDC17 blocks using the owner's own stock dump to recover each
-    /// block's firmware constant `K = crc32(stock_block)` (valid because the
-    /// ECU wrote self-consistent checksums). The tuned image's trailing
-    /// compensation word is then forged to that same `K`. Only blocks that
-    /// appear with identical bounds in **both** the target and the reference
-    /// directory are touched; when a validated library constant also exists for
-    /// a block, the reference must agree with it or that block is skipped — so a
-    /// wrong/mismatched reference can never silently corrupt the image.
-    ///
-    /// Nested sub-blocks ([`is_nested`]) are never written: their CRC is not
-    /// held invariant (real tunes change it), so forging them to the reference
-    /// CRC would write a value the ECU does not expect.
-    fn correct_with_reference(&self, image: &mut [u8], reference: &[u8]) -> Result<Vec<Fix>> {
-        let blocks = parse_directory(image);
-        let ref_blocks = parse_directory(reference);
-        if blocks.is_empty() {
-            return Err(Error::Config(
-                "no EDC17 checksum directory (FADECAFE/CAFEAFFE) in the target image".into(),
-            ));
-        }
-        let shared: Vec<DirBlock> = blocks
-            .iter()
-            .copied()
-            .filter(|b| ref_blocks.contains(b))
-            .collect();
-        if shared.is_empty() {
-            return Err(Error::Unsupported(
-                "EDC17: the reference shares no checksum block with this image \
-                 (different firmware?); refusing to guess"
-                    .into(),
-            ));
-        }
-        let mut fixes = Vec::new();
-        for b in shared {
-            let (s, e) = b.range();
-            if e > image.len() || e > reference.len() {
-                continue;
-            }
-            if known_const(b.start, b.end).is_none() && is_nested(b, &blocks) {
-                continue;
-            }
-            // K recovered from the owner's valid stock dump = the firmware's
-            // real per-block constant.
-            let k = crc32(&reference[s..e]);
-            // If we also have a validated library constant for this block, the
-            // reference must match it; a mismatch means it isn't this firmware.
-            if let Some(kc) = known_const(b.start, b.end) {
-                if kc.k != k {
-                    continue;
-                }
-            }
-            let store = b.store_offset() as usize;
-            let old = read_u32_le(image, store)
-                .ok_or_else(|| Error::Config("EDC17 store offset out of range".into()))?;
-            let want = forge_last_dword(&image[s..e], k);
-            let want_u = u32::from_le_bytes(want);
-            if old != want_u {
-                image[store..store + 4].copy_from_slice(&want);
-                fixes.push(Fix {
-                    name: format!("edc17@0x{:06X} (K from reference)", b.start),
                     offset: store as u32,
                     old: old as u64,
                     new: want_u as u64,
@@ -810,36 +749,52 @@ mod tests {
     }
 
     #[test]
-    fn correct_with_reference_bootstraps_unknown_constant() {
+    fn an_unknown_constant_block_is_verified_against_the_reference_never_corrected() {
         // Stock: a block whose firmware constant K is NOT in KNOWN_CONSTS.
         let k = 0x1234_ABCDu32;
         let stock = synthetic_stock(k);
-        // correct() alone must refuse — no validated constant for this block.
-        assert!(Edc17.correct(&mut stock.clone()).is_err());
-
         // "Tune" it: change a calibration byte, which breaks the block CRC.
         let mut tuned = stock.clone();
         tuned[0x150] ^= 0x5A;
-        let (s, e) = (0x100usize, 0x200usize);
-        assert_ne!(crc32(&tuned[s..e]), k);
-
-        // Bootstrap K from the owner's own stock dump and correct.
-        let fixes = Edc17.correct_with_reference(&mut tuned, &stock).unwrap();
-        assert_eq!(fixes.len(), 1);
-        // Block CRC is now back to the firmware constant recovered from stock.
-        assert_eq!(crc32(&tuned[s..e]), k);
-        // Only the trailing compensation dword moved; the edited data byte stays.
-        assert_eq!(tuned[0x150], stock[0x150] ^ 0x5A);
+        let before = tuned.clone();
+        // correct() refuses (no validated constant) and writes nothing.
+        let err = Edc17.correct(&mut tuned).unwrap_err().to_string();
+        assert!(err.contains("refusing"), "{err}");
+        assert_eq!(tuned, before);
+        // The stock read only verifies it: the block fails against K.
+        let v = verify_with_reference(&tuned, &stock).unwrap();
+        assert_eq!(v.len(), 1);
+        assert_eq!(v[0].basis, RefBasis::ReferenceConstant);
+        assert!(!v[0].status.ok);
+        assert_eq!(tuned, before, "verification never writes");
     }
 
     #[test]
-    fn correct_with_reference_rejects_foreign_image() {
-        // A reference whose directory shares no block with the target is refused.
-        let target = synthetic_stock(0x1111_1111);
-        let foreign = vec![0u8; 0x400]; // no directory at all
-        assert!(Edc17
-            .correct_with_reference(&mut target.clone(), &foreign)
-            .is_err());
+    fn a_blank_or_unrelated_image_with_a_valid_reference_is_never_modified() {
+        // A valid stock reference does not make a blank or unrelated image
+        // correctable: there is no reference correction to run, correct()
+        // refuses, and verifying against the reference writes nothing.
+        let stock = synthetic_stock(0x1234_ABCD);
+        assert!(verify_with_reference(&stock, &stock)
+            .unwrap()
+            .iter()
+            .all(|b| b.status.ok));
+        let blank = vec![0u8; stock.len()];
+        let unrelated: Vec<u8> = (0..stock.len()).map(|i| (i * 7 + 3) as u8).collect();
+        for img in [blank, unrelated] {
+            let mut x = img.clone();
+            assert!(Edc17.correct(&mut x).is_err());
+            assert!(verify_with_reference(&x, &stock).is_err());
+            assert_eq!(x, img, "image unchanged");
+        }
+        // Also a blank 512 KiB image against a 512 KiB reference.
+        let mut big_ref = vec![0u8; 0x8_0000];
+        big_ref[..0x2000].copy_from_slice(&stock);
+        let blank = vec![0u8; 0x8_0000];
+        let mut x = blank.clone();
+        assert!(Edc17.correct(&mut x).is_err());
+        assert!(verify_with_reference(&x, &big_ref).is_err());
+        assert_eq!(x, blank);
     }
 
     /// Write a directory record `{start, end, FADECAFE, CAFEAFFE}` at `at`
@@ -889,25 +844,6 @@ mod tests {
     }
 
     #[test]
-    fn correct_with_reference_never_writes_a_nested_block() {
-        let stock = nested_stock();
-        // A tune that changes data inside the nested sub-block (and so the
-        // outer block too).
-        let mut tuned = stock.clone();
-        tuned[0x150] ^= 0x77;
-        let fixes = Edc17.correct_with_reference(&mut tuned, &stock).unwrap();
-        // Only the outer block's compensation word was forged.
-        assert_eq!(fixes.len(), 1);
-        assert_eq!(fixes[0].offset, 0x1FC);
-        assert_eq!(
-            tuned[0x17C..0x180],
-            stock[0x17C..0x180],
-            "nested word untouched"
-        );
-        assert_eq!(crc32(&tuned[0x100..0x200]), 0x1234_ABCD);
-    }
-
-    #[test]
     fn verify_with_reference_judges_each_block_honestly() {
         let stock = nested_stock();
         // Plain verify can confirm nothing here (no library constant).
@@ -921,11 +857,12 @@ mod tests {
             .iter()
             .all(|b| b.basis == RefBasis::UnchangedFromReference));
 
-        // A tune outside the nested block, corrected: the outer block holds the
-        // reference constant, the nested block is byte-identical.
+        // A tune outside the nested block whose outer block holds the
+        // reference constant (as the ECU expects): the nested block is
+        // byte-identical.
         let mut t = stock.clone();
         t[0x1A0] ^= 0x10;
-        Edc17.correct_with_reference(&mut t, &stock).unwrap();
+        forge(&mut t, 0x100, 0x1FF, 0x1234_ABCD);
         let v = verify_with_reference(&t, &stock).unwrap();
         let outer = v.iter().find(|b| b.status.region.address == 0x100).unwrap();
         let inner = v.iter().find(|b| b.status.region.address == 0x140).unwrap();
@@ -942,11 +879,11 @@ mod tests {
         assert_eq!(outer.basis, RefBasis::ReferenceConstant);
         assert!(!outer.status.ok);
 
-        // A tune inside the nested block: its rule is unknown, so even after
-        // the outer block is corrected it is unverifiable, never ok.
+        // A tune inside the nested block: its rule is unknown, so even with
+        // the outer block on its constant it is unverifiable, never ok.
         let mut n = stock.clone();
         n[0x150] ^= 0x77;
-        Edc17.correct_with_reference(&mut n, &stock).unwrap();
+        forge(&mut n, 0x100, 0x1FF, 0x1234_ABCD);
         let v = verify_with_reference(&n, &stock).unwrap();
         let inner = v.iter().find(|b| b.status.region.address == 0x140).unwrap();
         assert_eq!(inner.basis, RefBasis::Unverifiable);

@@ -6,6 +6,54 @@ use crate::cli::ChecksumAction;
 use crate::context::CliContext;
 use anyhow::{anyhow, Context, Result};
 
+/// `checksum fix --reference`: reference correction is verify-only. Judge
+/// `img` against the stock `reference`, print every block, and write nothing.
+/// Succeeds only when every block verifies; otherwise the error says that the
+/// image was not modified and why a reference never corrects.
+fn verify_against_reference(
+    algo: &dyn opentune_checksum::ChecksumAlgo,
+    algo_id: &str,
+    img: &[u8],
+    reference: &[u8],
+) -> Result<()> {
+    use opentune_attest::Basis;
+    let ra = opentune_attest::attest_image_with_reference(algo, algo_id, img, reference).map_err(
+        |e| {
+            anyhow!(
+                "{e}. The file was NOT modified: {}",
+                opentune_checksum::REFERENCE_VERIFY_ONLY
+            )
+        },
+    )?;
+    for b in &ra.blocks {
+        let verdict = match (b.ok, b.basis) {
+            (true, _) => "OK  ",
+            (false, Basis::Unverifiable) => "UNVERIFIABLE",
+            (false, _) => "BAD ",
+        };
+        let basis = match b.basis {
+            Basis::Algorithm => "algorithm",
+            Basis::ReferenceConstant => "reference constant",
+            Basis::UnchangedFromReference => "unchanged from reference",
+            Basis::Unverifiable => "unknown rule, changed",
+        };
+        println!("{:<16} {verdict} [{basis}]", b.name);
+    }
+    println!("{}", ra.attestation.note);
+    if ra.attestation.satisfied {
+        println!(
+            "Verified against the reference; nothing written ({}).",
+            opentune_checksum::REFERENCE_VERIFY_ONLY
+        );
+        Ok(())
+    } else {
+        Err(anyhow!(
+            "the image does not verify against the reference and was NOT modified: {}",
+            opentune_checksum::REFERENCE_VERIFY_ONLY
+        ))
+    }
+}
+
 /// `checksum <action>`
 pub fn run(ctx: &CliContext, action: ChecksumAction) -> Result<()> {
     match action {
@@ -58,16 +106,19 @@ pub fn run(ctx: &CliContext, action: ChecksumAction) -> Result<()> {
             reference,
             only_bad,
         } => {
-            let algo = ctx.require_checksum(&algo)?;
+            let algo_id = algo;
+            let algo = ctx.require_checksum(&algo_id)?;
             let mut img = std::fs::read(&file)?;
-            let fixes = match reference {
-                Some(r) => {
-                    let refimg = std::fs::read(&r)
-                        .with_context(|| format!("read reference {}", r.display()))?;
-                    algo.correct_with_reference(&mut img, &refimg)?
-                }
-                None if only_bad => opentune_checksum::correct_bad_only(&*algo, &mut img)?,
-                None => algo.correct(&mut img)?,
+            if let Some(r) = reference {
+                // Verify-only: the file is never written on this path.
+                let refimg =
+                    std::fs::read(&r).with_context(|| format!("read reference {}", r.display()))?;
+                return verify_against_reference(&*algo, &algo_id, &img, &refimg);
+            }
+            let fixes = if only_bad {
+                opentune_checksum::correct_bad_only(&*algo, &mut img)?
+            } else {
+                algo.correct(&mut img)?
             };
             if fixes.is_empty() {
                 println!("No corrections needed.");
