@@ -12,7 +12,7 @@
 //!   [`write_global`] → [`DiagLog::write`], which bounds and masks it
 //!   ([`sanitize`], [`mask`]) before it reaches the file. Records made before
 //!   the app data dir is known (the panic hook and the startup marks run
-//!   before Tauri's setup) wait in a small in-memory buffer and follow the
+//!   before the front end's setup) wait in a small in-memory buffer and follow the
 //!   session header when the front end opens the file ([`DiagLog::open`] on
 //!   [`global`]; the desktop's `diaglog::init`).
 //! * **Never in the way.** One `write` per record behind a mutex (no
@@ -45,9 +45,10 @@
 //! [`read_since_session`], [`read_all`], [`sessions`] and [`log_dir`].
 //!
 //! This crate is the front-end-neutral part, shared by OpenTune's front
-//! ends. The Tauri desktop app re-exports it as `opentune_desktop::diaglog`
-//! and adds what needs Tauri there: `init` (app data dir, package info,
-//! WebView version) and the `diag_log*` commands.
+//! ends; the native app opens the file itself. The JS-error and
+//! command-error records above came from the former Tauri desktop app
+//! (`opentune_desktop::diaglog`, removed after v0.8.0); the reader still
+//! accepts them in older logs.
 
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};

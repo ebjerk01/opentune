@@ -3,8 +3,8 @@
 A thin [UniFFI](https://mozilla.github.io/uniffi-rs/) binding that re-exports
 OpenTune's **offline** calibration workflow to Kotlin (Android) and any other
 UniFFI target. It owns no new logic — every function mirrors an operation
-already in the CLI (`crates/opentune-cli`) and the desktop Tauri backend
-(`desktop/src-tauri`), driven by the offline mock/file driver so the whole
+already in the CLI (`crates/opentune-cli`) and the native desktop app
+(`native/`), driven by the offline mock/file driver so the whole
 pipeline runs on a local flash-image `.bin` with no hardware.
 
 ## API (proc-macro bindings)

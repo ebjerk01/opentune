@@ -1,8 +1,8 @@
 //! # Live datalogging session engine
 //!
 //! The frontend-neutral engine behind a front end's "Live log" panel (moved
-//! out of the desktop's `feat_logging.rs`; the desktop's `log_start` /
-//! `log_tick` / `log_stop` Tauri commands are thin glue over it):
+//! out of the former Tauri desktop app's `feat_logging.rs`, removed after
+//! v0.8.0; the native app's Live log view drives it):
 //!
 //! * [`load_def`] reads a RomRaider-style `logger.xml` or a pack's JSON
 //!   [`opentune_definitions::logdef::LogDef`]; [`poll_on`] is one stateless poll on the
@@ -392,7 +392,7 @@ impl LiveRun {
 }
 
 /// A front end's live-session state: the current (or last) live session
-/// (the desktop keeps it as Tauri-managed state).
+/// (the front end keeps it as app state).
 #[derive(Default)]
 pub struct LiveLogState {
     cur: Mutex<Option<Arc<LiveRun>>>,

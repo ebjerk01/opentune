@@ -2,10 +2,10 @@
 //!
 //! OpenTune ships **no** OEM seed/key algorithm, and this module adds none. It
 //! is an extension point: an embedding app (a plugin build) passes resolvers in
-//! the desktop's `DesktopConfig::seedkeys` and the core asks
+//! the native app's `NativeConfig::seedkeys` and the core asks
 //! them, by id, wherever it can unlock a module:
 //!
-//! * a service script that names a `seedkey` id (the desktop's Service panel);
+//! * a service script that names a `seedkey` id (the Service panel);
 //! * the Utilities seed/key calculator, for an id that is not one of its
 //!   generic transforms (the result is labelled as plugin-supplied);
 //! * a plugin's own read/flash commands, which attach a resolved handler to a
@@ -25,7 +25,7 @@
 //!
 //! Last, `unlockecu:<EcuName>` resolves through the user's UnlockECU-format
 //! definitions loader when the embedder configured one
-//! (the desktop's `DesktopConfig::seedkey_loader`,
+//! (the native app's `NativeConfig::seedkey_loader`,
 //! Bench tier: alpha / bench channels only; see `docs/SEEDKEY-LOADER.md`).
 
 use crate::channel::BuildChannel;
@@ -33,7 +33,7 @@ use opentune_core::protocol::seedkey::SeedKey;
 use opentune_security::seedkey_loader::{Loader, LoaderConfig};
 use std::sync::{Arc, Mutex};
 
-/// Looks up a seed/key algorithm by id (see the desktop's `DesktopConfig::seedkeys`).
+/// Looks up a seed/key algorithm by id (see the native app's `NativeConfig::seedkeys`).
 /// Return `None` for ids the resolver does not know.
 pub type SeedKeyResolver = fn(&str) -> Option<Box<dyn SeedKey>>;
 

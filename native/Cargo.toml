@@ -1,13 +1,13 @@
 [package]
 name = "opentune-native"
-# The native frontend has its own version line until it replaces the webview
-# app (planned as 1.0.0-beta); do not tie it to the Tauri app's version yet.
+# Follows the 0.x release line (scripts/bump-version.sh keeps it in step);
+# it replaced the Tauri webview app, which was removed after v0.8.0.
 version = "0.8.0"
 description = "OpenTune native desktop frontend (egui/eframe on wgpu) - prototype"
 edition = "2021"
 license = "GPL-3.0-or-later"
 publish = false
-# Not part of the root workspace (like desktop/src-tauri): its GUI dependency
+# Not part of the root workspace: its GUI dependency
 # tree and lockfile stay out of the core workspace and its CI.
 [workspace]
 

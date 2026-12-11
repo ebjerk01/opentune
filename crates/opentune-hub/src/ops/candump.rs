@@ -14,10 +14,9 @@
 //! adapter; a stop ends the capture through a stop flag the capture loop
 //! checks every 100 ms.
 //!
-//! Moved verbatim from the desktop's `feat_candump.rs` (which keeps the
-//! `candump_start` / `candump_status` / `candump_stop` Tauri commands as glue),
-//! so another front end runs the identical capture job. The JSON shapes are
-//! the desktop commands' replies.
+//! Moved verbatim from the former Tauri desktop app's `feat_candump.rs`
+//! (removed after v0.8.0), so every front end runs the identical capture job.
+//! The JSON shapes are that app's former `candump_*` command replies.
 
 use crate::adapter::{AdapterHub, Session};
 use opentune_core::{Interface, MonitorOpts};
@@ -150,7 +149,7 @@ impl Capture {
     }
 }
 
-/// Capture state (Tauri-managed in the desktop): the current (or last) capture.
+/// Capture state (front-end app state): the current (or last) capture.
 #[derive(Default)]
 pub struct CandumpState {
     cur: Mutex<Option<Arc<Capture>>>,

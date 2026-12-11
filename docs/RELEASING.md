@@ -1,11 +1,12 @@
 # Releasing OpenTune
 
 Releases are cut by pushing a tag. [`.github/workflows/release.yml`](../.github/workflows/release.yml)
-builds the `opentune` CLI for every platform and the Tauri desktop app, signs the
-desktop update bundles, writes the updater manifest and creates **one** GitHub
-release holding everything. The owner runbook (secrets, dry run, verifying an
-update end to end) is in
-[`desktop/UPDATER.md` → Publishing a signed release](../desktop/UPDATER.md#publishing-a-signed-release).
+builds the `opentune` CLI for every platform and the native (egui) desktop app's
+Linux AppImage, signs the AppImage with the updater key, writes the updater
+manifest and creates **one** GitHub release holding everything.
+
+The Tauri desktop app (`desktop/`) was removed after v0.8.0; v0.8.0 is the last
+release that carries its bundles. The native app is the only desktop frontend.
 
 ## Versions: one source of truth
 
@@ -16,13 +17,13 @@ scripts/bump-version.sh --check        # all fields agree (CI, every push)
 scripts/bump-version.sh --check v0.4.0 # ...and equal this tag (release CI)
 ```
 
-It keeps these in step: `[workspace.package] version` in the root `Cargo.toml`
-(inherited by every crate with `version.workspace = true`, including the CLI),
-`desktop/src-tauri/Cargo.toml`, `desktop/src-tauri/tauri.conf.json` (the version
-the updater compares), `desktop/package.json`, and the matching entries of both
-`Cargo.lock` files. Crates that pin their own version, and the Android app, are
-versioned separately. Build metadata (`+...`) is rejected because GitHub rewrites
-`+` in asset names.
+It keeps these in step: `native/Cargo.toml`'s `[package] version` (the version
+the in-app updater compares), `[workspace.package] version` in the root
+`Cargo.toml` (inherited by every crate with `version.workspace = true`,
+including the CLI), and the matching entries of `Cargo.lock` and
+`native/Cargo.lock`. Crates that pin their own version, and the Android app,
+are versioned separately. Build metadata (`+...`) is rejected because GitHub
+rewrites `+` in asset names.
 
 ## Cutting a release
 
@@ -33,63 +34,59 @@ versioned separately. Build metadata (`+...`) is rejected because GitHub rewrite
    ([`scripts/changelog-section.py`](../scripts/changelog-section.py)).
 2. `git tag -a vX.Y.Z -m "OpenTune X.Y.Z" && git push origin vX.Y.Z`.
 3. The *Release* workflow runs:
-   - **prepare** — tag = every version field; `tauri.conf.json`'s updater endpoint
-     is this repository's `releases/latest/download/latest.json` and its pubkey
-     is a valid minisign key; the `TAURI_SIGNING_PRIVATE_KEY` secret exists.
-     Any failure stops the run before a build starts.
+   - **prepare** — tag = every version field; the updater endpoint in
+     [`native/updater.json`](../native/updater.json) is this repository's
+     `releases/latest/download/latest.json` and its pubkey is a valid minisign
+     key; the `TAURI_SIGNING_PRIVATE_KEY` secret exists. Any failure stops the
+     run before a build starts.
    - **cli** — `opentune-vX.Y.Z-<target>.tar.gz|zip` for Linux (ubuntu-22.04,
      glibc 2.35), Windows, macOS x86_64 and arm64.
-   - **desktop** — Linux AppImage + `.deb` on ubuntu-22.04 (glibc baseline, see
-     [`desktop/portable-build/`](../desktop/portable-build/README.md)), Windows NSIS
-     `-setup.exe` (+ `.msi` for versions without a pre-release part, because WiX
-     accepts only numeric pre-release identifiers). With
-     `createUpdaterArtifacts: true` and the key, every bundle gets a `.sig`.
+   - **native** — `OpenTune-native-X.Y.Z-x86_64.AppImage`
+     (`native/packaging/build-appimage.sh`) on ubuntu-22.04 (glibc 2.35
+     baseline: an AppImage bundles its libraries but not glibc, so it runs on
+     Debian 12+/Ubuntu 22.04+), signed with `tauri signer sign` (writes the
+     `.sig`; the Tauri CLI is only used as the signer).
    - **publish** — [`scripts/make-latest-json.py`](../scripts/make-latest-json.py)
      verifies each `.sig` (Ed25519, key id must match the app's pubkey) and
-     writes `latest.json`; `SHA256SUMS.txt` covers every asset; `gh release
+     writes `latest.json` with the native AppImage as the Linux target
+     (`linux-x86_64-appimage` and the default `linux-x86_64`); it refuses to
+     write one without it. `SHA256SUMS.txt` covers every asset; `gh release
      create` makes a **draft** (set the repository variable
      `OPENTUNE_RELEASE_AUTO_PUBLISH=true` to publish directly). A re-run replaces
      a draft's assets but never touches a published release.
-4. Review the draft, then publish it ("Set as the latest release").
+4. Review the draft (assets, notes, `latest.json` URLs point at
+   `releases/download/vX.Y.Z/...` and the native AppImage), then publish it
+   ("Set as the latest release"). From that moment installed Linux apps are
+   offered the update.
+5. Verify from an older build: start an installed older native AppImage →
+   **Updates** → *Check for updates* → *Download and verify* → *Install and
+   restart*. Quick server-side checks:
+
+   ```sh
+   curl -sL https://github.com/ebjerk01/opentune/releases/latest/download/latest.json | jq .version
+   sha256sum -c SHA256SUMS.txt     # in a folder with the downloaded assets
+   ```
 
 ### Dry run
 
 Actions → *Release* → **Run workflow** (`workflow_dispatch`) runs the same
-builds with `--no-sign`, keeps the bundles as workflow artifacts and publishes
+builds without signing, keeps the bundles as workflow artifacts and publishes
 nothing. It needs no secrets.
 
-### Desktop platforms
+### Platforms
 
-| Platform | Built | Updater key in `latest.json` |
+| Platform | Built by the workflow | Updater key in `latest.json` |
 | --- | --- | --- |
-| Linux x86_64 AppImage | yes | `linux-x86_64`, `linux-x86_64-appimage` |
-| Linux x86_64 `.deb` | yes | `linux-x86_64-deb` |
-| Windows x86_64 NSIS | yes | `windows-x86_64`, `windows-x86_64-nsis` |
-| Windows x86_64 MSI | full releases only | `windows-x86_64-msi` |
-| macOS | **no** | — |
+| Linux x86_64 native AppImage | yes | `linux-x86_64`, `linux-x86_64-appimage` |
+| Windows x86_64 native zip | **no** — built by hand (`native/packaging/build-windows.sh`, llvm-mingw) and attached to the release | — |
+| macOS native `.app` | **no** — `native/packaging/build-macos.sh` on a Mac, unsigned | — |
+| CLI (Linux, Windows, macOS x86_64 + arm64) | yes | — |
 
-macOS desktop bundles are skipped on purpose: without an Apple Developer ID
-(code signing + notarization) a downloaded `.app` is refused as "damaged" on
-Apple silicon, and the project has no Mac to test on. The macOS **CLI** is still
-built. Adding a signed macOS job later only needs the bundles in the publish
-step; the generator already maps `.app.tar.gz` to `darwin-*`.
-
-### Native app (egui)
-
-The `native` job builds the native-frontend Linux AppImage
-(`native/packaging/build-appimage.sh`), signs it with the **same** updater key
-(`tauri signer sign`, so no second key), and the publish job attaches it as
-`OpenTune-native-<version>-x86_64.AppImage` + `.sig`. Its version is held in
-lockstep by `bump-version.sh` like every other field.
-
-It **is** the Linux updater target: the publish job runs `make-latest-json.py`
-with `--native-frontend`, which points `linux-x86_64-appimage` (and the default
-`linux-x86_64`) at the native AppImage and leaves the desktop (Tauri) AppImage a
-plain downloadable asset. So on a full release, installed apps auto-update their
-Linux frontend from Tauri to native. **Windows and macOS updater targets are
-unchanged** — the native self-updater is Linux/AppImage only, so those stay on
-the desktop line. `--native-frontend` is default-off; dropping it reverts the
-Linux target to the Tauri AppImage. See `docs/NATIVE-UPDATER.md`.
+The native self-updater is Linux/AppImage only, so there is no Windows or
+macOS updater target. Installed **Tauri** desktop apps on Windows (NSIS/MSI)
+and from the Linux `.deb` are no longer updated after v0.8.0: install the
+native app by hand. Installed Tauri **AppImages** were moved to the native
+AppImage by the v0.8.0 update.
 
 ## Channels: full releases vs pre-releases
 
@@ -116,9 +113,26 @@ It uses only a public minisign test vector — never the project's key.
 ## The signing key
 
 The updater only installs bundles signed by the private key matching the
-`pubkey` in `tauri.conf.json`. That key already exists and is held by the owner;
-it reaches CI only as the `TAURI_SIGNING_PRIVATE_KEY` (+ `_PASSWORD`) secrets.
-If it is ever lost or leaked, see the rotation note in
-[`desktop/UPDATER.md`](../desktop/UPDATER.md): installed apps trust only the
-baked-in public key, so a new key needs a transition release signed with the old
-one.
+`pubkey` in [`native/updater.json`](../native/updater.json) (key id
+`C273EE936EDA2C76`, Ed25519 minisign — the same key the Tauri app trusted, so
+no installed app had to change keys). The native app embeds the same pubkey
+(`native/src/updater.rs`; a unit test keeps the two equal).
+
+The private key exists and is held by the owner; it reaches CI only as the
+repository secrets `TAURI_SIGNING_PRIVATE_KEY` (the key file's full text) and
+`TAURI_SIGNING_PRIVATE_KEY_PASSWORD` (its password, if it has one), exported
+only into the one signing step. Rules:
+
+- The private key and its password are **never** committed, printed in logs,
+  echoed, or embedded in any artifact. Only the **public** key is in the repo.
+- A tag build without `TAURI_SIGNING_PRIVATE_KEY` fails in `prepare`: an
+  unsigned release would strand every installed app on its current version.
+- If the key is ever lost or leaked, rotate it: generate a new pair
+  (`tauri signer generate`), update `native/updater.json` **and**
+  `native/src/updater.rs`, and plan a transition — installed apps trust only the
+  baked-in public key, so the release that introduces the new key must itself be
+  signed with the old one.
+
+Updater signing is not OS code signing (Authenticode, Apple Developer ID /
+notarization) and makes no reproducible-build claim; see
+[`CODE_SIGNING_POLICY.md`](../CODE_SIGNING_POLICY.md).

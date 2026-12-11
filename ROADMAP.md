@@ -1,8 +1,8 @@
 # OpenTune Roadmap
 
 > ⚠️ **Status: early alpha.** The offline tooling works on a `.bin`; the **native desktop
-> app** is a public beta pre-release (v1.0.0-beta.1; the earlier Tauri app is v0.7.0 with signed
-> auto-update) and the Android app is unreleased. **Read-only diagnostics now have real-car
+> app** is the only desktop app and the signed Linux auto-update target since v0.8.0 (the earlier
+> Tauri app was removed after v0.8.0) and the Android app is unreleased. **Read-only diagnostics now have real-car
 > validation** on two VAGs over an OpenPort 2.0 — a Passat CC (engine EDC17 identify + fault
 > codes + live data + CALID/CVN over UDS; read-only DSG DQ250 and Haldex Gen4 over VW TP2.0) and
 > a Golf (EDC16 1.9 TDI engine identify + live measuring blocks over VW TP2.0) — but coding,
@@ -75,11 +75,12 @@ Everything here operates on a flash `.bin`.
 
 ### Apps
 - [x] **Native desktop app** (`native/`, egui/wgpu) — every panel of the desktop app rebuilt natively over the shared core (calibration, vehicle panels in the Bench tier, reference, guide, Check my car), the same safety model (typed confirmation + backup before any module change; read allow-list), Linux AppImage + Windows zip packaging (macOS from source). **v1.0.0-beta.1** pre-release.
-- [ ] Native app: signed release pipeline + in-app "what's new" from releases, then retire the Tauri app; TunerStudio online write (needs a device-level confirm/backup API)
-- [x] **Desktop (Tauri)** — identify, checksum verify/fix, findmaps, map viewer **+ editor** (edit/interpolate/smooth, write-back + checksum fix), **compare**, flash (mock), vault, offline guide
-- [x] **Portable Linux builds** — glibc baseline fixed (`ubuntu-22.04` CI + a `debian:bookworm` Docker recipe in `desktop/portable-build/`); alpha AppImage + `.deb`
+- [x] Native app: signed release pipeline (Linux updater target since v0.8.0) + in-app "what's new" from releases; the Tauri app is retired (removed after v0.8.0)
+- [ ] Native app: TunerStudio online write (needs a device-level confirm/backup API)
+- [x] **Desktop (Tauri)** *(removed after v0.8.0; superseded by the native app)* — identify, checksum verify/fix, findmaps, map viewer **+ editor** (edit/interpolate/smooth, write-back + checksum fix), **compare**, flash (mock), vault, offline guide
+- [x] **Portable Linux builds** — glibc baseline fixed (`ubuntu-22.04` release builds; the Tauri-era `debian:bookworm` recipe went with `desktop/`); native AppImage
 - [x] **Android `opentune-ffi`** — UniFFI binding over the core (compile-verified; Kotlin bindings generated) + a Jetpack Compose app (`android/`)
-- [~] Desktop auto-update + signed releases — release pipeline ready (`release.yml`: version check, signed Linux AppImage/.deb + Windows NSIS/MSI, `.sig` verified against the pubkey, `latest.json` + SHA256SUMS, draft release; `scripts/bump-version.sh`; `docs/RELEASING.md`, `desktop/UPDATER.md`). First signed release v0.5.0 (2026-11-18). Windows code signing: SignPath Foundation declined 2026-11-18 (project too new; reapply once it has public traction), see `CODE_SIGNING_POLICY.md`. macOS desktop skipped (no Developer ID); Windows installers not code-signed.
+- [~] Desktop auto-update + signed releases — release pipeline ready (`release.yml`: version check, signed native Linux AppImage, `.sig` verified against the pubkey in `native/updater.json`, `latest.json` + SHA256SUMS, draft release; `scripts/bump-version.sh`; `docs/RELEASING.md`). First signed release v0.5.0 (2026-11-18); the Tauri bundles (AppImage/.deb, Windows NSIS/MSI) shipped up to v0.8.0. No Windows/macOS updater target for the native app yet (its Windows zip is built by hand). Windows code signing: SignPath Foundation declined 2026-11-18 (project too new; reapply once it has public traction), see `CODE_SIGNING_POLICY.md`. macOS desktop skipped (no Developer ID); Windows builds not code-signed.
 - [x] **Android APK built + verified on real hardware** (SM-P600): installs, launches to the UI, the UniFFI native lib loads & round-trips into the Rust core — no crash. Debug/alpha build.
 
 ---
@@ -249,19 +250,19 @@ unit-testable offline; the live paths are 🔒 (need a car/adapter).
 - [ ] **Renesas SH boot mode** read/write (SH7055/SH7058/**SH725xx**) — bench/boot access for Subaru/Mitsubishi *and* the SH725xx DSG (DQ381) TCU. 🔒 bench. Refs: **fenugrec/npkern** (GPL-3, SH RAM kernel), EcuFlash SH boot-mode behavior, NefMoto loaders.
 
 ### Frontends (all local — no server)
-- [x] **Plugin host** — desktop is a library (`opentune_desktop`) + thin binary; embedders add commands that share the adapter lock, extra checksum algorithms, a build channel, and UI overlay panels (`extensions.js` + `OTNav.register`). See `docs/PLUGINS.md`.
+- [x] **Plugin host** — the native app is a library (`opentune_native`) + thin binary; embedders call `run(NativeConfig)` with extra views, checksum algorithms, seed/key resolvers, an adapter and a build channel. See `docs/PLUGINS.md`. *(The Tauri host, `opentune_desktop` with UI overlay panels, was removed after v0.8.0.)*
 - [x] **Plugin hooks for unlock + CLI reuse** (OEM-free extension points; the embedder owns every algorithm, core ships none):
   - [x] `Interface::set_seed_key` — any registry-opened driver takes a caller-supplied `SeedKey` (10 drivers with an unlock step accept it; the rest return `false`).
-  - [x] `DesktopConfig.seedkeys` resolver — plugin read/flash panels (`adapter::apply_seed_key`), service scripts (optional `seedkey` id) and the seed/key calculator (`source: "plugin"`) unlock through it.
+  - [x] `DesktopConfig.seedkeys` resolver (Tauri, removed; native: `NativeConfig::seedkeys`) — plugin read/flash panels (`adapter::apply_seed_key`), service scripts (optional `seedkey` id) and the seed/key calculator (`source: "plugin"`) unlock through it.
   - [x] **CLI host API** — `opentune-cli` is a library (`opentune_cli`) + thin binary: `run_with(CliConfig { seedkeys, checksums, drivers, extra commands })`, a `CliContext` for extra commands, `--seedkey <id>` on `info/read/flash/dump/identify/service`, collisions refused at startup. See `docs/PLUGINS.md`.
 - [x] **Batch-5 desktop panels** — **Controllers** (browse controller defs incl. packs, offline CAN-log decode, Vector ASC too), **SA2 script** (script/file/own container → disassembly + key preview; arm for live sessions on Bench builds), shared **pack picker** in the engine panels, **DoIP Discover** in the adapter box and a **GPS** card on Live log/Dashboard (both Bench tier).
-- [x] **Desktop code split** — `lib.rs` (2,900 → 460 lines) and `app.js` into modules, `node --test` UI tests (11th gate), a compile-time plugin-API test that pins every path plugins use.
+- [x] **Desktop code split** *(Tauri app, removed after v0.8.0)* — `lib.rs` (2,900 → 460 lines) and `app.js` into modules, `node --test` UI tests (11th gate), a compile-time plugin-API test that pins every path plugins use.
 - [x] **Sidebar groups + tiers** — Calibration · Vehicle · Reference · Help · Bench. Car-facing tools start in the Bench section (alpha/bench builds only) and move up once tested on a real car.
 - [x] **In-app help** — a guide page per panel plus a help strip on every panel (risk, what you need, three steps, open full guide). Guide renderer handles wrapped lists and links.
 - [x] **ECU database** (`database/units`, `opentune-db`, CLI `db`, desktop panel) — 17 ECU/TCU/AWD units with read methods, checksum family, vehicles and sourced bench pinouts; a validator enforces per-pin sources and confidence (disputed pins are never part of bench wiring).
 - [x] **Safer file writes** — checksum fix saves to a new file by default (overwrite archives the original first), flash archives the target to the vault, map write-back reports which checksum it used.
-- [x] **Fast startup** — nothing heavy before the first paint: definitions/catalog parsed once on a background thread and cached, startup commands async, panels load on first show, WebKitGTK DMA-BUF renderer off by default on Linux; `OPENTUNE_TRACE_STARTUP=1` prints a timing breakdown (`docs/TROUBLESHOOTING-STARTUP.md`). ~1.1 s to first frame on a desktop test machine.
-- [x] **Process gates** — `scripts/check.sh` (all CI gates incl. desktop + UI JS), tracked pre-commit hook, CI jobs for the desktop crate and UI, doc-drift tests (CLI commands, drivers, checksum ids, crates must be documented); `docs/DEVELOPMENT.md`.
+- [x] **Fast startup** *(Tauri app, removed after v0.8.0)* — nothing heavy before the first paint: definitions/catalog parsed once on a background thread and cached, startup commands async, panels load on first show, WebKitGTK DMA-BUF renderer off by default on Linux; `OPENTUNE_TRACE_STARTUP=1` prints a timing breakdown. ~1.1 s to first frame on a desktop test machine.
+- [x] **Process gates** — `scripts/check.sh` (all CI gates incl. the native app), tracked pre-commit hook, a CI job for the native crate (fmt, clippy, test, `--locked`), doc-drift tests (CLI commands, drivers, checksum ids, crates must be documented); `docs/DEVELOPMENT.md`.
 - [~] *(desktop: adapter capability bar + capability-gated car-facing panels — coding/adaptation/autoscan/service/logging/OBD/dashboard/inspection/CAN capture — in the Bench tier until vehicle-tested; Debug console alpha-only)* Wire every pillar into the desktop app (now the **native app**, which has every Tauri panel) as the suite's primary face, with **guided wizards** (coding/adaptation/service/flash) + live dashboards; **Android** companion over USB-OTG/BLE; **CLI** for automation. Signed **OpenTune** AppImages from GitHub Releases.
 
 ### Definition ecosystem (the scaling lever)
@@ -298,7 +299,6 @@ Ranked by value, liftability and dependencies. **Offline** items need only a `.b
 - **EDC17CP14 maps** (Passat CC) — need a VAG CP14 stock read, ideally with a tune of it.
 - **PCR2.1 CASM2L95 maps** — need a tune of that software (or the relocation helper).
 - **EDC17 CP42 nested block** — the check rule is unknown; needs a stock/tuned pair.
-- **Slow start on one laptop (30–40 s)** — not reproducible on a desktop (~1.3 s); needs an `OPENTUNE_TRACE_STARTUP=1` log from the affected machine (`docs/TROUBLESHOOTING-STARTUP.md`).
 
 **🔒 Hardware-gated — later**
 - **Car sessions, read-only** (`docs/FIRST-CAR-TEST.md`) — live identify ✅ (2026-11-18); next: full OBD read (DTCs, readiness, freeze frame), live DTC read/clear, DSG/Haldex reads over TP2.0, GPS on a drive

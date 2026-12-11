@@ -1236,8 +1236,8 @@ reg.register("mock", "Mock / file driver", || Box::new(MockDriver::new()));
 - [ ] `diag()` overridden if the driver owns a `DiagTransport`.
 - [ ] `can_monitor()` overridden if the adapter can capture raw frames passively.
 - [ ] Registered in the CLI registry (`crates/opentune-cli/src/registry.rs`) and,
-      for a user-facing adapter, the desktop registry
-      (`desktop/src-tauri/src/main.rs`).
+      for a user-facing adapter, the desktop app's registry
+      (`crates/opentune-hub/src/drivers.rs`).
 - [ ] Progress reported; errors use the structured `Error` variants.
 - [ ] No safety logic in the driver.
 - [ ] Tests, ideally hardware-free. `cargo fmt` + `clippy` clean.

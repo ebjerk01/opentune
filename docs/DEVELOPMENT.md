@@ -2,42 +2,46 @@
 
 The working agreement for everyone changing OpenTune — human contributors and
 coding agents alike. It exists because of real failures: unformatted code merged
-to `main` kept CI red for a day, the desktop crate (outside the workspace)
-piled up clippy errors CI never ran, and dozens of doc claims drifted from the
+to `main` kept CI red for a day, a crate outside the workspace (then the
+Tauri desktop app, later the native app's lock file) piled up errors CI never
+ran, and dozens of doc claims drifted from the
 code. Each rule below closes one of those holes.
 
 ## 1. One command runs every gate
 
 ```sh
 scripts/check.sh               # every gate CI runs, in CI order
-scripts/check.sh --fast        # fmt + clippy only (workspace + desktop)
-scripts/check.sh --no-desktop  # workspace + data gates only
+scripts/check.sh --fast        # fmt + clippy only (workspace + native)
+scripts/check.sh --no-native   # workspace + data gates only
 ```
 
 It stops at the first failure and names the failing gate. Order:
 
 1. workspace `cargo fmt --all -- --check`
-2. `cargo clippy --workspace --all-targets -- -D warnings`
-3. `cargo test --workspace` (includes the doc-drift tests, §5)
-4. `opentune ecudefs validate ecudefs`
-5. `opentune db validate --require-access`
-   (then the `opentune-udssim` conformance harness against python-udsoncan /
-   python-doipclient, [`tools/conformance/`](../tools/conformance/README.md) —
+2. `cargo clippy --locked --workspace --all-targets -- -D warnings`
+3. `cargo test --locked --workspace` (includes the doc-drift tests, §5)
+4. data gates: `opentune ecudefs validate ecudefs --require-provenance`,
+   `opentune packs validate packs`, `opentune controller validate ctrldefs`,
+   the privacy scan of the data directories, `opentune db validate
+   --require-access`, and the Android bundled-ecudefs sync check
+5. the `opentune-udssim` conformance harness against python-udsoncan /
+   python-doipclient ([`tools/conformance/`](../tools/conformance/README.md)) —
    run when `OPENTUNE_CONFORMANCE_PYTHON` or `python3` can import both
-   packages, skipped with a notice otherwise)
-6. `desktop/src-tauri`: `cargo fmt -- --check`
-7. desktop clippy, default features and `--features alpha`, `-D warnings`
-8. desktop `cargo test --features alpha`
-9. `node --check` on every `desktop/ui/src/*.js` and `desktop/preview/*.js`
-10. `node --test` on `desktop/ui/tests/` when that directory exists
+   packages, skipped with a notice otherwise; the SA2 differential check only
+   when `OPENTUNE_SA2_PYTHON` is set
+6. `native/` (the desktop app, outside the workspace): `cargo fmt -- --check`
+7. native `cargo clippy --locked --all-targets -- -D warnings`
+8. native `cargo test --locked`
 
-CI runs the same gates as five jobs in [`.github/workflows/ci.yml`](../.github/workflows/ci.yml):
-`check` (1–3), `ecudefs` (4–5), `conformance` (the udsoncan harness),
-`desktop` (6–8, on ubuntu-22.04) and `ui` (9–10).
-If you add a gate, add it to both places.
+CI runs the same gates as jobs in [`.github/workflows/ci.yml`](../.github/workflows/ci.yml):
+`check` (1–3), `ecudefs` (4, plus a privacy scan of the data files a PR
+changes), `conformance` (the udsoncan harness), `sa2` (the SA2 differential
+check), `native` (6–8, on ubuntu-22.04) and `release-scripts`
+(`bump-version.sh --check` + `scripts/test-release-scripts.sh`). If you add a
+gate, add it to both places.
 
 Enable the tracked pre-commit hook once per clone — it catches the cheap things
-(formatting of both crates, syntax of staged UI JavaScript) in seconds:
+(formatting of the workspace and the native crate) in seconds:
 
 ```sh
 scripts/setup-hooks.sh         # git config core.hooksPath .githooks
@@ -58,12 +62,12 @@ cut from `main`:
   someone else is merging into. `--no-verify` is for emergencies, and CI will
   still catch it.
 - Parallel workers use separate worktrees and touch distinct files where they
-  can. Run `cargo fmt --all` (and `cargo fmt` in `desktop/src-tauri`) before
+  can. Run `cargo fmt --all` (and `cargo fmt` in `native/`) before
   handing a branch back.
 
 ## 3. Commit hygiene
 
-- Imperative subject with a scope prefix (`core: …`, `desktop: …`, `docs: …`,
+- Imperative subject with a scope prefix (`core: …`, `native: …`, `docs: …`,
   `ci: …`), body explaining *why* when it isn't obvious.
 - One logical change per commit; keep unrelated changes in separate commits.
   Formatting-only and refactor-only commits stay separate from behaviour changes.
@@ -82,9 +86,9 @@ export CARGO_TARGET_DIR=~/build/opentune
 
 This keeps worktrees small, stops editors and indexers from crawling gigabytes
 of artefacts, and lets several worktrees share nothing by accident (give each
-worktree its own directory). The desktop crate is not a workspace member and
-builds separately; `scripts/check.sh` puts it in `$CARGO_TARGET_DIR-desktop`
-(or `$DESKTOP_TARGET_DIR` if you set that).
+worktree its own directory). The native app crate is not a workspace member and
+builds separately; `scripts/check.sh` puts it in `$CARGO_TARGET_DIR-native`
+(or `$NATIVE_TARGET_DIR` if you set that).
 
 ### Building on another machine
 
@@ -93,7 +97,7 @@ on a faster build host instead: sync the worktree there (excluding `target/`,
 `.git` and `node_modules/`), set a persistent `CARGO_TARGET_DIR` on that host
 so rebuilds stay incremental, and run `scripts/check.sh` from the synced copy.
 The script needs no git metadata and only reads `CARGO_TARGET_DIR` /
-`DESKTOP_TARGET_DIR` from the environment, so a small `rsync` + `ssh` wrapper
+`NATIVE_TARGET_DIR` from the environment, so a small `rsync` + `ssh` wrapper
 is enough. `cargo fmt` and git work are cheap and can stay local.
 
 ## 5. Docs stay in step with the code
@@ -146,40 +150,18 @@ evidence for.
 | **bench-tested** | Exercised against real hardware on the bench (adapter + ECU on a power supply). |
 | **vehicle-tested** | Exercised end-to-end on a real vehicle. |
 
-### Sidebar tier rule (desktop)
+### Sidebar tier rule (desktop app)
 
-Desktop panels register with a tier (`desktop/ui/src/nav.js`):
+Native views register with a tier (`Tier` in `native/src/host.rs`; the built-in
+list is `native/src/views/builtin.rs`, each view module's `TIER`):
 
-- `"public"` — shown in every build.
-- `"bench"` — shown only in alpha/bench builds, grouped under *Bench*.
+- `Tier::Public` — shown in every build.
+- `Tier::Bench` — shown only in alpha/bench builds, grouped under *Bench*.
 
-**Anything that talks to a car stays tier `"bench"` until it is vehicle-tested.**
-Offline tools (working on files only) may be `"public"` once real-image-tested.
-Promoting a panel is a one-line tier change in its own commit that names the
+**Anything that talks to a car stays `Tier::Bench` until it is vehicle-tested.**
+Offline tools (working on files only) may be `Tier::Public` once real-image-tested.
+Promoting a view is a one-line tier change in its own commit that names the
 evidence.
 
-## 8. UI preview without Tauri
-
-The desktop UI can be previewed in a plain browser with demo data — useful for
-reviewing UI changes without building the app:
-
-```sh
-python3 -I desktop/preview/build.py /path/outside/repo/preview.html
-```
-
-It inlines `desktop/ui` (unchanged) plus `desktop/preview/mock.js`, which stands
-in for the Tauri backend, and the per-panel `desktop/preview/fixtures-*.js`.
-The vehicle panels answer from the `vcar` virtual car (its demo profile and
-`packs/vcar-demo`, bundled by `build.py`); the calibration panels work on a
-synthetic stock / tuned image pair and the log viewer on a synthetic 60 s log.
-The pack picker lists every shipped pack from `packs/` (also bundled by
-`build.py`), and its **Load pack…** opens a fictional community pack with one
-skipped file (`fixtures-packs.js`).
-Every command a panel invokes should have a fixture — a missing one shows as
-"Preview: '<cmd>' has no demo data yet", and `desktop/ui/tests/preview.test.mjs`
-fails when a core command in `lib.rs` has none. Keep the fixtures in step when a
-command's shape changes; their JS is syntax-checked by the `ui` gate. Demo data
-must be obviously fake (placeholder VINs such as `WVWZZZ00000000000`, the
-virtual car's `TESTVCAR…`), never taken from a real car or dump. Never run `cargo tauri build` as a
-routine check — the gates above cover compilation; bundles are built by the
-release workflow.
+Never build release bundles (AppImage etc.) as a routine check — the gates
+above cover compilation; bundles are built by the release workflow.
