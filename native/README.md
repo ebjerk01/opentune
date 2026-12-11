@@ -4,9 +4,10 @@ The native OpenTune desktop app: **egui + eframe on wgpu** (Vulkan / Metal /
 DX12 / GL), no webview on any OS. It calls the Rust core **in-process**
 (`opentune-core`, `-checksum`, `-scan`, `-db`); there is no IPC bridge.
 
-Status: **in development** on its own line (roadmap APP-13, planned as
-1.0.0-beta). The Tauri app in `desktop/` is the shipping app and is not
-affected by this crate.
+Status: **early alpha**; the only desktop app since v0.8.0 (it replaced the
+Tauri app in `desktop/`, which was removed after v0.8.0) and the Linux
+auto-update target. Releases ship it as an AppImage (see
+[`docs/RELEASING.md`](../docs/RELEASING.md)).
 
 ## Layout
 
@@ -125,8 +126,8 @@ to the vault, the adapter and its capabilities, the build channel
 live feed (`live_feed`) and the shared GPS source (`gps`).
 
 **Seed/key definitions loader.** `NativeConfig::seedkey_loader` takes the
-user's UnlockECU-format definitions (as the Tauri app's
-`DesktopConfig::seedkey_loader`): `None` in the public build, honoured only
+user's UnlockECU-format definitions (as the former Tauri app's
+`DesktopConfig::seedkey_loader` did): `None` in the public build, honoured only
 on alpha / bench channels.
 
 The host enforces the safety rules: `write_file` needs an `Ack` (only

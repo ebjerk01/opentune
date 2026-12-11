@@ -1,5 +1,5 @@
 //! The adapter/session layer and the frontend-neutral helpers shared by
-//! OpenTune's front ends (the Tauri desktop app embeds it; another front end
+//! OpenTune's front ends (the native desktop app embeds it; another front end
 //! can use exactly the same code).
 //!
 //! * [`adapter`] — the app-wide adapter hub ([`adapter::AdapterHub`]: one

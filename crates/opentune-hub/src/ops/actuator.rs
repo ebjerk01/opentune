@@ -29,8 +29,8 @@
 //!   resolves through [`SeedKeys`] (a plugin, or the user's armed SA2 script;
 //!   OpenTune ships none).
 //!
-//! Moved verbatim from the desktop's `feat_actuator.rs` (which keeps the
-//! `actuator_*` Tauri commands as glue), so another front end runs the
+//! Moved verbatim from the former Tauri desktop app's `feat_actuator.rs`
+//! (removed after v0.8.0), so every front end runs the
 //! identical gates, run, stop and return-of-control path. The one seam is
 //! [`ExchangeLog`]: where [`begin`] appends each exchange line once a test
 //! has ended (the desktop's session log, `DebugLog`).
@@ -143,7 +143,7 @@ impl ActiveTest {
     }
 }
 
-/// Actuator state (Tauri-managed in the desktop): the current (or last) test.
+/// Actuator state (front-end app state): the current (or last) test.
 #[derive(Default)]
 pub struct ActuatorState {
     cur: Mutex<Option<Arc<ActiveTest>>>,

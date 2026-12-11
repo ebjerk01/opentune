@@ -6,21 +6,19 @@
 //! # One release, one format, one key (do not fork this)
 //!
 //! `latest.json`, the signature scheme and the signing key are EXACTLY the
-//! desktop (Tauri) app's, so a single release pipeline serves both frontends:
+//! ones the former desktop (Tauri) app used, so installed apps of either
+//! frontend update through one release pipeline:
 //!
-//! * the manifest URL ([`LATEST_JSON_URL`]) is the desktop updater endpoint in
-//!   `desktop/src-tauri/tauri.conf.json` (GitHub resolves `releases/latest` to
-//!   the newest published, non-prerelease release);
+//! * the manifest URL ([`LATEST_JSON_URL`]) is the endpoint in
+//!   `native/updater.json` (GitHub resolves `releases/latest` to the newest
+//!   published, non-prerelease release);
 //! * the signature is minisign (the Tauri updater scheme) — a prehashed or
 //!   legacy Ed25519 signature plus a signed trusted comment — carried in
 //!   `latest.json` exactly as [`scripts/make-latest-json.py`] writes it, and
 //!   verified here with the **same `minisign-verify` crate** the Tauri updater
-//!   uses, against the **same public key** ([`PUBKEY_B64`]). A bundle this app
-//!   accepts is one the desktop app would accept, and vice-versa;
-//! * there is no new native key and no new manifest. See `docs/NATIVE-UPDATER.md`
-//!   for the one owner decision this leaves open (the native crate's version
-//!   must join `scripts/bump-version.sh` before native becomes the sole, auto-
-//!   updating frontend).
+//!   uses, against the **same public key** ([`PUBKEY_B64`], also in
+//!   `native/updater.json`);
+//! * there is no new native key and no new manifest. See `docs/NATIVE-UPDATER.md`.
 //!
 //! # Everything is opt-in
 //!
@@ -34,9 +32,8 @@ use std::io::Read;
 use std::path::{Path, PathBuf};
 use std::time::Duration;
 
-/// The updater manifest URL. Identical to `plugins.updater.endpoints[0]` in
-/// `desktop/src-tauri/tauri.conf.json`, so both frontends read ONE manifest.
-/// GitHub's `releases/latest` skips drafts and pre-releases.
+/// The updater manifest URL: `endpoints[0]` in `native/updater.json` (a test
+/// keeps them equal). GitHub's `releases/latest` skips drafts and pre-releases.
 pub const LATEST_JSON_URL: &str =
     "https://github.com/ebjerk01/opentune/releases/latest/download/latest.json";
 
@@ -44,14 +41,14 @@ pub const LATEST_JSON_URL: &str =
 /// (not an AppImage) so the user can still update by hand.
 pub const RELEASES_URL: &str = "https://github.com/ebjerk01/opentune/releases";
 
-/// The updater public key, byte-for-byte `plugins.updater.pubkey` in
-/// `desktop/src-tauri/tauri.conf.json`: base64 of the two-line minisign public
-/// key, key id `C273EE936EDA2C76`. Every installed OpenTune trusts exactly this
-/// key; this is NOT a new native key. If it is ever rotated, rotate it in one
-/// place (`tauri.conf.json`) and mirror it here.
+/// The updater public key, byte-for-byte `pubkey` in `native/updater.json`
+/// (a test keeps them equal): base64 of the two-line minisign public key, key
+/// id `C273EE936EDA2C76`. Every installed OpenTune trusts exactly this key
+/// (the former Tauri app used the same one). If it is ever rotated, change
+/// `native/updater.json` and this constant together (see docs/RELEASING.md).
 pub const PUBKEY_B64: &str = "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEMyNzNFRTkzNkVEQTJDNzYKUldSMkxOcHVrKzV6d3RRV1pZeFJiVnFOZWp0YlZhQk1SMmJ6cHJQUGZ2Zk9DTm0waU9BRkJOa1kK";
 
-/// The documented key id (`desktop/UPDATER.md`); the embedded [`PUBKEY_B64`] is
+/// The documented key id (`docs/RELEASING.md`); the embedded [`PUBKEY_B64`] is
 /// checked against it in the tests so the constant cannot silently drift.
 #[cfg(test)]
 const PUBKEY_KEY_ID: &str = "C273EE936EDA2C76";
@@ -183,7 +180,7 @@ pub fn download_verified(
 
 /// Verify `data` against `signature_b64` (base64 of the minisign `.sig` text,
 /// as it appears in `latest.json`) using `pubkey_b64` (base64 of the two-line
-/// minisign public key, as in `tauri.conf.json`). `Ok(())` only on a good
+/// minisign public key, as in `native/updater.json`). `Ok(())` only on a good
 /// signature by the trusted key.
 ///
 /// Both prehashed (`ED`, BLAKE2b-512) and legacy (`Ed`) minisign signatures are
@@ -476,6 +473,17 @@ mod tests {
         );
         let key_line = text.lines().find(|l| l.trim().starts_with("RW")).unwrap();
         assert!(minisign_verify::PublicKey::from_base64(key_line.trim()).is_ok());
+    }
+
+    #[test]
+    fn embedded_key_and_url_match_the_release_config() {
+        // native/updater.json is what scripts/make-latest-json.py and the
+        // release workflow validate the release against; the app must trust
+        // the same key and poll the same URL.
+        let conf: serde_json::Value =
+            serde_json::from_str(include_str!("../updater.json")).unwrap();
+        assert_eq!(conf["pubkey"].as_str(), Some(PUBKEY_B64));
+        assert_eq!(conf["endpoints"][0].as_str(), Some(LATEST_JSON_URL));
     }
 
     #[test]

@@ -589,7 +589,9 @@ impl DriversView {
                 .show(ui, |ui| {
                     ui.add(
                         Label::new(
-                            RichText::new(&req.cmd).font(font(MONO_MEDIUM, 12.0)).color(t.fg),
+                            RichText::new(&req.cmd)
+                                .font(font(MONO_MEDIUM, 12.0))
+                                .color(t.fg),
                         )
                         .wrap(),
                     );
@@ -650,13 +652,19 @@ impl DriversView {
     /// a fall-back to the catalog when nothing is recognised.
     fn detection_pane(&mut self, ui: &mut Ui, t: &Tokens, jobs: Option<&Jobs>) {
         let mut do_rescan = false;
-        let Self { detect, install, .. } = self;
+        let Self {
+            detect, install, ..
+        } = self;
         theme::panel_frame(t)
             .inner_margin(Margin::same(14))
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 ui.horizontal_wrapped(|ui| {
-                    ui.label(RichText::new(icons::MAGNIFYING_GLASS).size(18.0).color(t.accent));
+                    ui.label(
+                        RichText::new(icons::MAGNIFYING_GLASS)
+                            .size(18.0)
+                            .color(t.accent),
+                    );
                     theme::section_label(ui, t, "Detected adapters");
                     ui.label(
                         RichText::new(
@@ -687,12 +695,17 @@ impl DriversView {
                                 "No known adapter detected on this host. Pick and set up a \
                                  driver from the catalog below.",
                             );
-                            let unknown: Vec<&crate::adapters::Candidate> =
-                                rep.candidates.iter().filter(|c| c.driver.is_none()).collect();
+                            let unknown: Vec<&crate::adapters::Candidate> = rep
+                                .candidates
+                                .iter()
+                                .filter(|c| c.driver.is_none())
+                                .collect();
                             if !unknown.is_empty() {
                                 ui.add_space(4.0);
                                 ui.label(
-                                    RichText::new("Unrecognised ports").small().color(t.fg_faint),
+                                    RichText::new("Unrecognised ports")
+                                        .small()
+                                        .color(t.fg_faint),
                                 );
                                 for c in unknown {
                                     ui.label(

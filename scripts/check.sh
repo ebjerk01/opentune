@@ -2,24 +2,25 @@
 # Run every gate CI runs, in CI's order, and stop at the first failure.
 #
 #   scripts/check.sh               # everything (what must pass before merging)
-#   scripts/check.sh --fast        # fmt + clippy only (workspace + desktop)
-#   scripts/check.sh --no-desktop  # skip desktop/src-tauri and the UI JS checks
+#   scripts/check.sh --fast        # fmt + clippy only (workspace + native)
+#   scripts/check.sh --no-native   # skip the native app (native/); --no-desktop
+#                                  # is accepted as an alias
 #
 # Works from any directory. Honours CARGO_TARGET_DIR (keep build output off the
-# repo, see docs/DEVELOPMENT.md). The desktop crate is not a workspace member, so
-# it builds into its own target dir: $DESKTOP_TARGET_DIR if set, else
-# "$CARGO_TARGET_DIR-desktop" when CARGO_TARGET_DIR is set, else its default
-# (desktop/src-tauri/target, git-ignored).
+# repo, see docs/DEVELOPMENT.md). The native crate is not a workspace member, so
+# it builds into its own target dir: $NATIVE_TARGET_DIR if set, else
+# "$CARGO_TARGET_DIR-native" when CARGO_TARGET_DIR is set, else its default
+# (native/target, git-ignored).
 set -euo pipefail
 
 fast=0
-desktop=1
+native=1
 for arg in "$@"; do
     case "$arg" in
         --fast) fast=1 ;;
-        --no-desktop) desktop=0 ;;
+        --no-native | --no-desktop) native=0 ;;
         -h | --help)
-            sed -n '2,12p' "$0" | sed 's/^# \{0,1\}//'
+            sed -n '2,13p' "$0" | sed 's/^# \{0,1\}//'
             exit 0
             ;;
         *)
@@ -30,7 +31,7 @@ for arg in "$@"; do
 done
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-DESKTOP="$ROOT/desktop/src-tauri"
+NATIVE="$ROOT/native"
 cd "$ROOT"
 
 if [ -t 1 ]; then
@@ -50,22 +51,22 @@ step() {
         printf '\n%sFAILED at step %d: %s%s\n' "$red$bold" "$step_no" "$desc" "$reset" >&2
         printf '   command: %s\n' "$*" >&2
         case "$desc" in
-            *fmt*) printf '   fix: run `cargo fmt --all` (workspace) or `cargo fmt` in desktop/src-tauri\n' >&2 ;;
+            *fmt*) printf '   fix: run `cargo fmt --all` (workspace) or `cargo fmt` in native/\n' >&2 ;;
         esac
         exit 1
     fi
 }
 
-# Run a command inside the desktop crate with its own target dir.
-desktop_cargo() {
-    local tgt="${DESKTOP_TARGET_DIR:-}"
+# Run a command inside the native crate with its own target dir.
+native_cargo() {
+    local tgt="${NATIVE_TARGET_DIR:-}"
     if [ -z "$tgt" ] && [ -n "${CARGO_TARGET_DIR:-}" ]; then
-        tgt="${CARGO_TARGET_DIR}-desktop"
+        tgt="${CARGO_TARGET_DIR}-native"
     fi
     if [ -n "$tgt" ]; then
-        (cd "$DESKTOP" && CARGO_TARGET_DIR="$tgt" cargo "$@")
+        (cd "$NATIVE" && CARGO_TARGET_DIR="$tgt" cargo "$@")
     else
-        (cd "$DESKTOP" && env -u CARGO_TARGET_DIR cargo "$@")
+        (cd "$NATIVE" && env -u CARGO_TARGET_DIR cargo "$@")
     fi
 }
 
@@ -81,16 +82,6 @@ privacy_scan_data() {
         [ -d "$ROOT/$d" ] && dirs+=("$d")
     done
     opentune privacy-scan "${dirs[@]}"
-}
-
-node_check_ui() {
-    local f rc=0
-    shopt -s nullglob
-    for f in "$ROOT"/desktop/ui/src/*.js "$ROOT"/desktop/preview/*.js; do
-        node --check "$f" || { echo "  syntax error in ${f#"$ROOT"/}" >&2; rc=1; }
-    done
-    shopt -u nullglob
-    return "$rc"
 }
 
 # UDS/DoIP conformance of the simulator against python-udsoncan/doipclient
@@ -113,17 +104,6 @@ sa2_differential() {
     "$OPENTUNE_SA2_PYTHON" -I "$ROOT/tools/sa2/sa2_differential.py" check \
         --fixture "$ROOT/crates/opentune-security/tests/fixtures/sa2_vectors.txt" \
         --eval "$tgt/debug/examples/sa2_eval" --fresh "${OPENTUNE_SA2_FRESH:-2000}"
-}
-
-# Pass test files explicitly: Node's directory/glob handling differs by version.
-node_test_ui() {
-    local files=()
-    mapfile -d '' -t files < <(find "$ROOT/desktop/ui/tests" -type f \( -name '*.js' -o -name '*.mjs' \) -print0 | sort -z)
-    if [ "${#files[@]}" -eq 0 ]; then
-        echo "  (no test files)"
-        return 0
-    fi
-    node --test "${files[@]}"
 }
 
 start=$SECONDS
@@ -160,27 +140,16 @@ if [ "$fast" = 0 ]; then
     fi
 fi
 
-# --- desktop (CI job: desktop) ---------------------------------------------
-if [ "$desktop" = 1 ]; then
-    step "desktop fmt" desktop_cargo fmt -- --check
-    step "desktop clippy (default features)" desktop_cargo clippy --locked --all-targets -- -D warnings
-    step "desktop clippy (--features alpha)" desktop_cargo clippy --locked --all-targets --features alpha -- -D warnings
+# --- native app (CI job: native) -------------------------------------------
+if [ "$native" = 1 ]; then
+    step "native fmt" native_cargo fmt -- --check
+    step "native clippy -D warnings" native_cargo clippy --locked --all-targets -- -D warnings
     if [ "$fast" = 0 ]; then
-        step "desktop test (--features alpha)" desktop_cargo test --locked --features alpha
-        # --- UI JavaScript (CI job: ui) ------------------------------------
-        if command -v node >/dev/null 2>&1; then
-            step "node --check desktop UI + preview JS" node_check_ui
-            if [ -d "$ROOT/desktop/ui/tests" ]; then
-                step "node --test desktop/ui/tests" node_test_ui
-            fi
-        else
-            echo "check.sh: node not found — UI JS checks are REQUIRED in CI; install Node.js" >&2
-            exit 1
-        fi
+        step "native test" native_cargo test --locked
     fi
 fi
 
 mode=full
 [ "$fast" = 1 ] && mode=fast
-[ "$desktop" = 0 ] && mode="$mode, no desktop"
+[ "$native" = 0 ] && mode="$mode, no native"
 printf '\n%sAll %d gates passed (%s) in %ds.%s\n' "$green$bold" "$step_no" "$mode" "$((SECONDS - start))" "$reset"

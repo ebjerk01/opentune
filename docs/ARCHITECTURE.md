@@ -7,8 +7,8 @@ above the core talks to hardware, and no driver can bypass the safety rules.
 
 ```
           ┌───────────────────────────────────────────────┐
-  apps    │   CLI        Desktop (Tauri)        Android     │
-          │  opentune-cli   desktop/          android/      │
+  apps    │   CLI        Desktop (native egui)  Android     │
+          │  opentune-cli   native/           android/      │
           └───────────────────────┬───────────────────────┘
                                   │  trait Interface (+ Registry)
           ┌───────────────────────┴───────────────────────┐
@@ -41,9 +41,13 @@ Thin shells that wire drivers into a `Registry` and drive core operations.
   binary; other front ends embed it through `run_with(CliConfig)` to add
   subcommands, drivers, checksum and seed-key resolvers (see
   [`PLUGINS.md`](PLUGINS.md#cli-host-api)).
-- **`desktop/`** — a Tauri app (lives outside the workspace, builds on its own).
+- **`native/`** — the desktop app: egui/eframe on wgpu, calling the core
+  in-process (lives outside the workspace, builds on its own; a library,
+  `opentune_native`, that plugin builds embed with `run(NativeConfig)`, see
+  [`PLUGINS.md`](PLUGINS.md)). It replaced the Tauri app (`desktop/`, removed
+  after v0.8.0).
   Its adapter/session layer lives in the workspace crate **`opentune-hub`**
-  so another front end can use the same code: the app-wide adapter hub (one
+  so any front end can use the same code: the app-wide adapter hub (one
   worker thread owning the opened driver, one operation at a time, a reused
   connection), module addressing (`Addr`, `ConnKey`, `resolve`, refusal of
   writes to an unknown target), the driver registry and adapter probe,
@@ -54,16 +58,13 @@ Thin shells that wire drivers into a `Registry` and drive core operations.
   highlights, semver order and seen-version check (`whatsnew`) and the
   live-log session engine (`opentune_hub::livelog`: the `0x2C` fast / SSM
   live session held as one long hub operation, link-loss detection and
-  opt-in reconnect, the stateless poll). The desktop re-exports it under its
-  old paths (`opentune_desktop::adapter`, `seedkeys`, `BuildChannel`, …) and
-  keeps only the Tauri commands.
+  opt-in reconnect, the stateless poll).
   The long-running adapter operations live there too (`opentune_hub::ops`):
   the CAN capture job (`ops::candump`) and the actuator-test gates, run,
   stop and return of control (`ops::actuator`), each on
-  `AdapterHub::start_op`; the desktop keeps only their Tauri commands.
+  `AdapterHub::start_op`.
   Its local diagnostics log lives in the workspace crate
-  **`opentune-diag`** (the `diaglog` module; re-exported as `opentune_desktop::diaglog`; the
-  desktop adds only its Tauri `init` and `diag_log*` commands).
+  **`opentune-diag`** (the `diaglog` module).
   It also holds panel logic that joins several crates:
   `opentune_hub::controllers` (the controller catalog over `ctrldefs/` and
   definition packs, link validation, CAN-log decode) and
@@ -156,7 +157,7 @@ The abstraction every app talks to and every driver implements.
   validators (VIN-like ids, e-mail addresses, serial-number-like values).
 - `redact` — replaces personal data in text that leaves the machine (VINs,
   part numbers, paths, user / host names, IP / MAC / e-mail addresses,
-  seeds / keys) with markers; used by the desktop diagnostics upload
+  seeds / keys) with markers; used by the diagnostics report upload
   ([`DIAGNOSTICS.md`](DIAGNOSTICS.md#redaction)).
 - `registry` — `Registry`/`DriverEntry`: enumerate and construct drivers by id,
   so apps don't hard-code which drivers exist.
@@ -260,8 +261,8 @@ Each implements `Interface`. CAN drivers typically implement the lighter
 | `opentune-driver-doip` | `doip` | none — an Ethernet port to the vehicle's DoIP (ISO 13400) entity: UDS over TCP after routing activation, optional UDP discovery (exposes `diag()`; loopback-tested only, [`DRIVERS.md`](DRIVERS.md#3i-doip-uds-over-ethernet-iso-13400)) |
 
 These sixteen are registered in the CLI's `Registry` (`opentune drivers`); the
-desktop lists `isotp-ble`, `doip` and `esp32-opentune` in alpha builds only
-(Bench tier).
+desktop app's list (`opentune-hub`) offers `isotp-ble`, `doip` and
+`esp32-opentune` in alpha builds only (Bench tier).
 
 Writing a new one is covered in [`DRIVERS.md`](DRIVERS.md).
 

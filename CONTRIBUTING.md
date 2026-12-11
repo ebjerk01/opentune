@@ -113,7 +113,7 @@ cargo build --workspace
 cargo test  --workspace
 cargo run -p opentune-cli -- --help
 scripts/check.sh          # every CI gate, in CI order (--fast = fmt + clippy)
-scripts/setup-hooks.sh    # once per clone: fast pre-commit hook (fmt + JS syntax)
+scripts/setup-hooks.sh    # once per clone: fast pre-commit hook (fmt)
 ```
 
 The `mock`/file driver operates on local `.bin` files, so the whole

@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
-"""Build the Tauri v2 updater manifest (latest.json) for a GitHub release.
+"""Build the updater manifest (latest.json, Tauri v2 updater format) for a GitHub release.
 
-The desktop app polls `plugins.updater.endpoints` in tauri.conf.json, which is
+The native app polls the endpoint in native/updater.json, which is
 
     https://github.com/<owner>/<repo>/releases/latest/download/latest.json
 
@@ -10,17 +10,21 @@ assets of the SAME release:
 
     https://github.com/<owner>/<repo>/releases/download/<tag>/<asset>
 
-Usage (release CI, after all desktop bundles + their .sig files are in DIR):
+Usage (release CI, after the native bundle(s) + their .sig files are in DIR):
 
     scripts/make-latest-json.py --assets DIR --tag v0.4.0 --repo owner/repo \
         --out DIR/latest.json
 
-    # only validate tauri.conf.json against the tag/repo (no assets needed):
+    # only validate the updater config against the tag/repo (no assets needed):
     scripts/make-latest-json.py --check-config --tag v0.4.0 --repo owner/repo
 
+Only the native app's bundles (`OpenTune-native-<version>-<arch>.<kind>`) are
+updater targets; anything else in DIR (CLI archives, ...) is ignored. A Linux
+AppImage target is required: without it installed apps would stop updating.
+
 What it checks, so a broken manifest never ships:
-  * tauri.conf.json version == tag, and the updater endpoint points at this
-    repo's releases/latest/download/latest.json;
+  * native/Cargo.toml version == tag, and the updater endpoint in
+    native/updater.json points at this repo's releases/latest/download/latest.json;
   * the pubkey is a valid minisign Ed25519 public key;
   * every updater bundle (AppImage, deb, rpm, NSIS .exe, .msi, .app.tar.gz)
     carries the release version in its name and has a .sig next to it;
@@ -53,7 +57,8 @@ import sys
 from urllib.parse import quote
 
 HERE = os.path.dirname(os.path.abspath(__file__))
-DEFAULT_CONF = os.path.join(HERE, "..", "desktop", "src-tauri", "tauri.conf.json")
+DEFAULT_CONF = os.path.join(HERE, "..", "native", "updater.json")
+DEFAULT_CARGO_TOML = os.path.join(HERE, "..", "native", "Cargo.toml")
 
 ARCH_TOKENS = {
     "amd64": "x86_64",
@@ -192,17 +197,31 @@ def arch_of(name):
     return None
 
 
-def load_conf(path):
+def cargo_package_version(path):
+    """`version` of the `[package]` table of a Cargo.toml (stdlib only)."""
+    section = None
+    with open(path, encoding="utf-8") as f:
+        for line in f:
+            s = line.strip()
+            if s.startswith("["):
+                section = s
+                continue
+            m = re.match(r'version\s*=\s*"([^"]+)"', s)
+            if section == "[package]" and m:
+                return m.group(1)
+    raise Fail(f"{path}: no version in [package]")
+
+
+def load_conf(path, cargo_toml):
     with open(path, encoding="utf-8") as f:
         conf = json.load(f)
-    upd = conf.get("plugins", {}).get("updater", {})
-    return conf.get("version"), upd.get("pubkey", ""), upd.get("endpoints", [])
+    return cargo_package_version(cargo_toml), conf.get("pubkey", ""), conf.get("endpoints", [])
 
 
-def check_config(conf_path, version, server, repo, notes):
-    conf_version, pubkey, endpoints = load_conf(conf_path)
+def check_config(conf_path, cargo_toml, version, server, repo, notes):
+    conf_version, pubkey, endpoints = load_conf(conf_path, cargo_toml)
     if conf_version != version:
-        raise Fail(f"tauri.conf.json version is {conf_version!r}, release is {version!r} "
+        raise Fail(f"native/Cargo.toml version is {conf_version!r}, release is {version!r} "
                    "(run scripts/bump-version.sh)")
     key = parse_pubkey(pubkey)
     want = f"{server}/{repo}/releases/latest/download/latest.json"
@@ -216,7 +235,8 @@ def check_config(conf_path, version, server, repo, notes):
 def build(args):
     version = args.tag[1:] if args.tag.startswith("v") else args.tag
     log = []
-    pubkey = check_config(args.conf, version, args.server_url.rstrip("/"), args.repo, log)
+    pubkey = check_config(args.conf, args.cargo_toml, version, args.server_url.rstrip("/"),
+                          args.repo, log)
     if args.check_config:
         return None, log
 
@@ -235,18 +255,10 @@ def build(args):
         if kind is None:
             continue
         _, osname, installer = kind
-        # The Linux AppImage updater target is a single file. With
-        # --native-frontend the native app's AppImage (its name carries
-        # `-native-`) is that target and any desktop (Tauri) AppImage is
-        # skipped; without the flag the native AppImage is skipped so the
-        # desktop one stays the target. Bundles of any other kind
-        # (deb/nsis/msi/...) are desktop-only, so a native bundle of another
-        # kind is never an updater target.
-        native = "-native-" in name
-        if osname == "linux" and installer == "appimage":
-            if native != args.native_frontend:
-                continue
-        elif native:
+        # Only the native app's bundles (their name carries `-native-`) are
+        # updater targets; the Tauri desktop app was removed after v0.8.0.
+        if "-native-" not in name:
+            log.append(f"{name}: not a native-app bundle, not an updater target")
             continue
         path = os.path.join(args.assets, name)
         if not SAFE_ASSET.match(name):
@@ -278,13 +290,10 @@ def build(args):
 
     if not found:
         raise Fail(f"no updater bundles (.AppImage/.deb/.rpm/-setup.exe/.msi/.app.tar.gz) in {args.assets}")
-    # Fail closed: with the flip on, the desktop AppImage was skipped, so a
-    # missing native AppImage would silently publish a manifest with no Linux
-    # AppImage target (installed apps would stop updating).
-    if args.native_frontend and not any(
-            osname == "linux" and "appimage" in slot for (osname, _), slot in found.items()):
-        raise Fail("--native-frontend: no native Linux AppImage "
-                   "(OpenTune-native-<version>-<arch>.AppImage) in "
+    # Fail closed: a manifest without the native Linux AppImage would silently
+    # stop every installed app from updating.
+    if not any(osname == "linux" and "appimage" in slot for (osname, _), slot in found.items()):
+        raise Fail("no native Linux AppImage (OpenTune-native-<version>-<arch>.AppImage) in "
                    f"{args.assets}; refusing to write latest.json without the Linux target")
 
     platforms = {}
@@ -309,22 +318,21 @@ def main():
     ap.add_argument("--tag", required=True, help="release tag, e.g. v0.4.0")
     ap.add_argument("--repo", required=True, help="owner/name (GITHUB_REPOSITORY)")
     ap.add_argument("--server-url", default="https://github.com", help="GITHUB_SERVER_URL")
-    ap.add_argument("--conf", default=DEFAULT_CONF, help="tauri.conf.json")
+    ap.add_argument("--conf", default=DEFAULT_CONF,
+                    help="updater config: pubkey + endpoints (native/updater.json)")
+    ap.add_argument("--cargo-toml", default=DEFAULT_CARGO_TOML,
+                    help="Cargo.toml whose [package] version is the release version "
+                         "(native/Cargo.toml)")
     ap.add_argument("--assets", help="directory holding the bundles and their .sig files")
     ap.add_argument("--out", help="where to write latest.json (default: stdout)")
     ap.add_argument("--notes", help="update notes shown in the app (default: link to the release)")
     ap.add_argument("--pub-date", help="RFC 3339 date (default: now, UTC)")
-    ap.add_argument("--check-config", action="store_true", help="only validate tauri.conf.json")
+    ap.add_argument("--check-config", action="store_true",
+                    help="only validate the updater config + version")
     ap.add_argument("--require-verify", action="store_true",
                     help="fail if signatures cannot be cryptographically verified")
     ap.add_argument("--no-verify", action="store_true",
                     help="DRY RUN ONLY: take .sig files as-is (dummy signatures)")
-    ap.add_argument("--native-frontend", action="store_true",
-                    help="make the native app's AppImage the Linux updater target "
-                         "(linux-<arch>-appimage / linux-<arch>) instead of the desktop "
-                         "(Tauri) one; the desktop AppImage is then not an updater target. "
-                         "Windows/macOS targets are unchanged (the native self-updater is "
-                         "Linux/AppImage only)")
     args = ap.parse_args()
     if not args.check_config and not args.assets:
         ap.error("--assets is required (or use --check-config)")

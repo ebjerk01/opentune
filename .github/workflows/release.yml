@@ -4,26 +4,25 @@ name: Release
 # matches the repo (scripts/bump-version.sh). The workflow then:
 #
 #   prepare  - checks the tag against every version field, the updater endpoint
-#              and pubkey in tauri.conf.json, and that the updater signing
+#              and pubkey in native/updater.json, and that the updater signing
 #              secret exists. A tag build WITHOUT the secret fails here, before
 #              anything is built: an unsigned release would strand every
 #              installed app on its current version.
 #   cli      - builds the `opentune` CLI for Linux, Windows and macOS.
-#   desktop  - builds the Tauri app: Linux AppImage + .deb (ubuntu-22.04,
-#              glibc 2.35 baseline) and Windows NSIS .exe (+ .msi for non-pre-
-#              release versions), signing every updater bundle (*.sig).
+#   native   - builds the native (egui) app's Linux AppImage (ubuntu-22.04,
+#              glibc 2.35 baseline) and signs it with the updater key (*.sig).
 #   publish  - verifies every .sig against the app's pubkey, writes latest.json
 #              + SHA256SUMS.txt, and creates ONE GitHub release holding
 #              everything - as a DRAFT unless the repo variable
 #              OPENTUNE_RELEASE_AUTO_PUBLISH is 'true'. A tag with a `-pre` part
 #              becomes a GitHub pre-release.
 #
-# `workflow_dispatch` is an UNSIGNED dry run: same builds (`--no-sign`), the
-# bundles are kept as workflow artifacts, nothing is signed or published.
+# `workflow_dispatch` is an UNSIGNED dry run: same builds, the bundles are kept
+# as workflow artifacts, nothing is signed or published.
 #
-# macOS desktop bundles are intentionally not built (no Apple Developer ID to
-# sign/notarize with, so a downloaded .app is rejected by Gatekeeper on Apple
-# silicon); the macOS CLI still is. See docs/RELEASING.md.
+# The native app's Windows zip (native/packaging/build-windows.sh, llvm-mingw)
+# and macOS .app are built by hand, not here; the CLI is built for all three.
+# The Tauri desktop app was removed after v0.8.0. See docs/RELEASING.md.
 on:
   push:
     tags:
@@ -39,8 +38,8 @@ concurrency:
 
 env:
   CARGO_TERM_COLOR: always
-  # Tauri CLI used for the desktop bundles (npm @tauri-apps/cli; same version
-  # as cargo-tauri used for the local dry run).
+  # Tauri CLI (npm @tauri-apps/cli), used only for `tauri signer sign`: the
+  # updater signature format the app verifies (minisign, the Tauri scheme).
   TAURI_CLI_VERSION: 2.12.4
 
 jobs:
@@ -99,7 +98,7 @@ jobs:
           HAS_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY != '' }}
         run: |
           if [ "$HAS_KEY" != true ]; then
-            echo "::error::Repository secret TAURI_SIGNING_PRIVATE_KEY is not set. Refusing to build an unsigned release: installed apps could not verify it and would never update. Add the secret (and TAURI_SIGNING_PRIVATE_KEY_PASSWORD) and re-run, see desktop/UPDATER.md."
+            echo "::error::Repository secret TAURI_SIGNING_PRIVATE_KEY is not set. Refusing to build an unsigned release: installed apps could not verify it and would never update. Add the secret (and TAURI_SIGNING_PRIVATE_KEY_PASSWORD) and re-run, see docs/RELEASING.md."
             exit 1
           fi
 
@@ -175,133 +174,10 @@ jobs:
           retention-days: 14
 
   # ---------------------------------------------------------------------------
-  desktop:
-    name: Desktop · ${{ matrix.platform }}
-    needs: prepare
-    runs-on: ${{ matrix.os }}
-    strategy:
-      fail-fast: false
-      matrix:
-        include:
-          # ubuntu-22.04 (glibc 2.35) is the oldest runner with webkit2gtk-4.1:
-          # an AppImage bundles its libs but not glibc, so this sets the floor
-          # (Debian 12+/Ubuntu 22.04+). When GitHub retires this runner, switch
-          # to `container: debian:bookworm` (glibc 2.36), the recipe in
-          # desktop/portable-build/Dockerfile. Never build on ubuntu-latest.
-          - platform: linux-x86_64
-            os: ubuntu-22.04
-            bundles: appimage,deb
-          - platform: windows-x86_64
-            os: windows-latest
-            bundles: nsis
-    defaults:
-      run:
-        shell: bash
-    env:
-      # linuxdeploy (AppImage) needs FUSE unless it extracts itself.
-      APPIMAGE_EXTRACT_AND_RUN: 1
-    steps:
-      - name: Checkout
-        uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
-
-      - name: Install system dependencies (Linux)
-        if: runner.os == 'Linux'
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y \
-            libwebkit2gtk-4.1-dev \
-            build-essential \
-            file \
-            libssl-dev \
-            libgtk-3-dev \
-            librsvg2-dev \
-            libxdo-dev \
-            libayatana-appindicator3-dev \
-            libudev-dev \
-            pkg-config
-
-      - name: Install stable Rust toolchain
-        uses: dtolnay/rust-toolchain@39008827e6b4319a349e9a42dfc90579dd25f1ca # stable
-
-      - name: Cache cargo registry and target
-        uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          # The desktop crate builds outside the workspace, in desktop/src-tauri.
-          workspaces: desktop/src-tauri
-          key: desktop-release-${{ matrix.platform }}
-
-      - name: Set up Node.js (for the Tauri CLI)
-        uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
-        with:
-          node-version: 22
-
-      - name: Install the pinned Tauri CLI
-        working-directory: desktop
-        run: npm install --no-save --no-audit --no-fund "@tauri-apps/cli@$TAURI_CLI_VERSION"
-
-      # WiX (.msi) only accepts a numeric pre-release part, so `-alpha.1`
-      # versions ship NSIS only. NSIS is the Windows updater default anyway.
-      - name: Choose bundles
-        id: bundles
-        run: |
-          b="${{ matrix.bundles }}"
-          if [ "$RUNNER_OS" = Windows ] && [ "${{ needs.prepare.outputs.prerelease }}" != true ]; then
-            b="$b,msi"
-          fi
-          echo "list=$b" >> "$GITHUB_OUTPUT"
-          # A restored cache must never leak an old bundle into this release.
-          rm -rf desktop/src-tauri/target/release/bundle
-
-      # Tag build: createUpdaterArtifacts=true (tauri.conf.json) + the key ->
-      # every AppImage/deb/exe/msi gets a detached minisign `<bundle>.sig`. The
-      # secrets are scoped to this one step.
-      - name: Build desktop bundles (signed)
-        if: needs.prepare.outputs.publish == 'true'
-        working-directory: desktop
-        env:
-          TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
-          TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
-        run: npx tauri build --ci --bundles "${{ steps.bundles.outputs.list }}" -- --locked
-
-      # Dry run: identical bundles, updater signing skipped explicitly.
-      - name: Build desktop bundles (unsigned dry run)
-        if: needs.prepare.outputs.publish != 'true'
-        working-directory: desktop
-        run: npx tauri build --ci --no-sign --bundles "${{ steps.bundles.outputs.list }}" -- --locked
-
-      - name: Collect bundles (+ .sig)
-        run: |
-          set -euo pipefail
-          shopt -s nullglob
-          bundle=desktop/src-tauri/target/release/bundle
-          mkdir -p dist
-          files=("$bundle"/appimage/*.AppImage "$bundle"/deb/*.deb \
-                 "$bundle"/nsis/*-setup.exe "$bundle"/msi/*.msi)
-          [ ${#files[@]} -gt 0 ] || { echo "::error::no bundles under $bundle"; exit 1; }
-          for f in "${files[@]}"; do
-            cp -v "$f" dist/
-            if [ -f "$f.sig" ]; then
-              cp -v "$f.sig" dist/
-            elif [ "${{ needs.prepare.outputs.publish }}" = true ]; then
-              echo "::error::$f has no .sig - updater signing did not run"; exit 1
-            fi
-          done
-          ls -la dist
-
-      - name: Keep the bundles for the publish job
-        uses: actions/upload-artifact@330a01c490aca151604b8cf639adc76d48f6c5d4 # v5.0.0
-        with:
-          name: desktop-${{ matrix.platform }}
-          path: dist/*
-          if-no-files-found: error
-          retention-days: 14
-
-  # ---------------------------------------------------------------------------
-  # The native (egui) app. Built and signed with the SAME updater key; with the
-  # publish job's --native-frontend it is the LINUX updater target in latest.json
-  # (the desktop/Tauri AppImage becomes a plain downloadable asset). Windows and
-  # macOS updater targets stay on the desktop line - the native self-updater is
-  # Linux/AppImage only. See docs/RELEASING.md.
+  # The native (egui) app: the only desktop frontend. Built and signed with the
+  # updater key; its AppImage is the Linux updater target in latest.json. There
+  # is no Windows/macOS updater target (the self-updater is Linux/AppImage only).
+  # See docs/RELEASING.md.
   native:
     name: Native app · linux-x86_64
     needs: prepare
@@ -346,8 +222,8 @@ jobs:
           echo "img=$img" >> "$GITHUB_OUTPUT"
           ls -la "$out"
 
-      # Tag build only: sign with the desktop updater key so a later release can
-      # point latest.json at this AppImage without re-signing. Writes <img>.sig.
+      # Tag build only: sign with the updater key (installed apps verify it
+      # against native/updater.json's pubkey). Writes <img>.sig.
       - name: Set up Node.js (for the Tauri signer)
         if: needs.prepare.outputs.publish == 'true'
         uses: actions/setup-node@a0853c24544627f65ddf259abe73b1d18a591444 # v5.0.0
@@ -356,11 +232,11 @@ jobs:
 
       - name: Sign the native AppImage (updater key)
         if: needs.prepare.outputs.publish == 'true'
-        working-directory: desktop
         env:
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
           TAURI_SIGNING_PRIVATE_KEY_PASSWORD: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY_PASSWORD }}
         run: |
+          mkdir -p "$RUNNER_TEMP/tauri-cli" && cd "$RUNNER_TEMP/tauri-cli"
           npm install --no-save --no-audit --no-fund "@tauri-apps/cli@$TAURI_CLI_VERSION"
           npx tauri signer sign "${{ steps.build.outputs.img }}"
           test -f "${{ steps.build.outputs.img }}.sig"
@@ -376,7 +252,7 @@ jobs:
   # ---------------------------------------------------------------------------
   publish:
     name: Publish the GitHub release
-    needs: [prepare, cli, desktop, native]
+    needs: [prepare, cli, native]
     if: needs.prepare.outputs.publish == 'true'
     runs-on: ubuntu-latest
     permissions:
@@ -388,19 +264,16 @@ jobs:
       - name: Checkout
         uses: actions/checkout@fbc6f3992d24b796d5a048ff273f7fcc4a7b6c09 # v5.1.0
 
-      # The CLI + desktop bundles go into release-assets, which make-latest-json
-      # scans. The native AppImage joins them (next step); with --native-frontend
-      # it becomes the Linux updater target and the desktop AppImage is a plain
-      # downloadable asset.
-      - name: Gather the updater bundles + CLI
+      # The CLI archives + the native AppImage go into release-assets, which
+      # make-latest-json scans: the native AppImage is the Linux updater target
+      # (it refuses to write latest.json without it); CLI archives are ignored.
+      - name: Gather the CLI archives
         uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5.0.0
         with:
           path: release-assets
-          pattern: '{cli-*,desktop-*}'
+          pattern: 'cli-*'
           merge-multiple: true
 
-      # Into release-assets so make-latest-json scans it: --native-frontend makes
-      # it the Linux updater target; the desktop AppImage is left a plain asset.
       - name: Gather the native AppImage (the Linux updater target)
         uses: actions/download-artifact@634f93cb2916e3fdff6788551b99b062d0335ce0 # v5.0.0
         with:
@@ -415,7 +288,6 @@ jobs:
           "$RUNNER_TEMP/venv/bin/pip" install --quiet "cryptography==44.0.0"
           "$RUNNER_TEMP/venv/bin/python" -I scripts/make-latest-json.py \
             --require-verify \
-            --native-frontend \
             --assets release-assets \
             --tag "$TAG" --repo "$GITHUB_REPOSITORY" --server-url "$GITHUB_SERVER_URL" \
             --out release-assets/latest.json
@@ -435,10 +307,8 @@ jobs:
           if [ "$PRERELEASE" = true ]; then
             channel="**Pre-release:** installed apps are NOT offered this version by the in-app updater (it follows the latest full release). Download it manually to test."
           else
-            channel="**Auto-update:** once this release is published (not a draft), installed OpenTune Desktop apps are offered this version from \`latest.json\`."
+            channel="**Auto-update:** once this release is published (not a draft), installed OpenTune apps on Linux (AppImage) are offered this version from \`latest.json\`."
           fi
-          msi=" / \`.msi\`"
-          if [ "$PRERELEASE" = true ]; then msi=""; fi
           # (YAML strips the block indent, so the heredoc lines start at column 0.)
           cat > "$RUNNER_TEMP/notes.md" <<EOF
           OpenTune is early alpha software: calibration and flashing features are
@@ -447,9 +317,10 @@ jobs:
 
           $channel
 
-          Desktop: Linux \`.AppImage\` / \`.deb\`, Windows \`-setup.exe\` (NSIS)$msi.
+          App: Linux \`OpenTune-native-<version>-x86_64.AppImage\` (the native egui
+          app; Windows/macOS builds of the app are attached by hand when available).
           CLI: \`opentune-$TAG-<target>\` archives. \`*.sig\` = updater signatures,
-          \`SHA256SUMS.txt\` = checksums of every asset. Installers are not
+          \`SHA256SUMS.txt\` = checksums of every asset. Binaries are not
           OS-code-signed (expect a SmartScreen warning on Windows).
 
           Code signing policy: https://github.com/${{ github.repository }}/blob/main/CODE_SIGNING_POLICY.md

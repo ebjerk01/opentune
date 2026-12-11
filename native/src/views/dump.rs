@@ -114,7 +114,9 @@ fn parse_len(s: &str) -> Option<u32> {
     } else if let Some(h) = t.strip_suffix('h').or_else(|| t.strip_suffix('H')) {
         u32::from_str_radix(h, 16).ok()
     } else {
-        t.parse::<u32>().ok().or_else(|| u32::from_str_radix(t, 16).ok())
+        t.parse::<u32>()
+            .ok()
+            .or_else(|| u32::from_str_radix(t, 16).ok())
     }
 }
 
@@ -136,15 +138,17 @@ fn spawn_read(
             } else {
                 0.0
             };
-            s.set(frac, format!("read {k} of {n} · {} / {} bytes", pr.done, pr.total));
+            s.set(
+                frac,
+                format!("read {k} of {n} · {} / {} bytes", pr.done, pr.total),
+            );
         })
     })
 }
 
 /// Archive the verified image, labelled with the ECU id (as the CLI `dump`).
 fn archive(dir: &Path, ecu: &EcuId, region: MemoryRegion, data: &[u8]) -> Result<PathBuf, String> {
-    opentune_flashing::flash::vault::save_backup(dir, ecu, region, data)
-        .map_err(|e| format!("{e}"))
+    opentune_flashing::flash::vault::save_backup(dir, ecu, region, data).map_err(|e| format!("{e}"))
 }
 
 /// A short, human label for the ECU an archive was taken from.
@@ -171,7 +175,10 @@ impl DumpView {
             return;
         };
         let Some(len) = parse_len(&self.len).filter(|&l| l > 0) else {
-            self.msg = Some((Tone::Crit, "length must be a positive number of bytes".into()));
+            self.msg = Some((
+                Tone::Crit,
+                "length must be a positive number of bytes".into(),
+            ));
             return;
         };
         let total = self.count.clamp(1, MAX_READS);
@@ -261,13 +268,18 @@ impl DumpView {
                 if run.done < run.total {
                     match host.adapter() {
                         Some(a) => {
-                            run.job =
-                                spawn_read(host, a, run.target, run.region, run.done + 1, run.total);
+                            run.job = spawn_read(
+                                host,
+                                a,
+                                run.target,
+                                run.region,
+                                run.done + 1,
+                                run.total,
+                            );
                             self.run = Some(run);
                         }
                         None => {
-                            self.outcome =
-                                Some(Outcome::Failed("the adapter disconnected".into()));
+                            self.outcome = Some(Outcome::Failed("the adapter disconnected".into()));
                         }
                     }
                 } else {
@@ -419,7 +431,12 @@ impl DumpView {
             } => {
                 ui.horizontal(|ui| {
                     ui.label(RichText::new(icons::SEAL_CHECK).size(22.0).color(t.ok));
-                    ui.label(RichText::new("Dump complete").strong().size(16.0).color(t.fg));
+                    ui.label(
+                        RichText::new("Dump complete")
+                            .strong()
+                            .size(16.0)
+                            .color(t.fg),
+                    );
                     theme::pill(
                         ui,
                         t,

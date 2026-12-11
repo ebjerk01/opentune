@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Point this clone at the tracked git hooks in .githooks/ (fast fmt + JS syntax
+# Point this clone at the tracked git hooks in .githooks/ (fast fmt
 # check on commit). Run once per clone; undo with `git config --unset core.hooksPath`.
 set -euo pipefail
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"

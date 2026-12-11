@@ -11,6 +11,20 @@ section (alpha/bench builds) until they are vehicle-tested.
 
 ## [Unreleased]
 
+### Removed
+- **The Tauri desktop app (`desktop/`).** The native egui/wgpu app (`native/`)
+  is now the only desktop frontend; v0.8.0 was the last release with Tauri
+  bundles. Installed Tauri AppImages already moved to the native app with the
+  v0.8.0 update. Installed Tauri apps on **Windows and macOS** (and the Linux
+  `.deb`) get no further updates: there is no Windows/macOS updater target, so
+  install the native app by hand (Linux AppImage, or the Windows zip when a
+  release attaches one). The release workflow builds only the CLI and the
+  native AppImage; the updater key and endpoint now live in
+  `native/updater.json` (same key, checked against the app by a unit test);
+  CI gains a `native` job (fmt, clippy, test, `--locked`) in place of the
+  desktop and UI jobs; the user guide moved to `guide/`; the Tauri-only
+  `docs/TROUBLESHOOTING-STARTUP.md` was removed.
+
 ## [0.8.0] - 2026-12-11
 
 ### Added

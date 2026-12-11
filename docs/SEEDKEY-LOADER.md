@@ -27,7 +27,7 @@ lying next to the binary is ignored.
 |---|---|
 | CLI | `--seedkey-defs <FILE> --seedkey-provider <SPEC>` (global flags, any position; `--seedkey-provider` repeatable). Either flag alone is an error. |
 | CLI embedder | `CliConfig::seedkey_loader = Some(LoaderConfig::new(file, providers))` (the flags take precedence). |
-| Desktop embedder | `DesktopConfig::seedkey_loader = Some(LoaderConfig { .. })`. **Bench tier**: honoured only on a channel with `debug_enabled()` (alpha / bench builds); on stable it is ignored with a startup message. |
+| Desktop embedder | `NativeConfig::seedkey_loader = Some(LoaderConfig { .. })`. **Bench tier**: honoured only on a channel with `debug_enabled()` (alpha / bench builds); on stable it is ignored with a startup message. |
 
 A provider `SPEC` is `builtin:sa2` or the **absolute path** of your provider
 program (see below). At most one program may be configured.
@@ -174,7 +174,7 @@ executable with a `#!` line; OpenTune does not start an interpreter for you.)
 ### Why a program and not a compiled plugin
 
 OpenTune's existing compiled hook (`CliConfig::seedkeys` /
-`DesktopConfig::seedkeys`, a `fn(&str) -> Option<Box<dyn SeedKey>>`) needs
+`NativeConfig::seedkeys`, a `fn(&str) -> Option<Box<dyn SeedKey>>`) needs
 the algorithm linked into a custom build; it stays available for embedders.
 A separate program needs no rebuild, no `unsafe` dynamic loading and no Rust
 ABI, keeps the algorithm in its own process with its own licence, and lets

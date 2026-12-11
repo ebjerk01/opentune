@@ -114,7 +114,7 @@ present.
 
 In the desktop app, handlers come from a plugin build, or from the user's own
 SA2 script (see [VAG SA2 scripts](#vag-sa2-scripts)): its
-`DesktopConfig::seedkeys` resolvers are asked by id for service scripts that
+`NativeConfig::seedkeys` resolvers are asked by id for service scripts that
 name a `seedkey`, for the Utilities calculator and, through
 `adapter::apply_seed_key`, for the plugin's own commands. See
 [`PLUGINS.md`](PLUGINS.md#seedkey-algorithms).

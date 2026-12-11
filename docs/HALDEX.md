@@ -193,7 +193,7 @@ controller ignores mode changes).
 
 ### Backend API for a desktop panel
 
-The desktop **Haldex AWD** panel (`desktop/src-tauri/src/feat_haldex.rs`, tier
+The desktop **Haldex AWD** view (`native/src/views/haldex.rs`, tier
 `bench`, synthetic-tested) calls these, all in
 `opentune_drivetrain::haldex`, and add nothing protocol-specific of its own:
 

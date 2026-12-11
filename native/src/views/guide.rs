@@ -445,7 +445,7 @@ impl NativeView for GuideView {
                 icons::BOOK_OPEN,
                 "Guide resources not found",
                 "This build has no guide folder. The same Markdown pages are in the project \
-                 source under desktop/src-tauri/guide/.",
+                 source under guide/.",
             );
             return;
         };
@@ -558,7 +558,7 @@ mod tests {
     /// The repository's guide pages all list, read and split.
     #[test]
     fn repository_guide_loads() {
-        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../desktop/src-tauri/guide");
+        let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../guide");
         if !dir.is_dir() {
             return;
         }

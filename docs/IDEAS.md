@@ -94,7 +94,7 @@ emissions defeat, odometer fraud, or theft.
 - `[L]` **Android app** — reuse the Rust core via UniFFI; USB-OTG / BLE adapters; same safety
   rules and ECU defs *(done: `android/` over `opentune-ffi`, offline workflow, run on a real device;
   USB-OTG / BLE adapters still TODO)*.
-- `[M]` **Desktop app** (Tauri) — the calibration, diagnostics and tuning GUI over the shared core.
+- `[M]` **Desktop app** — the calibration, diagnostics and tuning GUI over the shared core *(done: the native egui app, `native/`; the earlier Tauri app was removed after v0.8.0)*.
 - `[S]` **Structured logging** across core/flash/drivers with a session transcript *(partly
   done: flash session transcript `.log` + `.jsonl`; desktop Debug session log)*.
 - `[M]` **Signed, reproducible releases** for Linux/Windows/macOS + desktop auto-update *(done: signed update packages + auto-update since v0.5.0; OS code signing open)*.

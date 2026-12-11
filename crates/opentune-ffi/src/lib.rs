@@ -2,8 +2,8 @@
 //!
 //! This crate is a *thin, safe* wrapper over the public OpenTune core. It owns
 //! no new logic: every function mirrors an operation already proven in the CLI
-//! (`crates/opentune-cli`) and the desktop Tauri backend
-//! (`desktop/src-tauri/src/main.rs`), driven entirely by the offline mock/file
+//! (`crates/opentune-cli`) and the native desktop app (`native/`), driven
+//! entirely by the offline mock/file
 //! driver so the whole pipeline runs on a local flash-image `.bin` with no
 //! hardware:
 //!

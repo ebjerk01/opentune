@@ -2,8 +2,8 @@
 # that re-exports the offline calibration workflow to Kotlin (Android) and
 # any other UniFFI target, driven entirely by the mock/file driver.
 #
-# This mirrors the operations the CLI (`crates/opentune-cli`) and the desktop
-# Tauri backend (`desktop/src-tauri`) expose: open → identify → checksum
+# This mirrors the operations the CLI (`crates/opentune-cli`) and the native
+# desktop app (`native/`) expose: open → identify → checksum
 # verify/fix → find maps → decode a map into a heat grid → mock flash.
 [package]
 name = "opentune-ffi"

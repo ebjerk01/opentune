@@ -177,7 +177,7 @@ and the boot points). The read-only C167 bootstrap read itself is
 
 ## Wiring diagram (data-driven)
 
-`desktop/ui/src/pinout-svg.js` (`OTPinout.svg(unit)`) turns a unit's
+`native/src/views/guide/pinout.rs` (the guide's ```` ```pinout <unit-id>``` ```` block) turns a unit's
 `connectors[].pins[]` into an inline SVG, so every unit with pins gets a diagram
 for free and it never drifts from the data.
 

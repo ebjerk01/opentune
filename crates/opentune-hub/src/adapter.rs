@@ -381,7 +381,7 @@ pub fn apply_seed_key(drv: &mut dyn Interface, keys: &SeedKeys, id: &str) -> Res
 
 type Job = Box<dyn FnOnce(&mut Session) + Send>;
 
-/// Tauri-managed handle to the adapter worker.
+/// App-wide handle to the adapter worker (one per front end).
 pub struct AdapterHub {
     jobs: Mutex<mpsc::Sender<Job>>,
     busy: Arc<Mutex<Option<String>>>,

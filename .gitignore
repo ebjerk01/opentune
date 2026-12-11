@@ -3,10 +3,8 @@
 **/target
 Cargo.lock.bak
 
-# Node / Tauri / Android
+# Node / Android
 node_modules/
-desktop/dist/
-desktop/src-tauri/target/
 android/.gradle/
 android/app/build/
 android/local.properties

@@ -11,14 +11,10 @@
 #   Cargo.toml                       [workspace.package] version
 #                                    (every crate with `version.workspace = true`,
 #                                    incl. the `opentune` CLI, inherits it)
-#   desktop/src-tauri/Cargo.toml     [package] version  (desktop crate is not a
-#                                    workspace member, so it has its own field)
-#   desktop/src-tauri/tauri.conf.json  "version"  (what the updater compares)
-#   desktop/package.json             "version"
 #   native/Cargo.toml                [package] version  (the native app is its
-#                                    own workspace, so it has its own field)
-#   Cargo.lock, desktop/src-tauri/Cargo.lock, native/Cargo.lock  entries of the
-#                                    packages above
+#                                    own workspace, so it has its own field;
+#                                    it is what the in-app updater compares)
+#   Cargo.lock, native/Cargo.lock    entries of the packages above
 #
 # Crates that pin their own `version = "..."` are independent library versions
 # and are left alone. The Android app (android/app/build.gradle.kts) is
@@ -35,13 +31,12 @@ REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
 case "${1:-}" in
     -h | --help | "")
-        sed -n '2,27p' "$0" | sed 's/^# \{0,1\}//'
+        sed -n '2,25p' "$0" | sed 's/^# \{0,1\}//'
         [ -n "${1:-}" ] && exit 0 || exit 2
         ;;
 esac
 
 exec python3 -I - "$REPO_ROOT" "$@" <<'PY'
-import json
 import os
 import re
 import sys
@@ -56,11 +51,7 @@ SEMVER = re.compile(
 )
 
 WS_TOML = os.path.join(root, "Cargo.toml")
-DESK_TOML = os.path.join(root, "desktop", "src-tauri", "Cargo.toml")
-TAURI_CONF = os.path.join(root, "desktop", "src-tauri", "tauri.conf.json")
-PKG_JSON = os.path.join(root, "desktop", "package.json")
 WS_LOCK = os.path.join(root, "Cargo.lock")
-DESK_LOCK = os.path.join(root, "desktop", "src-tauri", "Cargo.lock")
 NATIVE_TOML = os.path.join(root, "native", "Cargo.toml")
 NATIVE_LOCK = os.path.join(root, "native", "Cargo.lock")
 
@@ -105,32 +96,6 @@ def toml_set_section_version(path, section, new):
     if not m:
         die(f"{rel(path)}: no `version = \"...\"` in [{section}]")
     write(path, text[: m.start(2)] + new + text[m.end(2):])
-
-
-# --- JSON: the top-level "version" (edited in place to keep formatting) -------
-def json_version(path):
-    data = json.loads(read(path))
-    v = data.get("version")
-    if not isinstance(v, str):
-        die(f"{rel(path)}: no top-level string \"version\"")
-    return v
-
-
-def json_set_version(path, new):
-    text = read(path)
-    old = json_version(path)
-    # The first `"version": "<old>"` at indent level 1 is the top-level key.
-    pat = re.compile(r'(?m)^(  "version"\s*:\s*")' + re.escape(old) + r'(")')
-    if len(pat.findall(text)) != 1:
-        die(f"{rel(path)}: cannot locate the top-level \"version\" line uniquely")
-    text = pat.sub(lambda m: m.group(1) + new + m.group(2), text, count=1)
-    if json_version_from_text(text) != new:
-        die(f"{rel(path)}: edit did not take effect")
-    write(path, text)
-
-
-def json_version_from_text(text):
-    return json.loads(text).get("version")
 
 
 # --- workspace members that inherit the workspace version ---------------------
@@ -185,27 +150,18 @@ def lock_set(path, names, new):
 # --- collect / check ----------------------------------------------------------
 def current():
     ws_m, ws = toml_section_version(read(WS_TOML), "workspace.package")
-    dk_m, dk = toml_section_version(read(DESK_TOML), "package")
     nt_m, nt = toml_section_version(read(NATIVE_TOML), "package")
     if ws is None:
         die("Cargo.toml: no version in [workspace.package]")
-    if dk is None:
-        die("desktop/src-tauri/Cargo.toml: no version in [package]")
     if nt is None:
         die("native/Cargo.toml: no version in [package]")
     fields = {
-        "Cargo.toml [workspace.package]": ws,
-        "desktop/src-tauri/Cargo.toml [package]": dk,
-        "desktop/src-tauri/tauri.conf.json": json_version(TAURI_CONF),
-        "desktop/package.json": json_version(PKG_JSON),
         "native/Cargo.toml [package]": nt,
+        "Cargo.toml [workspace.package]": ws,
     }
     inherit = inheriting_packages()
     for name, ver in sorted(lock_versions(WS_LOCK, inherit).items()):
         fields[f"Cargo.lock {name}"] = ver
-    desk_names = inherit | {"opentune-desktop"}
-    for name, ver in sorted(lock_versions(DESK_LOCK, desk_names).items()):
-        fields[f"desktop/src-tauri/Cargo.lock {name}"] = ver
     native_names = inherit | {"opentune-native"}
     for name, ver in sorted(lock_versions(NATIVE_LOCK, native_names).items()):
         fields[f"native/Cargo.lock {name}"] = ver
@@ -214,14 +170,14 @@ def current():
 
 def check(tag):
     fields = current()
-    want = fields["desktop/src-tauri/tauri.conf.json"]
+    want = fields["native/Cargo.toml [package]"]
     if tag is not None:
         want = tag[1:] if tag.startswith("v") else tag
         if not SEMVER.match(want):
             die(f"tag '{tag}' is not v<semver> (expected e.g. v0.4.0 or v0.4.0-alpha.1)")
     bad = {k: v for k, v in fields.items() if v != want}
     if bad:
-        src = f"tag {tag}" if tag is not None else "tauri.conf.json"
+        src = f"tag {tag}" if tag is not None else "native/Cargo.toml"
         print(f"bump-version: version mismatch (expected {want}, from {src}):", file=sys.stderr)
         locks = {}
         for k, v in bad.items():
@@ -250,12 +206,8 @@ def set_version(new):
         die(f"'{new}' is not a valid version (MAJOR.MINOR.PATCH[-pre])", 2)
     inherit = inheriting_packages()
     toml_set_section_version(WS_TOML, "workspace.package", new)
-    toml_set_section_version(DESK_TOML, "package", new)
     toml_set_section_version(NATIVE_TOML, "package", new)
-    json_set_version(TAURI_CONF, new)
-    json_set_version(PKG_JSON, new)
     lock_set(WS_LOCK, inherit, new)
-    lock_set(DESK_LOCK, inherit | {"opentune-desktop"}, new)
     lock_set(NATIVE_LOCK, inherit | {"opentune-native"}, new)
     check(None)
     pre = "-" in new
@@ -270,7 +222,7 @@ if args[0] == "--check":
         die("usage: --check [TAG]", 2)
     check(args[1] if len(args) == 2 else None)
 elif args[0] == "--print":
-    print(current()["desktop/src-tauri/tauri.conf.json"])
+    print(current()["native/Cargo.toml [package]"])
 elif args[0].startswith("-"):
     die(f"unknown option '{args[0]}' (try --help)", 2)
 elif len(args) == 1:

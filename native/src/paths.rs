@@ -33,13 +33,13 @@ pub fn find(name: &str) -> Option<PathBuf> {
     candidates(name).into_iter().find(|p| p.is_dir())
 }
 
-/// Where the guide lives in a repository checkout (it is a Tauri resource,
-/// `desktop/src-tauri/guide`), after the usual places.
+/// Where the guide lives in a repository checkout (the root `guide/` folder,
+/// also from `native/`), after the usual places.
 fn find_guide() -> Option<PathBuf> {
     find("guide").or_else(|| {
         [".", ".."]
             .iter()
-            .map(|r| Path::new(r).join("desktop").join("src-tauri").join("guide"))
+            .map(|r| Path::new(r).join("guide"))
             .find(|p| p.is_dir())
     })
 }

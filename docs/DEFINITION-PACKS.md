@@ -56,7 +56,7 @@ loader skipped files says how many, and lists each file with the reason.
 **Load pack…** opens a pack from anywhere on disk (its `pack.json`, its folder
 or a definition inside it); the app remembers it and offers it in every panel.
 **File…** still takes a single loose definition. Each panel remembers its last
-choice. Backend: `packs_list` / `packs_open` (`desktop/src-tauri/src/packs.rs`).
+choice. The picker is `native/src/widgets/packs.rs`.
 The **Controllers** panel mounts the same picker for `controllers/`; its list
 shows the built-in `ctrldefs/` plus the controllers of every installed pack and
 of every pack loaded from disk, each marked with its pack and validation state.

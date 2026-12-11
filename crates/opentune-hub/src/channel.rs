@@ -5,7 +5,7 @@
 ///
 /// The public binary uses [`BuildChannel::compiled`]: `"alpha"` when compiled
 /// with the `alpha` feature (the Debug panel is available), else `"stable"`. An
-/// embedder may set its own channel name through `DesktopConfig::channel`.
+/// embedder may set its own channel name through `NativeConfig::channel`.
 /// Every channel other than `"stable"` enables the debug/live-engine commands,
 /// and the UI shows its pre-release sections for it.
 #[derive(Clone, Debug, PartialEq, Eq)]

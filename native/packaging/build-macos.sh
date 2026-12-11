@@ -32,7 +32,7 @@ install -m755 "$target/release/opentune-native" "$app/Contents/MacOS/opentune-na
 for d in ecudefs database ctrldefs catalog packs; do
     cp -R "$root/$d" "$app/Contents/Resources/$d"
 done
-cp -R "$root/desktop/src-tauri/guide" "$app/Contents/Resources/guide"
+cp -R "$root/guide" "$app/Contents/Resources/guide"
 
 # Icon: an .iconset from the 512 px master, then iconutil.
 set_dir="$(mktemp -d)/opentune.iconset"

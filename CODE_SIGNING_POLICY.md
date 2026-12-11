@@ -1,6 +1,6 @@
 # Code signing policy
 
-*(Status: Windows installers and `opentune.exe` are currently published **without** an
+*(Status: Windows builds and `opentune.exe` are currently published **without** an
 Authenticode signature, so Windows SmartScreen will ask you to confirm "Run anyway".
 Verify downloads against `SHA256SUMS.txt` on the release page. The desktop app's own
 update packages are always signed, see below. This policy describes the rules any
@@ -11,16 +11,18 @@ future Authenticode signing of this project will follow.)*
 Only artifacts built from this repository's source code by the public
 [release workflow](.github/workflows/release.yml) on GitHub Actions:
 
-- the Windows desktop installers (NSIS `.exe`, `.msi`) and the desktop executable they contain;
+- the Windows desktop app (the native app's `opentune-native.exe` and any installer
+  that contains it);
 - the Windows command-line tool `opentune.exe`.
 
 No third-party or upstream binaries are signed under this project's certificate, and
 nothing built outside the release workflow is submitted for signing. Every signing
 request will be approved manually by an approver (below) for each release.
 
-Separately, every desktop update package carries a
-[Tauri updater signature](desktop/UPDATER.md) (minisign, key id `C273EE936EDA2C76`); the
-app refuses updates that do not verify against the public key built into it.
+Separately, every desktop app update package carries an
+[updater signature](docs/RELEASING.md#the-signing-key) (minisign, the Tauri updater scheme,
+key id `C273EE936EDA2C76`); the app refuses updates that do not verify against the public
+key built into it.
 
 ## Team roles
 

@@ -615,8 +615,8 @@ optional GPS card: pick a port (or an NMEA file, replayed in a loop), Open,
 and the tiles show position, speed, altitude, course, satellites, fix, HDOP
 and the speed error against the panel's vehicle speed (Live log: its
 vehicle-speed channel; Dashboard: OBD `speed`). While a GPS source is open
-the Live log CSV gets the `gps_*` rows too. Backend: `gps_ports`,
-`gps_open`, `gps_fix`, `gps_close` (`desktop/src-tauri/src/feat_gps.rs`).
+the Live log CSV gets the `gps_*` rows too. The shared GPS source is
+`native/src/widgets/gps.rs`.
 
 **Validation state:** synthetic-tested — hand-made NMEA fixtures with valid
 checksums (a made-up route in open water; multi-talker, NMEA 1.x VTG, broken
@@ -710,9 +710,8 @@ real adapter mid-drive.
 ## Backend API for the desktop panel
 
 The desktop **Live log** panel's sessions (*Fast (0x2C)*, an SSM transport, or
-*Reconnect*) use this API (`desktop/src-tauri/src/feat_logging.rs`:
-`log_start` / `log_tick` / `log_stop`, synthetic-tested, thin glue over the
-shared engine in `crates/opentune-hub/src/livelog.rs`). It drives
+*Reconnect*) use this API (`native/src/views/livelog.rs`, synthetic-tested,
+over the shared engine in `crates/opentune-hub/src/livelog.rs`). It drives
 `opentune_definitions::logdef::LiveSession` as one long adapter operation on the app's
 adapter hub, every request through that operation's own hub `Session`:
 
@@ -725,8 +724,8 @@ let status = s.status();                          // after each tick
 s.stop(&mut diag);                                // clears the DDDIDs
 ```
 
-`Sample`, `LiveStatus` and `FastLogConfig` are `serde`-serializable, so Tauri
-commands can return them directly. `LiveStatus` carries `mode`
+`Sample`, `LiveStatus` and `FastLogConfig` are `serde`-serializable, so a front
+end or plugin can pass them on as JSON directly. `LiveStatus` carries `mode`
 (`"fast-2c"` | `"polling"` | `"ssm-a8"`), `reason` (why polling), `dynamic_dids`
 (`{did, record_len, channels}`), `polled`, `notes`, `redefines`, `ticks`,
 `setup_requests` and `tick_requests` (`requests_per_tick()` for display).

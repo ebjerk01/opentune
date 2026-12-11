@@ -1,0 +1,7 @@
+{
+  "_comment": "The updater's trust anchor and manifest URL (single source of truth). The native app embeds both (native/src/updater.rs, checked by a unit test); scripts/make-latest-json.py and the release workflow validate against them. Never change the pubkey: every installed OpenTune trusts exactly this key (id C273EE936EDA2C76). The release version is native/Cargo.toml's.",
+  "endpoints": [
+    "https://github.com/ebjerk01/opentune/releases/latest/download/latest.json"
+  ],
+  "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEMyNzNFRTkzNkVEQTJDNzYKUldSMkxOcHVrKzV6d3RRV1pZeFJiVnFOZWp0YlZhQk1SMmJ6cHJQUGZ2Zk9DTm0waU9BRkJOa1kK"
+}
