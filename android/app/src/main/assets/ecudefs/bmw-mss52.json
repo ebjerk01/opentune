@@ -1,0 +1,5611 @@
+{
+  "id": "bmw-mss52",
+  "name": "BMW Siemens MSS52 (S62) — kmalinich/MSS52-XDF",
+  "maker": "BMW",
+  "family": "Siemens MSS52",
+  "notes": "BMW petrol DME, Siemens MSS52, as fitted to the S62B50 V8 (E39 M5). Map definitions imported unmodified (via opentune import-xdf) from the MIT-licensed community XDF kmalinich/MSS52-XDF, which its author describes as incomplete and work in progress; only the DEFINITIONS were taken, no ROM. Upstream lists the compatible software as version 2113 2100 1601 D409 (ZB 7837951, tune 7837952) and D444 (ZB 7837963, tune 7837964), programme 7837965. Addresses are offsets into the 32 KiB calibration image the XDF describes (base 0x0). Not checked against a real image: confirm every address on an own read before any write. protocol/diag_layer/bitrate/tx_id/rx_id are PLACEHOLDERS (BMW DS2/KWP over K-line, confirm per unit); a read/write needs a bench tool. Checksum is out of scope (checksum=null).",
+  "provenance": {
+    "sources": [
+      "kmalinich/MSS52-XDF mss52.xdf @ a04c0d2 (MIT, upstream LICENSE MIT License, Copyright (c) 2019 Ken Malinich; licence text in docs/COMMUNITY-XDF-IMPORTS.md); definitions only, no ROM - see docs/COMMUNITY-XDF-IMPORTS.md"
+    ],
+    "license": "MIT",
+    "evidence": "implemented"
+  },
+  "protocol": "iso9141",
+  "diag_layer": "kwp2000",
+  "bitrate": 10400,
+  "tx_id": 0,
+  "rx_id": 0,
+  "flash_size": 32768,
+  "regions": [
+    {
+      "name": "calibration",
+      "region": {
+        "address": 0,
+        "length": 32768
+      },
+      "writable": true
+    }
+  ],
+  "checksum": null,
+  "seedkey": null,
+  "full_read": "bench_boot",
+  "maps": [
+    {
+      "name": "Alpha-N, coolant temp",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KL_DKBA_TMOT\n% RF vs coolant temp; category: Alpha-N",
+      "address": 5866,
+      "data_type": "u16",
+      "endian": "big",
+      "rows": 1,
+      "cols": 6,
+      "scaling": {
+        "factor": 0.0009765625,
+        "offset": 0.0
+      },
+      "unit": "1/segm",
+      "x_axis": {
+        "name": "x",
+        "unit": "°C coolant",
+        "count": 6,
+        "values": [],
+        "address": 5854,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": -48.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": null,
+      "min": null,
+      "max": 2.0
+    },
+    {
+      "name": "Alpha-N, relative throttle opening",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KL_DKBA_AQ_REL\nRelative throttle opening; category: Alpha-N",
+      "address": 5892,
+      "data_type": "s16",
+      "endian": "big",
+      "rows": 1,
+      "cols": 6,
+      "scaling": {
+        "factor": 0.0030517578125,
+        "offset": 0.0
+      },
+      "unit": "% per cycle",
+      "x_axis": {
+        "name": "x",
+        "unit": "% RF",
+        "count": 6,
+        "values": [],
+        "address": 5880,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 0.0030517578125,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": null,
+      "min": null,
+      "max": 1.0
+    },
+    {
+      "name": "Alpha-N, % RF calculated",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KF_RF_N_AQ_REL; category: Alpha-N",
+      "address": 6066,
+      "data_type": "u16",
+      "endian": "big",
+      "rows": 12,
+      "cols": 18,
+      "scaling": {
+        "factor": 0.1,
+        "offset": 0.0
+      },
+      "unit": "% RF",
+      "x_axis": {
+        "name": "x",
+        "unit": "RPM",
+        "count": 18,
+        "values": [],
+        "address": 6006,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": {
+        "name": "y",
+        "unit": "relative throttle body opening",
+        "count": 12,
+        "values": [],
+        "address": 6042,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 0.0030517578125,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "min": 0.0,
+      "max": 120.0
+    },
+    {
+      "name": "Alpha-N, % RF vs. RPM, hard",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KF_DKBA_HARD_RF_N\nActive when NOT stationary; category: Alpha-N",
+      "address": 5972,
+      "data_type": "u16",
+      "endian": "big",
+      "rows": 4,
+      "cols": 4,
+      "scaling": {
+        "factor": 0.0009765625,
+        "offset": 0.0
+      },
+      "unit": "",
+      "x_axis": {
+        "name": "x",
+        "unit": "% RF",
+        "count": 4,
+        "values": [],
+        "address": 5956,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 0.1,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": {
+        "name": "y",
+        "unit": "RPM",
+        "count": 4,
+        "values": [],
+        "address": 5964,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "min": 0.0,
+      "max": 10.0
+    },
+    {
+      "name": "Alpha-N, % RF vs. RPM, soft",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KF_DKBA_SOFT_RF_N\nActive when stationary, and starting acceleration (stationary/bit=0); category: Alpha-N; stored column-major (mmedtypeflags 0x04): imported transposed as 4x4 with x/y axes exchanged relative to TunerPro's 4x4 view",
+      "address": 5922,
+      "data_type": "u16",
+      "endian": "big",
+      "rows": 4,
+      "cols": 4,
+      "scaling": {
+        "factor": 0.0009765625,
+        "offset": 0.0
+      },
+      "unit": "",
+      "x_axis": {
+        "name": "y",
+        "unit": "RPM",
+        "count": 4,
+        "values": [],
+        "address": 5914,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": {
+        "name": "x",
+        "unit": "% RF",
+        "count": 4,
+        "values": [],
+        "address": 5906,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 0.1,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "min": 0.0,
+      "max": 10.0
+    },
+    {
+      "name": "Alpha-N, RPM, trigger",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KL_DKBA_TRIGGER\nTrigger for additional fuel injection; category: Alpha-N",
+      "address": 5836,
+      "data_type": "s16",
+      "endian": "big",
+      "rows": 1,
+      "cols": 8,
+      "scaling": {
+        "factor": 0.001,
+        "offset": 0.0
+      },
+      "unit": "1/segm",
+      "x_axis": {
+        "name": "x",
+        "unit": "RPM",
+        "count": 8,
+        "values": [],
+        "address": 5820,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": null,
+      "min": null,
+      "max": 2.0
+    },
+    {
+      "name": "Catalyst heating, ignition factor",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KF_TZ_KATH_FAKTORt; category: Catalyst heating",
+      "address": 23040,
+      "data_type": "u16",
+      "endian": "big",
+      "rows": 8,
+      "cols": 6,
+      "scaling": {
+        "factor": 3.0517578125e-05,
+        "offset": 0.0
+      },
+      "unit": "",
+      "x_axis": {
+        "name": "x",
+        "unit": "seconds",
+        "count": 6,
+        "values": [],
+        "address": 23012,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": {
+        "name": "y",
+        "unit": "°C coolant",
+        "count": 8,
+        "values": [],
+        "address": 23024,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": -48.0
+        },
+        "axis_ref": null
+      },
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Catalyst heating, ignition factor, low load",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KF_TZ_KATH_LLFAKTOR; category: Catalyst heating",
+      "address": 23154,
+      "data_type": "u16",
+      "endian": "big",
+      "rows": 4,
+      "cols": 4,
+      "scaling": {
+        "factor": 3.0517578125e-05,
+        "offset": 0.0
+      },
+      "unit": "factor",
+      "x_axis": {
+        "name": "x",
+        "unit": "seconds",
+        "count": 4,
+        "values": [],
+        "address": 23138,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": {
+        "name": "y",
+        "unit": "°C coolant",
+        "count": 4,
+        "values": [],
+        "address": 23146,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": -48.0
+        },
+        "axis_ref": null
+      },
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Catalyst heating, time active",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KL_KATH_T_AKTIV\nSeconds catalyst heating is active vs coolant temp; category: Catalyst heating",
+      "address": 23470,
+      "data_type": "u16",
+      "endian": "big",
+      "rows": 1,
+      "cols": 8,
+      "scaling": {
+        "factor": 1.0,
+        "offset": 0.0
+      },
+      "unit": "seconds",
+      "x_axis": {
+        "name": "x",
+        "unit": "°C coolant",
+        "count": 8,
+        "values": [],
+        "address": 23454,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": -48.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": null,
+      "min": null,
+      "max": 65535.0
+    },
+    {
+      "name": "Catalyst heating, AUFHEIZ",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KL_TKATM_AUFHEIZ\nNamed- X: ml; category: Catalyst heating",
+      "address": 24642,
+      "data_type": "u16",
+      "endian": "big",
+      "rows": 1,
+      "cols": 6,
+      "scaling": {
+        "factor": 0.0091552734375,
+        "offset": 0.0
+      },
+      "unit": "RPM",
+      "x_axis": {
+        "name": "x",
+        "unit": "kg/h",
+        "count": 6,
+        "values": [],
+        "address": 24630,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 0.25,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": null,
+      "min": null,
+      "max": null
+    },
+    {
+      "name": "Catalyst heating, ABKUEHL",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KL_TKATM_ABKUEHL; category: Catalyst heating",
+      "address": 24668,
+      "data_type": "u16",
+      "endian": "big",
+      "rows": 1,
+      "cols": 6,
+      "scaling": {
+        "factor": 0.0091552734375,
+        "offset": 0.0
+      },
+      "unit": "RPM",
+      "x_axis": {
+        "name": "x",
+        "unit": "kg/h",
+        "count": 6,
+        "values": [],
+        "address": 24656,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 0.25,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": null,
+      "min": null,
+      "max": null
+    },
+    {
+      "name": "Catalyst heating, STAND",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KL_TKATM_STAND; category: Catalyst heating",
+      "address": 24694,
+      "data_type": "u16",
+      "endian": "big",
+      "rows": 1,
+      "cols": 6,
+      "scaling": {
+        "factor": 0.0009765625,
+        "offset": 0.0
+      },
+      "unit": "",
+      "x_axis": {
+        "name": "x",
+        "unit": "minutes",
+        "count": 6,
+        "values": [],
+        "address": 24682,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": null,
+      "min": null,
+      "max": 2.0
+    },
+    {
+      "name": "DME, CANBUS, tach LEDs, oil temp",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | K_DWF_TOEL; category: DME / CANBUS / Tach LEDs; WARN[axis-categorical] x-axis has 7 categorical label(s) not representable in a numeric axis: 6500, 5500, 5000, 4500, N/A, N/A, N/A",
+      "address": 21776,
+      "data_type": "u8",
+      "endian": "big",
+      "rows": 1,
+      "cols": 7,
+      "scaling": {
+        "factor": 1.0,
+        "offset": -48.0
+      },
+      "unit": "°C oil",
+      "x_axis": {
+        "name": "x",
+        "unit": "RPM",
+        "count": 7,
+        "values": [],
+        "address": null,
+        "data_type": "u8",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": null,
+      "min": 20.0,
+      "max": 80.0
+    },
+    {
+      "name": "Dynamics, acceleration enrichment, pedal position, comfort",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KL_DYN_BA_PWG_KOMF; category: Dynamics / Acceleration enrichment",
+      "address": 30494,
+      "data_type": "u8",
+      "endian": "big",
+      "rows": 1,
+      "cols": 8,
+      "scaling": {
+        "factor": 0.4,
+        "offset": 0.0
+      },
+      "unit": "",
+      "x_axis": {
+        "name": "x",
+        "unit": "gear",
+        "count": 8,
+        "values": [],
+        "address": 30486,
+        "data_type": "u8",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": null,
+      "min": null,
+      "max": null
+    },
+    {
+      "name": "Dynamics, acceleration enrichment, pedal position, sport",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KL_DYN_BA_PWG_SP; category: Dynamics / Acceleration enrichment",
+      "address": 30458,
+      "data_type": "u8",
+      "endian": "big",
+      "rows": 1,
+      "cols": 8,
+      "scaling": {
+        "factor": 0.4,
+        "offset": 0.0
+      },
+      "unit": "",
+      "x_axis": {
+        "name": "x",
+        "unit": "gear",
+        "count": 8,
+        "values": [],
+        "address": 30450,
+        "data_type": "u8",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": null,
+      "min": null,
+      "max": null
+    },
+    {
+      "name": "Dynamics, fuel cut, delta pedal position, comfort",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KL_DYN_SA_DPWG_KOMF; category: Dynamics / Fuel cut",
+      "address": 30532,
+      "data_type": "s8",
+      "endian": "big",
+      "rows": 1,
+      "cols": 8,
+      "scaling": {
+        "factor": 5.0,
+        "offset": 0.0
+      },
+      "unit": "% per second",
+      "x_axis": {
+        "name": "x",
+        "unit": "gear",
+        "count": 8,
+        "values": [],
+        "address": 30524,
+        "data_type": "u8",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": null,
+      "min": null,
+      "max": null
+    },
+    {
+      "name": "Dynamics, fuel cut, delta pedal position, sport",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KL_DYN_SA_DPWG_SP; category: Dynamics / Fuel cut",
+      "address": 30514,
+      "data_type": "s8",
+      "endian": "big",
+      "rows": 1,
+      "cols": 8,
+      "scaling": {
+        "factor": 5.0,
+        "offset": 0.0
+      },
+      "unit": "% per second",
+      "x_axis": {
+        "name": "x",
+        "unit": "gear",
+        "count": 8,
+        "values": [],
+        "address": 30506,
+        "data_type": "u8",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": null,
+      "min": null,
+      "max": null
+    },
+    {
+      "name": "Dynamics, DBGR, ignition timing",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KL_DYN_TZ_DBGR; category: Dynamics",
+      "address": 30408,
+      "data_type": "s16",
+      "endian": "big",
+      "rows": 1,
+      "cols": 10,
+      "scaling": {
+        "factor": 0.1,
+        "offset": 0.0
+      },
+      "unit": "° ignition",
+      "x_axis": {
+        "name": "x",
+        "unit": "RPM",
+        "count": 10,
+        "values": [],
+        "address": 30388,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": null,
+      "min": null,
+      "max": null
+    },
+    {
+      "name": "Fan, electric, PWM, A/C pressure",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | K_ELU_KKOS; category: Fan, electric",
+      "address": 12314,
+      "data_type": "u8",
+      "endian": "big",
+      "rows": 16,
+      "cols": 1,
+      "scaling": {
+        "factor": 1.0,
+        "offset": 0.0
+      },
+      "unit": "%",
+      "x_axis": null,
+      "y_axis": {
+        "name": "y",
+        "unit": "A/C bar",
+        "count": 16,
+        "values": [
+          8.0,
+          10.0,
+          14.0,
+          15.0,
+          17.0,
+          18.0,
+          19.0,
+          19.5,
+          20.0,
+          21.0,
+          21.5,
+          22.0,
+          23.0,
+          26.0,
+          29.0,
+          29.5
+        ],
+        "address": null,
+        "data_type": "u8",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "min": 0.0,
+      "max": 100.0
+    },
+    {
+      "name": "Fan, electric, radiator outlet temp vs. PWM",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KL_ELU_TKA; category: Fan, electric",
+      "address": 12338,
+      "data_type": "u8",
+      "endian": "big",
+      "rows": 1,
+      "cols": 6,
+      "scaling": {
+        "factor": 1.0,
+        "offset": 0.0
+      },
+      "unit": "%",
+      "x_axis": {
+        "name": "x",
+        "unit": "°C rad outlet",
+        "count": 6,
+        "values": [],
+        "address": 12332,
+        "data_type": "u8",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": -48.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": null,
+      "min": null,
+      "max": 100.0
+    },
+    {
+      "name": "Fan, electric, vehicle speed vs. PWM",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KL_ELU_V; category: Fan, electric",
+      "address": 12352,
+      "data_type": "u8",
+      "endian": "big",
+      "rows": 1,
+      "cols": 6,
+      "scaling": {
+        "factor": 0.78125,
+        "offset": 0.0
+      },
+      "unit": "%",
+      "x_axis": {
+        "name": "x",
+        "unit": "MPH",
+        "count": 6,
+        "values": [],
+        "address": 12346,
+        "data_type": "u8",
+        "endian": "big",
+        "scaling": {
+          "factor": 0.6213727366498067,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": null,
+      "min": null,
+      "max": 100.0
+    },
+    {
+      "name": "Fuel cut, delay time, readiness",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KF_SA_TIME_TMOT_N40; category: Fuel / Cut / Delay time",
+      "address": 3496,
+      "data_type": "u8",
+      "endian": "big",
+      "rows": 6,
+      "cols": 4,
+      "scaling": {
+        "factor": 32.0,
+        "offset": 0.0
+      },
+      "unit": "milliseconds",
+      "x_axis": {
+        "name": "Fuel cut, delay time, readiness (X-axis)",
+        "unit": "°C coolant",
+        "count": 4,
+        "values": [],
+        "address": 3486,
+        "data_type": "u8",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": -48.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": {
+        "name": "Fuel cut, delay time, readiness (Y-axis)",
+        "unit": "RPM",
+        "count": 6,
+        "values": [],
+        "address": 3490,
+        "data_type": "u8",
+        "endian": "big",
+        "scaling": {
+          "factor": 40.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "min": 0.0,
+      "max": 2048.0
+    },
+    {
+      "name": "Fuel cut, delay time, readiness (X-axis)",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | category: Fuel / Cut / Delay time",
+      "address": 3486,
+      "data_type": "u8",
+      "endian": "big",
+      "rows": 4,
+      "cols": 1,
+      "scaling": {
+        "factor": 1.0,
+        "offset": -48.0
+      },
+      "unit": "°C coolant",
+      "x_axis": null,
+      "y_axis": {
+        "name": "y",
+        "unit": "Column",
+        "count": 4,
+        "values": [
+          1.0,
+          2.0,
+          3.0,
+          4.0
+        ],
+        "address": null,
+        "data_type": "u8",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "min": -48.0,
+      "max": 207.0
+    },
+    {
+      "name": "Fuel cut, delay time, readiness (Y-axis)",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | category: Fuel / Cut / Delay time",
+      "address": 3490,
+      "data_type": "u8",
+      "endian": "big",
+      "rows": 6,
+      "cols": 1,
+      "scaling": {
+        "factor": 40.0,
+        "offset": 0.0
+      },
+      "unit": "RPM",
+      "x_axis": null,
+      "y_axis": {
+        "name": "y",
+        "unit": "Row",
+        "count": 6,
+        "values": [
+          1.0,
+          2.0,
+          3.0,
+          4.0,
+          5.0,
+          6.0
+        ],
+        "address": null,
+        "data_type": "u8",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "min": 0.0,
+      "max": 10000.0
+    },
+    {
+      "name": "Fuel cut, hysteresis, gear dependent",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KL_SA_N40_HYS_GANG\nGear dependent hysteresis for fuel cut\n\n0 : Neutral\n1 : 1st\n2 : 2nd\n3 : 3rd\n4 : 4th\n5 : 5th\n6 : 6th\n7 : Reverse; category: Fuel / Cut / Hysteresis",
+      "address": 3438,
+      "data_type": "u8",
+      "endian": "big",
+      "rows": 1,
+      "cols": 8,
+      "scaling": {
+        "factor": 40.0,
+        "offset": 0.0
+      },
+      "unit": "RPM",
+      "x_axis": {
+        "name": "x",
+        "unit": "Gear",
+        "count": 8,
+        "values": [],
+        "address": 3430,
+        "data_type": "u8",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": null,
+      "min": null,
+      "max": null
+    },
+    {
+      "name": "Fuel cut, threshold, coolant temp/RPM",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KL_SA_N40_TMOT; category: Fuel / Cut / Threshold",
+      "address": 3470,
+      "data_type": "u8",
+      "endian": "big",
+      "rows": 1,
+      "cols": 4,
+      "scaling": {
+        "factor": 40.0,
+        "offset": 0.0
+      },
+      "unit": "RPM",
+      "x_axis": {
+        "name": "x",
+        "unit": "°C coolant",
+        "count": 4,
+        "values": [],
+        "address": 3466,
+        "data_type": "u8",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": -48.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": null,
+      "min": null,
+      "max": 10000.0
+    },
+    {
+      "name": "Fuel cut, threshold, gear dependent",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KL_SA_N40_GANG\nGear dependent threshold for fuel cut\n\n0 : Neutral\n1 : 1st\n2 : 2nd\n3 : 3rd\n4 : 4th\n5 : 5th\n6 : 6th\n7 : Reverse; category: Fuel / Cut / Threshold",
+      "address": 3456,
+      "data_type": "u8",
+      "endian": "big",
+      "rows": 1,
+      "cols": 8,
+      "scaling": {
+        "factor": 40.0,
+        "offset": 0.0
+      },
+      "unit": "RPM",
+      "x_axis": {
+        "name": "x",
+        "unit": "Gear",
+        "count": 8,
+        "values": [],
+        "address": 3448,
+        "data_type": "u8",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": null,
+      "min": null,
+      "max": null
+    },
+    {
+      "name": "Fuel cut, threshold, RPM/delta RPM",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KL_SA_N40_DN40; category: Fuel / Cut / Threshold",
+      "address": 3476,
+      "data_type": "u8",
+      "endian": "big",
+      "rows": 1,
+      "cols": 4,
+      "scaling": {
+        "factor": -40.0,
+        "offset": -0.0
+      },
+      "unit": "RPM/sec",
+      "x_axis": {
+        "name": "x",
+        "unit": "RPM",
+        "count": 4,
+        "values": [],
+        "address": 3480,
+        "data_type": "u8",
+        "endian": "big",
+        "scaling": {
+          "factor": 40.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": null,
+      "min": -10000.0,
+      "max": 0.0
+    },
+    {
+      "name": "Fuel, injection, catalyst",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KF_TI_N_RF_KAT_F; category: Fuel / Injection",
+      "address": 1216,
+      "data_type": "s8",
+      "endian": "big",
+      "rows": 8,
+      "cols": 8,
+      "scaling": {
+        "factor": 0.0078125,
+        "offset": 0.0
+      },
+      "unit": "factor",
+      "x_axis": {
+        "name": "x",
+        "unit": "RPM",
+        "count": 8,
+        "values": [],
+        "address": 1184,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": {
+        "name": "y",
+        "unit": "% RF",
+        "count": 8,
+        "values": [],
+        "address": 1200,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 0.1,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Fuel, injection, catalyst load base",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KF_TI_KATS_N_RF; category: Fuel / Injection",
+      "address": 1048,
+      "data_type": "u8",
+      "endian": "big",
+      "rows": 6,
+      "cols": 6,
+      "scaling": {
+        "factor": 0.0078125,
+        "offset": 0.0
+      },
+      "unit": "factor",
+      "x_axis": {
+        "name": "x",
+        "unit": "RPM",
+        "count": 6,
+        "values": [],
+        "address": 1024,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": {
+        "name": "y",
+        "unit": "% RF",
+        "count": 6,
+        "values": [],
+        "address": 1036,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 0.1,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Fuel, injection, catalyst, coolant temp vs. time [F]",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KF_TI_TMOT_TML_KAT_F; category: Fuel / Injection",
+      "address": 1574,
+      "data_type": "s16",
+      "endian": "big",
+      "rows": 8,
+      "cols": 8,
+      "scaling": {
+        "factor": 0.0009765625,
+        "offset": 0.0
+      },
+      "unit": "",
+      "x_axis": {
+        "name": "x",
+        "unit": "°C",
+        "count": 8,
+        "values": [],
+        "address": 1542,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": -48.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": {
+        "name": "y",
+        "unit": "seconds",
+        "count": 8,
+        "values": [],
+        "address": 1558,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "Fuel, injection, catalyst, coolant temp vs. time [M]",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KF_TI_TMOT_TML_KAT_M; category: Fuel / Injection",
+      "address": 1898,
+      "data_type": "s16",
+      "endian": "big",
+      "rows": 8,
+      "cols": 8,
+      "scaling": {
+        "factor": 0.0009765625,
+        "offset": 0.0
+      },
+      "unit": "factor/t_ml",
+      "x_axis": {
+        "name": "x",
+        "unit": "°C",
+        "count": 8,
+        "values": [],
+        "address": 1866,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": -48.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": {
+        "name": "y",
+        "unit": "seconds",
+        "count": 8,
+        "values": [],
+        "address": 1882,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "min": -0.6,
+      "max": 0.0
+    },
+    {
+      "name": "Fuel, injection, end angle",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KF_TI_ENDE_N_RF\n[-] Integer : end angle before valve opens\n[+] Integer : end angle after valve opens\n\nThis map basically controls injector to intake valve timing (load based) to essentially achieve the very best mixture possible\n\nFrom a performance perspective we should be able to adjust these values to achieve better BMEP for a little more power and throttle response in the mid-range\n\nInjection end is ATDC ° crank before intake valve closing (based on actual VANOS position)\n\nYou'll notice that at low-mid range the DME is injecting fuel into an open valve, and thusly, onto a closed valve at higher engine speeds\n\nInjection start is ° crank ATDC on the power stroke; category: Fuel / Injection",
+      "address": 2522,
+      "data_type": "u16",
+      "endian": "big",
+      "rows": 6,
+      "cols": 8,
+      "scaling": {
+        "factor": -0.09999999999999432,
+        "offset": 250.0
+      },
+      "unit": "° crank",
+      "x_axis": {
+        "name": "x",
+        "unit": "RPM",
+        "count": 8,
+        "values": [],
+        "address": 2494,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": {
+        "name": "Fuel, injection, end angle (Y-axis)",
+        "unit": "% RF",
+        "count": 6,
+        "values": [],
+        "address": 2510,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 0.1,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "min": -400.0,
+      "max": 400.0
+    },
+    {
+      "name": "Fuel, injection, end angle (Y-axis)",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | category: Fuel / Injection",
+      "address": 2510,
+      "data_type": "u16",
+      "endian": "big",
+      "rows": 6,
+      "cols": 1,
+      "scaling": {
+        "factor": 0.1,
+        "offset": 0.0
+      },
+      "unit": "% RF",
+      "x_axis": null,
+      "y_axis": {
+        "name": "y",
+        "unit": "Row",
+        "count": 6,
+        "values": [
+          1.0,
+          2.0,
+          3.0,
+          4.0,
+          5.0,
+          6.0
+        ],
+        "address": null,
+        "data_type": "u8",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "min": 0.0,
+      "max": 100.0
+    },
+    {
+      "name": "Fuel, injection, warmup engine to coolant temp",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KF_TI_TMOT_TML_WL; category: Fuel / Injection",
+      "address": 2060,
+      "data_type": "s16",
+      "endian": "big",
+      "rows": 8,
+      "cols": 8,
+      "scaling": {
+        "factor": 0.0009765625,
+        "offset": 0.0
+      },
+      "unit": "",
+      "x_axis": {
+        "name": "Fuel, injection, warmup engine to coolant temp (X-axis)",
+        "unit": "°C",
+        "count": 8,
+        "values": [],
+        "address": 2028,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": -48.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": {
+        "name": "y",
+        "unit": "seconds",
+        "count": 8,
+        "values": [],
+        "address": 2044,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "Fuel, injection, factor, catalyst heating, idle",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KF_TZ_KATH_LLFAKTOR\nMultiplied by KL_TZ_KATH_ETA_LL; category: Fuel / Injection",
+      "address": 23154,
+      "data_type": "u16",
+      "endian": "big",
+      "rows": 4,
+      "cols": 4,
+      "scaling": {
+        "factor": 3.0517578125e-05,
+        "offset": 0.0
+      },
+      "unit": "factor",
+      "x_axis": {
+        "name": "x",
+        "unit": "seconds",
+        "count": 4,
+        "values": [],
+        "address": 23138,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": {
+        "name": "y",
+        "unit": "°C coolant",
+        "count": 4,
+        "values": [],
+        "address": 23146,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": -48.0
+        },
+        "axis_ref": null
+      },
+      "min": 0.0,
+      "max": 2.0
+    },
+    {
+      "name": "Fuel, injection, factor, full load",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KF_TI_N_RF_VL\nEnrichment factor for fuel injector pulse width, under full throttle conditions\n\nValues in this table are multiplied by the calculated injector pulse width; category: Fuel / Injection",
+      "address": 2858,
+      "data_type": "u8",
+      "endian": "big",
+      "rows": 3,
+      "cols": 18,
+      "scaling": {
+        "factor": 0.0078125,
+        "offset": 0.0
+      },
+      "unit": "factor",
+      "x_axis": {
+        "name": "x",
+        "unit": "RPM",
+        "count": 18,
+        "values": [],
+        "address": 2816,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": {
+        "name": "y",
+        "unit": "% RF",
+        "count": 3,
+        "values": [],
+        "address": 2852,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 0.1,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "min": 1.0,
+      "max": 1.25
+    },
+    {
+      "name": "Fuel, injection, factor, steady state",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KF_TI_N_RF\nEnrichment factor for fuel injector pulse width\n\n'steady state' refers to any operating states such as decel, no load idle, and part-load fueling\nThere might be some interpolation between this and the full load maps in transient conditions when shifting from one to the other, explaining why the base map goes up to 106.5 % RF\n\nValues in this table are multiplied by the calculated injector pulse width\n\nSTFT > 0 : Increase values\nSTFT < 0 : Decrease values\n\nIncrease values to decrease STFT closer to 0\nDecrease values to increase STFT closer to 0; category: Fuel / Injection",
+      "address": 2250,
+      "data_type": "u8",
+      "endian": "big",
+      "rows": 12,
+      "cols": 18,
+      "scaling": {
+        "factor": 0.0078125,
+        "offset": 0.0
+      },
+      "unit": "factor",
+      "x_axis": {
+        "name": "x",
+        "unit": "RPM",
+        "count": 18,
+        "values": [],
+        "address": 2190,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": {
+        "name": "y",
+        "unit": "% RF",
+        "count": 12,
+        "values": [],
+        "address": 2226,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 0.1,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "min": 0.8,
+      "max": 1.3
+    },
+    {
+      "name": "Fuel, injection, full load, cyl 1",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KL_TI_N_VL_ZYL1; category: Fuel / Injection",
+      "address": 532,
+      "data_type": "u16",
+      "endian": "big",
+      "rows": 1,
+      "cols": 12,
+      "scaling": {
+        "factor": 0.0078125,
+        "offset": 0.0
+      },
+      "unit": "",
+      "x_axis": {
+        "name": "x",
+        "unit": "RPM",
+        "count": 12,
+        "values": [],
+        "address": 508,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": null,
+      "min": null,
+      "max": null
+    },
+    {
+      "name": "Fuel, injection, full load, cyl 2",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KL_TI_N_VL_ZYL2; category: Fuel / Injection",
+      "address": 582,
+      "data_type": "u16",
+      "endian": "big",
+      "rows": 1,
+      "cols": 12,
+      "scaling": {
+        "factor": 0.0078125,
+        "offset": 0.0
+      },
+      "unit": "",
+      "x_axis": {
+        "name": "x",
+        "unit": "RPM",
+        "count": 12,
+        "values": [],
+        "address": 558,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": null,
+      "min": null,
+      "max": null
+    },
+    {
+      "name": "Fuel, injection, full load, cyl 3",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KL_TI_N_VL_ZYL3; category: Fuel / Injection",
+      "address": 632,
+      "data_type": "u16",
+      "endian": "big",
+      "rows": 1,
+      "cols": 12,
+      "scaling": {
+        "factor": 0.0078125,
+        "offset": 0.0
+      },
+      "unit": "",
+      "x_axis": {
+        "name": "x",
+        "unit": "RPM",
+        "count": 12,
+        "values": [],
+        "address": 608,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": null,
+      "min": null,
+      "max": null
+    },
+    {
+      "name": "Fuel, injection, full load, cyl 4",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KL_TI_N_VL_ZYL4; category: Fuel / Injection",
+      "address": 682,
+      "data_type": "u16",
+      "endian": "big",
+      "rows": 1,
+      "cols": 12,
+      "scaling": {
+        "factor": 0.0078125,
+        "offset": 0.0
+      },
+      "unit": "",
+      "x_axis": {
+        "name": "x",
+        "unit": "RPM",
+        "count": 12,
+        "values": [],
+        "address": 658,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": null,
+      "min": null,
+      "max": null
+    },
+    {
+      "name": "Fuel, injection, full load, cyl 5",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KL_TI_N_VL_ZYL5; category: Fuel / Injection",
+      "address": 732,
+      "data_type": "u16",
+      "endian": "big",
+      "rows": 1,
+      "cols": 12,
+      "scaling": {
+        "factor": 0.0078125,
+        "offset": 0.0
+      },
+      "unit": "",
+      "x_axis": {
+        "name": "x",
+        "unit": "RPM",
+        "count": 12,
+        "values": [],
+        "address": 708,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": null,
+      "min": null,
+      "max": null
+    },
+    {
+      "name": "Fuel, injection, full load, cyl 6",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KL_TI_N_VL_ZYL6; category: Fuel / Injection",
+      "address": 782,
+      "data_type": "u16",
+      "endian": "big",
+      "rows": 1,
+      "cols": 12,
+      "scaling": {
+        "factor": 0.0078125,
+        "offset": 0.0
+      },
+      "unit": "",
+      "x_axis": {
+        "name": "x",
+        "unit": "RPM",
+        "count": 12,
+        "values": [],
+        "address": 758,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": null,
+      "min": null,
+      "max": null
+    },
+    {
+      "name": "Fuel, injection, full load, cyl 7",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KL_TI_N_VL_ZYL7; category: Fuel / Injection",
+      "address": 832,
+      "data_type": "u16",
+      "endian": "big",
+      "rows": 1,
+      "cols": 12,
+      "scaling": {
+        "factor": 0.0078125,
+        "offset": 0.0
+      },
+      "unit": "",
+      "x_axis": {
+        "name": "x",
+        "unit": "RPM",
+        "count": 12,
+        "values": [],
+        "address": 808,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": null,
+      "min": null,
+      "max": null
+    },
+    {
+      "name": "Fuel, injection, full load, cyl 8",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KL_TI_N_VL_ZYL8; category: Fuel / Injection",
+      "address": 882,
+      "data_type": "u16",
+      "endian": "big",
+      "rows": 1,
+      "cols": 12,
+      "scaling": {
+        "factor": 0.0078125,
+        "offset": 0.0
+      },
+      "unit": "",
+      "x_axis": {
+        "name": "x",
+        "unit": "RPM",
+        "count": 12,
+        "values": [],
+        "address": 858,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": null,
+      "min": null,
+      "max": null
+    },
+    {
+      "name": "Fuel, injection, secondary air [M]",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KF_TI_N_RF_SLP_M; category: Fuel / Injection",
+      "address": 2652,
+      "data_type": "s8",
+      "endian": "big",
+      "rows": 8,
+      "cols": 8,
+      "scaling": {
+        "factor": 0.0078125,
+        "offset": 0.0
+      },
+      "unit": "",
+      "x_axis": {
+        "name": "x",
+        "unit": "RPM",
+        "count": 8,
+        "values": [],
+        "address": 2620,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": {
+        "name": "y",
+        "unit": "% RF",
+        "count": 8,
+        "values": [],
+        "address": 2636,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 0.1,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "min": 0.0,
+      "max": 1.0
+    },
+    {
+      "name": "Fuel, injection, switch-off",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KF_TI_EV_ABGESCH_N_R; category: Fuel / Injection",
+      "address": 2974,
+      "data_type": "u8",
+      "endian": "big",
+      "rows": 5,
+      "cols": 5,
+      "scaling": {
+        "factor": 0.0078125,
+        "offset": 0.0
+      },
+      "unit": "factor",
+      "x_axis": {
+        "name": "x",
+        "unit": "RPM",
+        "count": 5,
+        "values": [],
+        "address": 2954,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": {
+        "name": "y",
+        "unit": "% RF",
+        "count": 5,
+        "values": [],
+        "address": 2964,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 0.1,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "min": 0.0,
+      "max": 1.5
+    },
+    {
+      "name": "Fuel, injection, warmup engine to coolant temp (X-axis)",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | category: Fuel / Injection",
+      "address": 2028,
+      "data_type": "u16",
+      "endian": "big",
+      "rows": 8,
+      "cols": 1,
+      "scaling": {
+        "factor": 1.0,
+        "offset": -48.0
+      },
+      "unit": "°C coolant",
+      "x_axis": null,
+      "y_axis": {
+        "name": "y",
+        "unit": "Column",
+        "count": 8,
+        "values": [
+          1.0,
+          2.0,
+          3.0,
+          4.0,
+          5.0,
+          6.0,
+          7.0,
+          8.0
+        ],
+        "address": null,
+        "data_type": "u8",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "min": -48.0,
+      "max": 207.0
+    },
+    {
+      "name": "Fuel pump, electric, PWM, duty cycle target",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KF_EKP_TV; category: Fuel pump, electric / PWM",
+      "address": 12386,
+      "data_type": "u16",
+      "endian": "big",
+      "rows": 4,
+      "cols": 4,
+      "scaling": {
+        "factor": 0.09765625,
+        "offset": 0.0
+      },
+      "unit": "% PWM",
+      "x_axis": {
+        "name": "x",
+        "unit": "RPM",
+        "count": 4,
+        "values": [],
+        "address": 12370,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": {
+        "name": "y",
+        "unit": "US gallons per hour",
+        "count": 4,
+        "values": [],
+        "address": 12378,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 0.0895838597562975,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "min": 50.0,
+      "max": 100.0
+    },
+    {
+      "name": "Fuel pump, electric, voltage, correction",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KL_EKP_UB_KORR; category: Fuel pump, electric / Voltage",
+      "address": 12424,
+      "data_type": "u8",
+      "endian": "big",
+      "rows": 1,
+      "cols": 4,
+      "scaling": {
+        "factor": 0.0078125,
+        "offset": 0.0
+      },
+      "unit": "factor",
+      "x_axis": {
+        "name": "x",
+        "unit": "volts",
+        "count": 4,
+        "values": [],
+        "address": 12420,
+        "data_type": "u8",
+        "endian": "big",
+        "scaling": {
+          "factor": 0.1,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": null,
+      "min": null,
+      "max": 3.0
+    },
+    {
+      "name": "Idle, target RPM, base",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KL_LFR_NSOLL_GRUND; category: Idle",
+      "address": 17384,
+      "data_type": "u16",
+      "endian": "big",
+      "rows": 1,
+      "cols": 4,
+      "scaling": {
+        "factor": 1.0,
+        "offset": 0.0
+      },
+      "unit": "RPM",
+      "x_axis": {
+        "name": "x",
+        "unit": "°C coolant",
+        "count": 4,
+        "values": [],
+        "address": 17376,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": -48.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": null,
+      "min": 500.0,
+      "max": 2000.0
+    },
+    {
+      "name": "Idle, target RPM, offset",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KL_LFR_NSOLL_OFFSET; category: Idle",
+      "address": 17402,
+      "data_type": "u16",
+      "endian": "big",
+      "rows": 1,
+      "cols": 4,
+      "scaling": {
+        "factor": 1.0,
+        "offset": 0.0
+      },
+      "unit": "RPM",
+      "x_axis": {
+        "name": "x",
+        "unit": "°C coolant",
+        "count": 4,
+        "values": [],
+        "address": 17394,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": -48.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": null,
+      "min": null,
+      "max": 2000.0
+    },
+    {
+      "name": "Idle, target RPM, start",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KL_LFR_NSOLL_START; category: Idle",
+      "address": 17368,
+      "data_type": "u16",
+      "endian": "big",
+      "rows": 1,
+      "cols": 3,
+      "scaling": {
+        "factor": 1.0,
+        "offset": 0.0
+      },
+      "unit": "RPM",
+      "x_axis": {
+        "name": "x",
+        "unit": "°C coolant",
+        "count": 3,
+        "values": [],
+        "address": 17362,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": -48.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": null,
+      "min": 500.0,
+      "max": 2000.0
+    },
+    {
+      "name": "Ignition, timing, control ramp, fuel cut",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KL_TZ_ZWB_SA; category: Ignition / Fuel",
+      "address": 21830,
+      "data_type": "s16",
+      "endian": "big",
+      "rows": 1,
+      "cols": 4,
+      "scaling": {
+        "factor": 0.0625,
+        "offset": 0.0
+      },
+      "unit": "delta per 100 milliseconds",
+      "x_axis": {
+        "name": "x",
+        "unit": "RPM",
+        "count": 4,
+        "values": [],
+        "address": 21822,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": null,
+      "min": -100.0,
+      "max": 0.0
+    },
+    {
+      "name": "Ignition, timing, control ramp, fuel reinsertion, soft",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KL_TZ_ZWB_WE_SOFT; category: Ignition / Fuel",
+      "address": 21848,
+      "data_type": "s16",
+      "endian": "big",
+      "rows": 1,
+      "cols": 4,
+      "scaling": {
+        "factor": 0.0625,
+        "offset": 0.0
+      },
+      "unit": "delta per 100 milliseconds",
+      "x_axis": {
+        "name": "x",
+        "unit": "RPM",
+        "count": 4,
+        "values": [],
+        "address": 21840,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": null,
+      "min": null,
+      "max": null
+    },
+    {
+      "name": "Ignition, timing, idle",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KF_TZ_LL; category: Ignition",
+      "address": 21924,
+      "data_type": "s16",
+      "endian": "big",
+      "rows": 2,
+      "cols": 6,
+      "scaling": {
+        "factor": 0.1,
+        "offset": 0.0
+      },
+      "unit": "°",
+      "x_axis": {
+        "name": "x",
+        "unit": "RPM",
+        "count": 6,
+        "values": [],
+        "address": 21908,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": {
+        "name": "y",
+        "unit": "°C coolant",
+        "count": 2,
+        "values": [],
+        "address": 21920,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 0.1,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "min": -50.0,
+      "max": 60.0
+    },
+    {
+      "name": "Ignition, timing, WOT",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KF_TZ_VL; category: Ignition",
+      "address": 22486,
+      "data_type": "s16",
+      "endian": "big",
+      "rows": 3,
+      "cols": 18,
+      "scaling": {
+        "factor": 0.1,
+        "offset": 0.0
+      },
+      "unit": "°",
+      "x_axis": {
+        "name": "x",
+        "unit": "RPM",
+        "count": 18,
+        "values": [],
+        "address": 22444,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": {
+        "name": "y",
+        "unit": "% RF",
+        "count": 3,
+        "values": [],
+        "address": 22480,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 0.1,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "min": 0.0,
+      "max": 48.0
+    },
+    {
+      "name": "Ignition, timing, minimum",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KF_TZ_MIN; category: Ignition / Minimum",
+      "address": 22888,
+      "data_type": "s16",
+      "endian": "big",
+      "rows": 6,
+      "cols": 8,
+      "scaling": {
+        "factor": 0.1,
+        "offset": 0.0
+      },
+      "unit": "°",
+      "x_axis": {
+        "name": "Ignition, timing, minimum (X-axis)",
+        "unit": "RPM",
+        "count": 8,
+        "values": [],
+        "address": 22860,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": {
+        "name": "Ignition, timing, minimum (Y-axis)",
+        "unit": "% RF",
+        "count": 6,
+        "values": [],
+        "address": 22876,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 0.1,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "min": -24.0,
+      "max": 24.0
+    },
+    {
+      "name": "Ignition, timing, minimum (X-axis)",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | category: Ignition / Minimum",
+      "address": 22860,
+      "data_type": "u16",
+      "endian": "big",
+      "rows": 8,
+      "cols": 1,
+      "scaling": {
+        "factor": 1.0,
+        "offset": 0.0
+      },
+      "unit": "RPM",
+      "x_axis": null,
+      "y_axis": {
+        "name": "y",
+        "unit": "Column",
+        "count": 8,
+        "values": [
+          1.0,
+          2.0,
+          3.0,
+          4.0,
+          5.0,
+          6.0,
+          7.0,
+          8.0
+        ],
+        "address": null,
+        "data_type": "u8",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "min": 0.0,
+      "max": 10000.0
+    },
+    {
+      "name": "Ignition, timing, minimum (Y-axis)",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | category: Ignition / Minimum",
+      "address": 22876,
+      "data_type": "u16",
+      "endian": "big",
+      "rows": 6,
+      "cols": 1,
+      "scaling": {
+        "factor": 0.1,
+        "offset": 0.0
+      },
+      "unit": "% RF",
+      "x_axis": null,
+      "y_axis": {
+        "name": "y",
+        "unit": "Row",
+        "count": 6,
+        "values": [
+          1.0,
+          2.0,
+          3.0,
+          4.0,
+          5.0,
+          6.0
+        ],
+        "address": null,
+        "data_type": "u8",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "min": 0.0,
+      "max": 130.0
+    },
+    {
+      "name": "Ignition, timing, minimum vs. coolant °C",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KF_TZ_MIN_TMOT; category: Ignition / Minimum",
+      "address": 22994,
+      "data_type": "s16",
+      "endian": "big",
+      "rows": 1,
+      "cols": 4,
+      "scaling": {
+        "factor": 0.1,
+        "offset": 0.0
+      },
+      "unit": "° ignition",
+      "x_axis": {
+        "name": "x",
+        "unit": "°C coolant",
+        "count": 4,
+        "values": [],
+        "address": 22986,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": -48.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": null,
+      "min": -50.0,
+      "max": 60.0
+    },
+    {
+      "name": "Ignition, timing, base",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KF_TZ_GRUND; category: Ignition",
+      "address": 22010,
+      "data_type": "s16",
+      "endian": "big",
+      "rows": 12,
+      "cols": 18,
+      "scaling": {
+        "factor": 0.1,
+        "offset": 0.0
+      },
+      "unit": "°",
+      "x_axis": {
+        "name": "Ignition, timing, base (X-axis)",
+        "unit": "RPM",
+        "count": 18,
+        "values": [],
+        "address": 21950,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": {
+        "name": "Ignition, timing, base (Y-axis)",
+        "unit": "% RF",
+        "count": 12,
+        "values": [],
+        "address": 21986,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 0.1,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "min": -18.0,
+      "max": 50.0
+    },
+    {
+      "name": "Ignition, timing, base (X-axis)",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | category: Ignition",
+      "address": 21950,
+      "data_type": "u16",
+      "endian": "big",
+      "rows": 1,
+      "cols": 18,
+      "scaling": {
+        "factor": 1.0,
+        "offset": 0.0
+      },
+      "unit": "RPM",
+      "x_axis": {
+        "name": "x",
+        "unit": "Column",
+        "count": 18,
+        "values": [
+          1.0,
+          2.0,
+          3.0,
+          4.0,
+          5.0,
+          6.0,
+          7.0,
+          8.0,
+          9.0,
+          10.0,
+          11.0,
+          12.0,
+          13.0,
+          14.0,
+          15.0,
+          16.0,
+          17.0,
+          18.0
+        ],
+        "address": null,
+        "data_type": "u8",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": null,
+      "min": 0.0,
+      "max": 10000.0
+    },
+    {
+      "name": "Ignition, timing, base (Y-axis)",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | category: Ignition",
+      "address": 21986,
+      "data_type": "u16",
+      "endian": "big",
+      "rows": 12,
+      "cols": 1,
+      "scaling": {
+        "factor": 0.1,
+        "offset": 0.0
+      },
+      "unit": "% RF",
+      "x_axis": null,
+      "y_axis": {
+        "name": "y",
+        "unit": "Row",
+        "count": 12,
+        "values": [
+          1.0,
+          2.0,
+          3.0,
+          4.0,
+          5.0,
+          6.0,
+          7.0,
+          8.0,
+          9.0,
+          10.0,
+          11.0,
+          12.0
+        ],
+        "address": null,
+        "data_type": "u8",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "min": 0.0,
+      "max": 115.0
+    },
+    {
+      "name": "Knock adaptation, factor",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KF_KA_FAKT\nThe amount of noise the DME will accept before determining knock; category: Knock adaptation",
+      "address": 21392,
+      "data_type": "u8",
+      "endian": "big",
+      "rows": 12,
+      "cols": 18,
+      "scaling": {
+        "factor": 0.015625,
+        "offset": 0.0
+      },
+      "unit": "factor",
+      "x_axis": {
+        "name": "x",
+        "unit": "RPM",
+        "count": 18,
+        "values": [],
+        "address": 21362,
+        "data_type": "u8",
+        "endian": "big",
+        "scaling": {
+          "factor": 40.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": {
+        "name": "y",
+        "unit": "% RF",
+        "count": 12,
+        "values": [],
+        "address": 21380,
+        "data_type": "u8",
+        "endian": "big",
+        "scaling": {
+          "factor": 0.5,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "min": 0.0,
+      "max": 3.0
+    },
+    {
+      "name": "Knock adaptation, offset",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KF_KA_OFFS\nKnock limitsP\n(�; category: Knock adaptation",
+      "address": 21144,
+      "data_type": "s8",
+      "endian": "big",
+      "rows": 12,
+      "cols": 18,
+      "scaling": {
+        "factor": 0.30000000000000004,
+        "offset": 0.0
+      },
+      "unit": "° ignition",
+      "x_axis": {
+        "name": "x",
+        "unit": "RPM",
+        "count": 18,
+        "values": [],
+        "address": 21114,
+        "data_type": "u8",
+        "endian": "big",
+        "scaling": {
+          "factor": 40.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": {
+        "name": "y",
+        "unit": "% RF",
+        "count": 12,
+        "values": [],
+        "address": 21132,
+        "data_type": "u8",
+        "endian": "big",
+        "scaling": {
+          "factor": 0.5,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "min": -10.0,
+      "max": 60.0
+    },
+    {
+      "name": "Knock adaptation, temperature compensation",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KF_KA_T_KOMP; category: Knock adaptation",
+      "address": 21622,
+      "data_type": "s8",
+      "endian": "big",
+      "rows": 6,
+      "cols": 6,
+      "scaling": {
+        "factor": 0.2,
+        "offset": 0.0
+      },
+      "unit": "° ignition",
+      "x_axis": {
+        "name": "x",
+        "unit": "°C intake air",
+        "count": 6,
+        "values": [],
+        "address": 21610,
+        "data_type": "u8",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": -48.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": {
+        "name": "y",
+        "unit": "°C coolant",
+        "count": 6,
+        "values": [],
+        "address": 21616,
+        "data_type": "u8",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": -48.0
+        },
+        "axis_ref": null
+      },
+      "min": -25.0,
+      "max": 25.0
+    },
+    {
+      "name": "Knock detection, factor, cyl 1",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KF_KD_KFAKT_1; category: Knock detection / Factor",
+      "address": 19716,
+      "data_type": "u16",
+      "endian": "big",
+      "rows": 3,
+      "cols": 16,
+      "scaling": {
+        "factor": 0.0009765625,
+        "offset": 0.0
+      },
+      "unit": "",
+      "x_axis": {
+        "name": "x",
+        "unit": "RPM",
+        "count": 16,
+        "values": [],
+        "address": 19678,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": {
+        "name": "y",
+        "unit": "factor",
+        "count": 3,
+        "values": [],
+        "address": 19710,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 0.001,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "min": 1.0,
+      "max": 4.0
+    },
+    {
+      "name": "Knock detection, factor, cyl 2",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KF_KD_KFAKT_2; category: Knock detection / Factor",
+      "address": 19852,
+      "data_type": "u16",
+      "endian": "big",
+      "rows": 3,
+      "cols": 16,
+      "scaling": {
+        "factor": 0.0009765625,
+        "offset": 0.0
+      },
+      "unit": "",
+      "x_axis": {
+        "name": "x",
+        "unit": "RPM",
+        "count": 16,
+        "values": [],
+        "address": 19814,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": {
+        "name": "y",
+        "unit": "factor",
+        "count": 3,
+        "values": [],
+        "address": 19846,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 0.001,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "min": 1.0,
+      "max": 4.0
+    },
+    {
+      "name": "Knock detection, factor, cyl 3",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KF_KD_KFAKT_3; category: Knock detection / Factor",
+      "address": 19988,
+      "data_type": "u16",
+      "endian": "big",
+      "rows": 3,
+      "cols": 16,
+      "scaling": {
+        "factor": 0.0009765625,
+        "offset": 0.0
+      },
+      "unit": "",
+      "x_axis": {
+        "name": "x",
+        "unit": "RPM",
+        "count": 16,
+        "values": [],
+        "address": 19950,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": {
+        "name": "y",
+        "unit": "factor",
+        "count": 3,
+        "values": [],
+        "address": 19982,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 0.001,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "min": 1.0,
+      "max": 4.0
+    },
+    {
+      "name": "Knock detection, factor, cyl 4",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KF_KD_KFAKT_4; category: Knock detection / Factor",
+      "address": 20124,
+      "data_type": "u16",
+      "endian": "big",
+      "rows": 3,
+      "cols": 16,
+      "scaling": {
+        "factor": 0.0009765625,
+        "offset": 0.0
+      },
+      "unit": "",
+      "x_axis": {
+        "name": "x",
+        "unit": "RPM",
+        "count": 16,
+        "values": [],
+        "address": 20086,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": {
+        "name": "y",
+        "unit": "factor",
+        "count": 3,
+        "values": [],
+        "address": 20118,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 0.001,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "min": 1.0,
+      "max": 4.0
+    },
+    {
+      "name": "Knock detection, factor, cyl 5",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KF_KD_KFAKT_5; category: Knock detection / Factor",
+      "address": 20260,
+      "data_type": "u16",
+      "endian": "big",
+      "rows": 3,
+      "cols": 16,
+      "scaling": {
+        "factor": 0.0009765625,
+        "offset": 0.0
+      },
+      "unit": "",
+      "x_axis": {
+        "name": "x",
+        "unit": "RPM",
+        "count": 16,
+        "values": [],
+        "address": 20222,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": {
+        "name": "y",
+        "unit": "factor",
+        "count": 3,
+        "values": [],
+        "address": 20254,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 0.001,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "min": 1.0,
+      "max": 4.0
+    },
+    {
+      "name": "Knock detection, factor, cyl 6",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KF_KD_KFAKT_6; category: Knock detection / Factor",
+      "address": 20396,
+      "data_type": "u16",
+      "endian": "big",
+      "rows": 3,
+      "cols": 16,
+      "scaling": {
+        "factor": 0.0009765625,
+        "offset": 0.0
+      },
+      "unit": "",
+      "x_axis": {
+        "name": "x",
+        "unit": "RPM",
+        "count": 16,
+        "values": [],
+        "address": 20358,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": {
+        "name": "y",
+        "unit": "factor",
+        "count": 3,
+        "values": [],
+        "address": 20390,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 0.001,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "min": 1.0,
+      "max": 4.0
+    },
+    {
+      "name": "Knock detection, factor, cyl 7",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KF_KD_KFAKT_7; category: Knock detection / Factor",
+      "address": 20532,
+      "data_type": "u16",
+      "endian": "big",
+      "rows": 3,
+      "cols": 16,
+      "scaling": {
+        "factor": 0.0009765625,
+        "offset": 0.0
+      },
+      "unit": "",
+      "x_axis": {
+        "name": "x",
+        "unit": "RPM",
+        "count": 16,
+        "values": [],
+        "address": 20494,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": {
+        "name": "y",
+        "unit": "factor",
+        "count": 3,
+        "values": [],
+        "address": 20526,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 0.001,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "min": 1.0,
+      "max": 4.0
+    },
+    {
+      "name": "Knock detection, factor, cyl 8",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KF_KD_KFAKT_8; category: Knock detection / Factor",
+      "address": 20668,
+      "data_type": "u16",
+      "endian": "big",
+      "rows": 3,
+      "cols": 16,
+      "scaling": {
+        "factor": 0.0009765625,
+        "offset": 0.0
+      },
+      "unit": "",
+      "x_axis": {
+        "name": "x",
+        "unit": "RPM",
+        "count": 16,
+        "values": [],
+        "address": 20630,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": {
+        "name": "y",
+        "unit": "factor",
+        "count": 3,
+        "values": [],
+        "address": 20662,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 0.001,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "min": 1.0,
+      "max": 4.0
+    },
+    {
+      "name": "Lambda, adaptation, RPM, enable",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KL_LA_N; category: Lambda / Adaptation",
+      "address": 12724,
+      "data_type": "u16",
+      "endian": "big",
+      "rows": 1,
+      "cols": 7,
+      "scaling": {
+        "factor": 0.1,
+        "offset": 0.0
+      },
+      "unit": "% RF",
+      "x_axis": {
+        "name": "x",
+        "unit": "RPM",
+        "count": 7,
+        "values": [],
+        "address": 12710,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": null,
+      "min": null,
+      "max": 160.0
+    },
+    {
+      "name": "Lambda, adaptation, RPM, utilization",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KL_LAA_N\nAdaptation enabled when load is less than map threshold; category: Lambda / Adaptation",
+      "address": 12768,
+      "data_type": "u16",
+      "endian": "big",
+      "rows": 1,
+      "cols": 5,
+      "scaling": {
+        "factor": 0.1,
+        "offset": 0.0
+      },
+      "unit": "% RF",
+      "x_axis": {
+        "name": "x",
+        "unit": "RPM",
+        "count": 5,
+        "values": [],
+        "address": 12758,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": null,
+      "min": null,
+      "max": 160.0
+    },
+    {
+      "name": "Lambda, sensor, duty cycle",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KF_LA_TV\nLambda controller delay time for interogation after rich/lean shifts; category: Lambda / Sensor",
+      "address": 13062,
+      "data_type": "s8",
+      "endian": "big",
+      "rows": 5,
+      "cols": 5,
+      "scaling": {
+        "factor": 10.0,
+        "offset": 0.0
+      },
+      "unit": "milliseconds",
+      "x_axis": {
+        "name": "Lambda, sensor, duty cycle (X-axis)",
+        "unit": "RPM",
+        "count": 5,
+        "values": [],
+        "address": 13042,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": {
+        "name": "Lambda, sensor, duty cycle (Y-axis)",
+        "unit": "% RF",
+        "count": 5,
+        "values": [],
+        "address": 13052,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 0.1,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "min": 0.0,
+      "max": 250.0
+    },
+    {
+      "name": "Lambda, sensor, duty cycle (X-axis)",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | category: Lambda / Sensor",
+      "address": 13042,
+      "data_type": "u16",
+      "endian": "big",
+      "rows": 1,
+      "cols": 5,
+      "scaling": {
+        "factor": 1.0,
+        "offset": 0.0
+      },
+      "unit": "RPM",
+      "x_axis": {
+        "name": "x",
+        "unit": "Column",
+        "count": 5,
+        "values": [
+          1.0,
+          2.0,
+          3.0,
+          4.0,
+          5.0
+        ],
+        "address": null,
+        "data_type": "u8",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": null,
+      "min": 0.0,
+      "max": 10000.0
+    },
+    {
+      "name": "Lambda, sensor, duty cycle (Y-axis)",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | category: Lambda / Sensor",
+      "address": 13052,
+      "data_type": "u16",
+      "endian": "big",
+      "rows": 5,
+      "cols": 1,
+      "scaling": {
+        "factor": 0.1,
+        "offset": 0.0
+      },
+      "unit": "% RF",
+      "x_axis": null,
+      "y_axis": {
+        "name": "y",
+        "unit": "Row",
+        "count": 5,
+        "values": [
+          1.0,
+          2.0,
+          3.0,
+          4.0,
+          5.0
+        ],
+        "address": null,
+        "data_type": "u8",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "min": 0.0,
+      "max": 100.0
+    },
+    {
+      "name": "Lambda, PID gain, proportional, lean",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KF_LA_KP_NEG\nThe maximum allowed amplitude of error between the lambda sensor and the desired lambda value; category: Lambda / PID gain / Proportional",
+      "address": 12918,
+      "data_type": "u8",
+      "endian": "big",
+      "rows": 5,
+      "cols": 5,
+      "scaling": {
+        "factor": 0.00048828125,
+        "offset": 0.0
+      },
+      "unit": "P",
+      "x_axis": {
+        "name": "x",
+        "unit": "RPM",
+        "count": 5,
+        "values": [],
+        "address": 12898,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": {
+        "name": "y",
+        "unit": "% RF",
+        "count": 5,
+        "values": [],
+        "address": 12908,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 0.1,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "min": 0.0,
+      "max": 0.1245
+    },
+    {
+      "name": "Lambda, PID gain, proportional, rich",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KF_LA_KP_POS\nThe maximum allowed amplitude of error between the lambda sensor and the desired lambda value; category: Lambda / PID gain / Proportional",
+      "address": 12870,
+      "data_type": "u8",
+      "endian": "big",
+      "rows": 5,
+      "cols": 5,
+      "scaling": {
+        "factor": 0.00048828125,
+        "offset": 0.0
+      },
+      "unit": "P",
+      "x_axis": {
+        "name": "x",
+        "unit": "RPM",
+        "count": 5,
+        "values": [],
+        "address": 12850,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": {
+        "name": "y",
+        "unit": "% RF",
+        "count": 5,
+        "values": [],
+        "address": 12860,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 0.1,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "min": 0.0,
+      "max": 0.1245
+    },
+    {
+      "name": "Lambda, PID gain, integral, lean",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KF_LA_KI_NEG\nThe maximum allowed amplitude of error between the lambda sensor and the desired lambda value; category: Lambda / PID gain / Integral",
+      "address": 13014,
+      "data_type": "u8",
+      "endian": "big",
+      "rows": 5,
+      "cols": 5,
+      "scaling": {
+        "factor": 0.0030517578125,
+        "offset": 0.0
+      },
+      "unit": "I",
+      "x_axis": {
+        "name": "x",
+        "unit": "RPM",
+        "count": 5,
+        "values": [],
+        "address": 12994,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": {
+        "name": "y",
+        "unit": "% RF",
+        "count": 5,
+        "values": [],
+        "address": 13004,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 0.1,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "min": 0.0,
+      "max": 0.7782
+    },
+    {
+      "name": "Lambda, PID gain, integral, rich",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KF_LA_KI_POS\nThe maximum allowed amplitude of error between the lambda sensor and the desired lambda value; category: Lambda / PID gain / Integral",
+      "address": 12966,
+      "data_type": "u8",
+      "endian": "big",
+      "rows": 5,
+      "cols": 5,
+      "scaling": {
+        "factor": 0.0030517578125,
+        "offset": 0.0
+      },
+      "unit": "I",
+      "x_axis": {
+        "name": "x",
+        "unit": "RPM",
+        "count": 5,
+        "values": [],
+        "address": 12946,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": {
+        "name": "y",
+        "unit": "% RF",
+        "count": 5,
+        "values": [],
+        "address": 12956,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 0.1,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "min": 0.0,
+      "max": 0.7782
+    },
+    {
+      "name": "Load detection, gear, ratios",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | K_SMG_I_GANG; category: Load detection / Gear; WARN[axis-categorical] x-axis has 8 categorical label(s) not representable in a numeric axis: Final, 1st, 2nd, 3rd, 4th, 5th, 6th, Reverse",
+      "address": 7080,
+      "data_type": "u8",
+      "endian": "big",
+      "rows": 1,
+      "cols": 8,
+      "scaling": {
+        "factor": 0.016651,
+        "offset": 0.0
+      },
+      "unit": "ratio",
+      "x_axis": {
+        "name": "x",
+        "unit": "Gear",
+        "count": 8,
+        "values": [],
+        "address": null,
+        "data_type": "u8",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": null,
+      "min": 0.5,
+      "max": 5.0
+    },
+    {
+      "name": "Measured values, replacement, EGT",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KF_TABG_ERSATZ; category: Measured values",
+      "address": 24504,
+      "data_type": "u16",
+      "endian": "big",
+      "rows": 3,
+      "cols": 6,
+      "scaling": {
+        "factor": 0.0625,
+        "offset": 0.0
+      },
+      "unit": "°C exhaust gas",
+      "x_axis": {
+        "name": "x",
+        "unit": "RPM",
+        "count": 6,
+        "values": [],
+        "address": 24486,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": {
+        "name": "y",
+        "unit": "% RF",
+        "count": 3,
+        "values": [],
+        "address": 24498,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 0.1,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "min": 0.0,
+      "max": 1000.0
+    },
+    {
+      "name": "Sensor, ambient air pressure, altitude compensation",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KL_P_UMG_HOEHE; category: Sensor",
+      "address": 24112,
+      "data_type": "s16",
+      "endian": "big",
+      "rows": 1,
+      "cols": 18,
+      "scaling": {
+        "factor": 1.0,
+        "offset": 0.0
+      },
+      "unit": "meters",
+      "x_axis": {
+        "name": "x",
+        "unit": "factor",
+        "count": 18,
+        "values": [],
+        "address": 24076,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 3.0517578125e-05,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": null,
+      "min": null,
+      "max": null
+    },
+    {
+      "name": "Sensor, IAT, scale (ohms)",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KL_TAN_NTC; category: Sensor / IAT / Scale; WARN[axis-math-nonlinear] x-axis: non-linear equation `1000/((1023/x) - 1)` — imported pre-scaled (factor 1, offset 0)",
+      "address": 24182,
+      "data_type": "u16",
+      "endian": "big",
+      "rows": 1,
+      "cols": 8,
+      "scaling": {
+        "factor": 0.25,
+        "offset": -48.0
+      },
+      "unit": "°C",
+      "x_axis": {
+        "name": "x",
+        "unit": "ohms",
+        "count": 8,
+        "values": [],
+        "address": 24166,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": null,
+      "min": -48.0,
+      "max": 140.0
+    },
+    {
+      "name": "Sensor, IAT, scale (ohms) v2",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KL_TAN_NTC; category: Sensor / IAT / Scale; WARN[math-nonlinear] non-linear equation `1000/((1023/x) - 1)` — imported pre-scaled (factor 1, offset 0)",
+      "address": 24166,
+      "data_type": "u16",
+      "endian": "big",
+      "rows": 1,
+      "cols": 8,
+      "scaling": {
+        "factor": 1.0,
+        "offset": 0.0
+      },
+      "unit": "ohms",
+      "x_axis": {
+        "name": "x",
+        "unit": "°C",
+        "count": 8,
+        "values": [],
+        "address": 24182,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 0.25,
+          "offset": -48.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": null,
+      "min": null,
+      "max": 32000.0
+    },
+    {
+      "name": "Sensor, IAT, scale (%)",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KL_TAN_NTC; category: Sensor / IAT / Scale",
+      "address": 24182,
+      "data_type": "u16",
+      "endian": "big",
+      "rows": 1,
+      "cols": 8,
+      "scaling": {
+        "factor": 0.25,
+        "offset": -48.0
+      },
+      "unit": "°C",
+      "x_axis": {
+        "name": "x",
+        "unit": "%",
+        "count": 8,
+        "values": [],
+        "address": 24166,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 0.1,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": null,
+      "min": -48.0,
+      "max": 140.0
+    },
+    {
+      "name": "Sensor, MAF, idle vhigh",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KL_HFM_RF_F_LL_VHIGH; category: Sensor / MAF",
+      "address": 25016,
+      "data_type": "u16",
+      "endian": "big",
+      "rows": 1,
+      "cols": 8,
+      "scaling": {
+        "factor": 6.103515625e-05,
+        "offset": 0.0
+      },
+      "unit": "",
+      "x_axis": {
+        "name": "x",
+        "unit": "RPM",
+        "count": 8,
+        "values": [],
+        "address": 25000,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": null,
+      "min": null,
+      "max": null
+    },
+    {
+      "name": "Sensor, MAF, idle vlow",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KL_HFM_RF_F_LL_VLOW; category: Sensor / MAF",
+      "address": 24982,
+      "data_type": "u16",
+      "endian": "big",
+      "rows": 1,
+      "cols": 8,
+      "scaling": {
+        "factor": 6.103515625e-05,
+        "offset": 0.0
+      },
+      "unit": "",
+      "x_axis": {
+        "name": "x",
+        "unit": "RPM",
+        "count": 8,
+        "values": [],
+        "address": 24966,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": null,
+      "min": null,
+      "max": null
+    },
+    {
+      "name": "Sensor, MAF, AD count",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KL_HFM_ML_U; category: Sensor / MAF",
+      "address": 24898,
+      "data_type": "s16",
+      "endian": "big",
+      "rows": 1,
+      "cols": 33,
+      "scaling": {
+        "factor": 0.25,
+        "offset": 0.0
+      },
+      "unit": "kg/h",
+      "x_axis": {
+        "name": "x",
+        "unit": "AD count",
+        "count": 33,
+        "values": [],
+        "address": 24832,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 0.024390243902439025,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": null,
+      "min": -50.0,
+      "max": 1300.0
+    },
+    {
+      "name": "Sensor, MAF, voltage",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KL_HFM_ML_U; category: Sensor / MAF",
+      "address": 24898,
+      "data_type": "s16",
+      "endian": "big",
+      "rows": 1,
+      "cols": 33,
+      "scaling": {
+        "factor": 0.25,
+        "offset": 0.0
+      },
+      "unit": "kg/h",
+      "x_axis": {
+        "name": "x",
+        "unit": "volts",
+        "count": 33,
+        "values": [],
+        "address": 24832,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 0.004887585532746823,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": null,
+      "min": -50.0,
+      "max": 1300.0
+    },
+    {
+      "name": "Servotronic, assist, comfort mode",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KL_SERVO_KOMFORT; category: Servotronic",
+      "address": 32574,
+      "data_type": "u16",
+      "endian": "big",
+      "rows": 1,
+      "cols": 10,
+      "scaling": {
+        "factor": 0.125,
+        "offset": 0.0
+      },
+      "unit": "%",
+      "x_axis": {
+        "name": "x",
+        "unit": "MPH",
+        "count": 10,
+        "values": [],
+        "address": 32554,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 0.6213711922373837,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": null,
+      "min": null,
+      "max": 100.0
+    },
+    {
+      "name": "Servotronic, assist, sport mode",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KL_SERVO_SPORT; category: Servotronic",
+      "address": 32616,
+      "data_type": "u16",
+      "endian": "big",
+      "rows": 1,
+      "cols": 10,
+      "scaling": {
+        "factor": 0.125,
+        "offset": 0.0
+      },
+      "unit": "%",
+      "x_axis": {
+        "name": "x",
+        "unit": "MPH",
+        "count": 10,
+        "values": [],
+        "address": 32596,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 0.6213711922373837,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": null,
+      "min": null,
+      "max": 100.0
+    },
+    {
+      "name": "Speed, engine, limit during failsafe",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KL_N_MAX_SK; category: Speed / Engine",
+      "address": 990,
+      "data_type": "u16",
+      "endian": "big",
+      "rows": 1,
+      "cols": 5,
+      "scaling": {
+        "factor": 1.0,
+        "offset": 0.0
+      },
+      "unit": "",
+      "x_axis": {
+        "name": "x",
+        "unit": "RPM",
+        "count": 5,
+        "values": [],
+        "address": 980,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": null,
+      "min": null,
+      "max": null
+    },
+    {
+      "name": "Speed, engine, limit per gear",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KL_N_MAX; category: Speed / Engine",
+      "address": 962,
+      "data_type": "u16",
+      "endian": "big",
+      "rows": 8,
+      "cols": 1,
+      "scaling": {
+        "factor": 1.0,
+        "offset": 0.0
+      },
+      "unit": "RPM",
+      "x_axis": null,
+      "y_axis": {
+        "name": "y",
+        "unit": "Gear",
+        "count": 8,
+        "values": [],
+        "address": 946,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "min": 5000.0,
+      "max": 8000.0
+    },
+    {
+      "name": "Speed, vehicle, limit per gear",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KL_V_MAX_GANG; category: Speed / Vehicle",
+      "address": 28500,
+      "data_type": "u16",
+      "endian": "big",
+      "rows": 1,
+      "cols": 8,
+      "scaling": {
+        "factor": 0.03883569951483337,
+        "offset": 0.0
+      },
+      "unit": "MPH",
+      "x_axis": {
+        "name": "x",
+        "unit": "Gear",
+        "count": 8,
+        "values": [],
+        "address": 28484,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": null,
+      "min": null,
+      "max": 210.0
+    },
+    {
+      "name": "Throttle, electronic, MAX_DIFF",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KL_WDK_MAX_DIFF; category: Throttle, electronic",
+      "address": 24048,
+      "data_type": "u16",
+      "endian": "big",
+      "rows": 1,
+      "cols": 3,
+      "scaling": {
+        "factor": 0.1,
+        "offset": 0.0
+      },
+      "unit": "%",
+      "x_axis": {
+        "name": "x",
+        "unit": "%",
+        "count": 3,
+        "values": [],
+        "address": 24042,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 0.1,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": null,
+      "min": null,
+      "max": null
+    },
+    {
+      "name": "Throttle, electronic, angle, maximum",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KF_EGAS_MAX_WDK; category: Throttle, electronic",
+      "address": 26638,
+      "data_type": "u16",
+      "endian": "big",
+      "rows": 4,
+      "cols": 4,
+      "scaling": {
+        "factor": 0.1,
+        "offset": 0.0
+      },
+      "unit": "",
+      "x_axis": {
+        "name": "x",
+        "unit": "RPM",
+        "count": 4,
+        "values": [],
+        "address": 26622,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": {
+        "name": "y",
+        "unit": "°C",
+        "count": 4,
+        "values": [],
+        "address": 26630,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": -48.0
+        },
+        "axis_ref": null
+      },
+      "min": 0.0,
+      "max": 100.0
+    },
+    {
+      "name": "Throttle, electronic, base pedal map (normal)",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KF_EGAS_WDK; category: Throttle, electronic",
+      "address": 25490,
+      "data_type": "u16",
+      "endian": "big",
+      "rows": 23,
+      "cols": 14,
+      "scaling": {
+        "factor": 0.1,
+        "offset": 0.0
+      },
+      "unit": "% TPS",
+      "x_axis": {
+        "name": "Throttle, electronic, base pedal map (X-axis)",
+        "unit": "RPM",
+        "count": 14,
+        "values": [],
+        "address": 25416,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": {
+        "name": "Throttle, electronic, base pedal map (Y-axis) [/130]",
+        "unit": "% RF",
+        "count": 23,
+        "values": [],
+        "address": 25444,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 0.007692307692307693,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "min": 0.0,
+      "max": 155.0
+    },
+    {
+      "name": "Throttle, electronic, base pedal map (120%)",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KF_EGAS_WDK; category: Throttle, electronic",
+      "address": 25490,
+      "data_type": "u16",
+      "endian": "big",
+      "rows": 23,
+      "cols": 14,
+      "scaling": {
+        "factor": 0.08333333333333333,
+        "offset": 0.0
+      },
+      "unit": "% TPS",
+      "x_axis": {
+        "name": "Throttle, electronic, base pedal map (X-axis)",
+        "unit": "RPM",
+        "count": 14,
+        "values": [],
+        "address": 25416,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": {
+        "name": "Throttle, electronic, base pedal map (Y-axis) [/130]",
+        "unit": "% RF",
+        "count": 23,
+        "values": [],
+        "address": 25444,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 0.007692307692307693,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "min": 0.0,
+      "max": 129.0
+    },
+    {
+      "name": "Throttle, electronic, base pedal map (154%)",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KF_EGAS_WDK; category: Throttle, electronic",
+      "address": 25490,
+      "data_type": "u16",
+      "endian": "big",
+      "rows": 23,
+      "cols": 14,
+      "scaling": {
+        "factor": 0.06493506493506493,
+        "offset": 0.0
+      },
+      "unit": "% TPS",
+      "x_axis": {
+        "name": "Throttle, electronic, base pedal map (X-axis)",
+        "unit": "RPM",
+        "count": 14,
+        "values": [],
+        "address": 25416,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": {
+        "name": "Throttle, electronic, base pedal map (Y-axis) [/130]",
+        "unit": "% RF",
+        "count": 23,
+        "values": [],
+        "address": 25444,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 0.007692307692307693,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "min": 0.0,
+      "max": 100.0
+    },
+    {
+      "name": "Throttle, electronic, base pedal map (X-axis)",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | category: Throttle, electronic",
+      "address": 25416,
+      "data_type": "u16",
+      "endian": "big",
+      "rows": 14,
+      "cols": 1,
+      "scaling": {
+        "factor": 1.0,
+        "offset": 0.0
+      },
+      "unit": "RPM",
+      "x_axis": null,
+      "y_axis": {
+        "name": "y",
+        "unit": "Column",
+        "count": 14,
+        "values": [
+          1.0,
+          2.0,
+          3.0,
+          4.0,
+          5.0,
+          6.0,
+          7.0,
+          8.0,
+          9.0,
+          10.0,
+          11.0,
+          12.0,
+          13.0,
+          14.0
+        ],
+        "address": null,
+        "data_type": "u8",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "min": 0.0,
+      "max": 10000.0
+    },
+    {
+      "name": "Throttle, electronic, base pedal map (Y-axis) [/130]",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | category: Throttle, electronic",
+      "address": 25444,
+      "data_type": "u16",
+      "endian": "big",
+      "rows": 23,
+      "cols": 1,
+      "scaling": {
+        "factor": 0.007692307692307693,
+        "offset": 0.0
+      },
+      "unit": "% RF",
+      "x_axis": null,
+      "y_axis": {
+        "name": "y",
+        "unit": "Row",
+        "count": 23,
+        "values": [
+          1.0,
+          2.0,
+          3.0,
+          4.0,
+          5.0,
+          6.0,
+          7.0,
+          8.0,
+          9.0,
+          10.0,
+          11.0,
+          12.0,
+          13.0,
+          14.0,
+          15.0,
+          16.0,
+          17.0,
+          18.0,
+          19.0,
+          20.0,
+          21.0,
+          22.0,
+          23.0
+        ],
+        "address": null,
+        "data_type": "u8",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "min": 0.0,
+      "max": 100.0
+    },
+    {
+      "name": "Throttle, electronic, base pedal map, catalyst heating",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KF_EGAS_WDK_KH; category: Throttle, electronic",
+      "address": 26192,
+      "data_type": "u16",
+      "endian": "big",
+      "rows": 16,
+      "cols": 12,
+      "scaling": {
+        "factor": 0.1,
+        "offset": 0.0
+      },
+      "unit": "",
+      "x_axis": {
+        "name": "x",
+        "unit": "RPM",
+        "count": 12,
+        "values": [],
+        "address": 26136,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": {
+        "name": "y",
+        "unit": "% RF",
+        "count": 16,
+        "values": [],
+        "address": 26160,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 0.01,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "min": 0.0,
+      "max": 184.0
+    },
+    {
+      "name": "Throttle, electronic, de-throttled angle",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KL_EGAS_WDK_ENTDROSS; category: Throttle, electronic",
+      "address": 26590,
+      "data_type": "u16",
+      "endian": "big",
+      "rows": 1,
+      "cols": 6,
+      "scaling": {
+        "factor": 0.1,
+        "offset": 0.0
+      },
+      "unit": "%",
+      "x_axis": {
+        "name": "x",
+        "unit": "RPM",
+        "count": 6,
+        "values": [],
+        "address": 26578,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": null,
+      "min": null,
+      "max": 100.0
+    },
+    {
+      "name": "Throttle, electronic, de-throttled angle, catalyst heating",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KL_EGAS_WDK_KATH_ENT; category: Throttle, electronic",
+      "address": 26612,
+      "data_type": "u16",
+      "endian": "big",
+      "rows": 1,
+      "cols": 4,
+      "scaling": {
+        "factor": 0.1,
+        "offset": 0.0
+      },
+      "unit": "%",
+      "x_axis": {
+        "name": "x",
+        "unit": "RPM",
+        "count": 4,
+        "values": [],
+        "address": 26604,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": null,
+      "min": null,
+      "max": 100.0
+    },
+    {
+      "name": "Throttle, electronic, duty cycle, full load",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KL_EDK_VORST\n% duty cycle to overcome throttle body spring force; category: Throttle, electronic",
+      "address": 16538,
+      "data_type": "u16",
+      "endian": "big",
+      "rows": 1,
+      "cols": 10,
+      "scaling": {
+        "factor": 0.05,
+        "offset": 0.0
+      },
+      "unit": "% duty cycle",
+      "x_axis": {
+        "name": "x",
+        "unit": "% TPS",
+        "count": 10,
+        "values": [],
+        "address": 16518,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 0.1,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": null,
+      "min": null,
+      "max": 100.0
+    },
+    {
+      "name": "Throttle, electronic, output map, comfort",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KL_PWG_SOLL_COMFORT; category: Throttle, electronic",
+      "address": 16822,
+      "data_type": "u16",
+      "endian": "big",
+      "rows": 1,
+      "cols": 10,
+      "scaling": {
+        "factor": 0.1,
+        "offset": 0.0
+      },
+      "unit": "% output",
+      "x_axis": {
+        "name": "x",
+        "unit": "% throttle pedal",
+        "count": 10,
+        "values": [],
+        "address": 16802,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 0.1,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": null,
+      "min": null,
+      "max": 100.0
+    },
+    {
+      "name": "Throttle, electronic, output map, emergency",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KL_PWG_SOLL_EMERGENCY; category: Throttle, electronic",
+      "address": 16738,
+      "data_type": "u16",
+      "endian": "big",
+      "rows": 1,
+      "cols": 10,
+      "scaling": {
+        "factor": 0.1,
+        "offset": 0.0
+      },
+      "unit": "% output",
+      "x_axis": {
+        "name": "x",
+        "unit": "% throttle pedal",
+        "count": 10,
+        "values": [],
+        "address": 16718,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 0.1,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": null,
+      "min": null,
+      "max": 100.0
+    },
+    {
+      "name": "Throttle, electronic, output map, sport",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KL_PWG_SOLL_SPORT; category: Throttle, electronic",
+      "address": 16780,
+      "data_type": "u16",
+      "endian": "big",
+      "rows": 1,
+      "cols": 10,
+      "scaling": {
+        "factor": 0.1,
+        "offset": 0.0
+      },
+      "unit": "% output",
+      "x_axis": {
+        "name": "x",
+        "unit": "% throttle pedal",
+        "count": 10,
+        "values": [],
+        "address": 16760,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 0.1,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": null,
+      "min": null,
+      "max": 100.0
+    },
+    {
+      "name": "Torque management, air system, fuel restart",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KF_MD_LS_WE; category: Torque management / Fuel / Restart",
+      "address": 29228,
+      "data_type": "u16",
+      "endian": "big",
+      "rows": 4,
+      "cols": 4,
+      "scaling": {
+        "factor": 0.09765625,
+        "offset": 0.0
+      },
+      "unit": "%",
+      "x_axis": {
+        "name": "x",
+        "unit": "%",
+        "count": 4,
+        "values": [],
+        "address": 29212,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 0.1,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": {
+        "name": "y",
+        "unit": "RPM",
+        "count": 4,
+        "values": [],
+        "address": 29220,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "min": 0.0,
+      "max": 6399.0
+    },
+    {
+      "name": "Torque management, charge exchange loss, minimum",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KF_MD_MIN_LW_N_RF\nMaximum torque loss due to exhaust gas reversion/mixture dilution; category: Torque management",
+      "address": 27574,
+      "data_type": "u16",
+      "endian": "big",
+      "rows": 8,
+      "cols": 10,
+      "scaling": {
+        "factor": 0.07375621492772653,
+        "offset": 0.0
+      },
+      "unit": "ft-lbs",
+      "x_axis": {
+        "name": "x",
+        "unit": "RPM",
+        "count": 10,
+        "values": [],
+        "address": 27538,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": {
+        "name": "y",
+        "unit": "% RF",
+        "count": 8,
+        "values": [],
+        "address": 27558,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 0.1,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "min": 0.0,
+      "max": 200.0
+    },
+    {
+      "name": "Torque management, charge exchange loss, minimum, catalyst heating",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KF_MD_MIN_LW_KH_N_RF\nMaximum torque loss due to exhaust gas reversion/mixture dilution during catalyst heating; category: Torque management",
+      "address": 27772,
+      "data_type": "u16",
+      "endian": "big",
+      "rows": 8,
+      "cols": 10,
+      "scaling": {
+        "factor": 0.07375621492772653,
+        "offset": 0.0
+      },
+      "unit": "ft-lbs",
+      "x_axis": {
+        "name": "x",
+        "unit": "RPM",
+        "count": 10,
+        "values": [],
+        "address": 27736,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": {
+        "name": "y",
+        "unit": "% RF",
+        "count": 8,
+        "values": [],
+        "address": 27756,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 0.1,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "min": 0.0,
+      "max": 200.0
+    },
+    {
+      "name": "Torque management, driver",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KF_MD_MIN_BRENN; category: Torque management",
+      "address": 16898,
+      "data_type": "u16",
+      "endian": "big",
+      "rows": 6,
+      "cols": 8,
+      "scaling": {
+        "factor": 0.1,
+        "offset": 0.0
+      },
+      "unit": "% pedal output",
+      "x_axis": {
+        "name": "x",
+        "unit": "RPM",
+        "count": 8,
+        "values": [],
+        "address": 16870,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": {
+        "name": "y",
+        "unit": "% pedal input",
+        "count": 6,
+        "values": [],
+        "address": 16886,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 0.1,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "min": 0.0,
+      "max": 100.0
+    },
+    {
+      "name": "Torque management, damping factor",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KF_MD_DASHPOT_FAKTOR\n\nLower values : less damping\nHigher values : more damping; category: Torque management; stored column-major (mmedtypeflags 0x04): imported transposed as 4x3 with x/y axes exchanged relative to TunerPro's 3x4 view; WARN[math-nonlinear] non-linear equation `(((1/(x/1024))-1)/7)*100` — imported pre-scaled (factor 1, offset 0)",
+      "address": 29088,
+      "data_type": "u16",
+      "endian": "big",
+      "rows": 4,
+      "cols": 3,
+      "scaling": {
+        "factor": 1.0,
+        "offset": 0.0
+      },
+      "unit": "%",
+      "x_axis": {
+        "name": "y",
+        "unit": "RPM",
+        "count": 3,
+        "values": [],
+        "address": 29074,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": {
+        "name": "x",
+        "unit": "ft-lbs",
+        "count": 4,
+        "values": [],
+        "address": 29080,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 0.07375621492772653,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "min": 0.0,
+      "max": 60.0
+    },
+    {
+      "name": "Torque management, ignition timing, optimal",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KF_MD_ZW_OPT; category: Torque management / Ignition; stored column-major (mmedtypeflags 0x04): imported transposed as 18x12 with x/y axes exchanged relative to TunerPro's 12x18 view",
+      "address": 10794,
+      "data_type": "s16",
+      "endian": "big",
+      "rows": 18,
+      "cols": 12,
+      "scaling": {
+        "factor": 0.1,
+        "offset": 0.0
+      },
+      "unit": "°",
+      "x_axis": {
+        "name": "Torque management, ignition timing, optimal (Y-axis)",
+        "unit": "% RF",
+        "count": 12,
+        "values": [],
+        "address": 10734,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 0.1,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": {
+        "name": "Torque management, ignition timing, optimal (X-axis)",
+        "unit": "RPM",
+        "count": 18,
+        "values": [],
+        "address": 10758,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "min": -18.0,
+      "max": 50.0
+    },
+    {
+      "name": "Torque management, ignition timing, optimal (X-axis)",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | category: Torque management / Ignition",
+      "address": 10758,
+      "data_type": "u16",
+      "endian": "big",
+      "rows": 1,
+      "cols": 18,
+      "scaling": {
+        "factor": 1.0,
+        "offset": 0.0
+      },
+      "unit": "RPM",
+      "x_axis": {
+        "name": "x",
+        "unit": "Column",
+        "count": 18,
+        "values": [
+          1.0,
+          2.0,
+          3.0,
+          4.0,
+          5.0,
+          6.0,
+          7.0,
+          8.0,
+          9.0,
+          10.0,
+          11.0,
+          12.0,
+          13.0,
+          14.0,
+          15.0,
+          16.0,
+          17.0,
+          18.0
+        ],
+        "address": null,
+        "data_type": "u8",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": null,
+      "min": 0.0,
+      "max": 10000.0
+    },
+    {
+      "name": "Torque management, ignition timing, optimal (Y-axis)",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | category: Torque management / Ignition",
+      "address": 10734,
+      "data_type": "u16",
+      "endian": "big",
+      "rows": 12,
+      "cols": 1,
+      "scaling": {
+        "factor": 0.1,
+        "offset": 0.0
+      },
+      "unit": "% RF",
+      "x_axis": null,
+      "y_axis": {
+        "name": "y",
+        "unit": "Row",
+        "count": 12,
+        "values": [
+          1.0,
+          2.0,
+          3.0,
+          4.0,
+          5.0,
+          6.0,
+          7.0,
+          8.0,
+          9.0,
+          10.0,
+          11.0,
+          12.0
+        ],
+        "address": null,
+        "data_type": "u8",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "min": 0.0,
+      "max": 115.0
+    },
+    {
+      "name": "Torque management, lambda",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KF_MD_LAMBDA; category: Torque management / Lambda",
+      "address": 11293,
+      "data_type": "u8",
+      "endian": "big",
+      "rows": 6,
+      "cols": 7,
+      "scaling": {
+        "factor": 0.0078125,
+        "offset": 0.0
+      },
+      "unit": "lambda",
+      "x_axis": {
+        "name": "x",
+        "unit": "RPM",
+        "count": 7,
+        "values": [],
+        "address": 11280,
+        "data_type": "u8",
+        "endian": "big",
+        "scaling": {
+          "factor": 40.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": {
+        "name": "y",
+        "unit": "% RF",
+        "count": 6,
+        "values": [],
+        "address": 11287,
+        "data_type": "u8",
+        "endian": "big",
+        "scaling": {
+          "factor": 0.5,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "min": 0.8,
+      "max": 1.1
+    },
+    {
+      "name": "Torque management, lambda, full load, maximum",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KF_MD_MAX_LA_VL; category: Torque management / Lambda",
+      "address": 26751,
+      "data_type": "u8",
+      "endian": "big",
+      "rows": 3,
+      "cols": 12,
+      "scaling": {
+        "factor": 0.0078125,
+        "offset": 0.0
+      },
+      "unit": "lambda",
+      "x_axis": {
+        "name": "x",
+        "unit": "RPM",
+        "count": 12,
+        "values": [],
+        "address": 26736,
+        "data_type": "u8",
+        "endian": "big",
+        "scaling": {
+          "factor": 40.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": {
+        "name": "y",
+        "unit": "% RF",
+        "count": 3,
+        "values": [],
+        "address": 26748,
+        "data_type": "u8",
+        "endian": "big",
+        "scaling": {
+          "factor": 0.5,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "min": 0.8,
+      "max": 1.0
+    },
+    {
+      "name": "Torque management, lambda correction factor, maximum",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KL_MD_MAX_MD_LA; category: Torque management / Lambda",
+      "address": 26798,
+      "data_type": "u8",
+      "endian": "big",
+      "rows": 1,
+      "cols": 8,
+      "scaling": {
+        "factor": 0.0078125,
+        "offset": 0.0
+      },
+      "unit": "factor",
+      "x_axis": {
+        "name": "x",
+        "unit": "factor",
+        "count": 8,
+        "values": [],
+        "address": 26790,
+        "data_type": "u8",
+        "endian": "big",
+        "scaling": {
+          "factor": 0.0078125,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": null,
+      "min": 0.5,
+      "max": 2.0
+    },
+    {
+      "name": "Torque management, limit, noise",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KL_MD_BEGR_NOISE; category: Torque management / Limit",
+      "address": 29302,
+      "data_type": "u16",
+      "endian": "big",
+      "rows": 1,
+      "cols": 3,
+      "scaling": {
+        "factor": 0.07375621492772653,
+        "offset": 0.0
+      },
+      "unit": "ft-lbs",
+      "x_axis": {
+        "name": "x",
+        "unit": "MPH",
+        "count": 3,
+        "values": [],
+        "address": 29296,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 0.03883569951483648,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": null,
+      "min": null,
+      "max": 737.599976
+    },
+    {
+      "name": "Torque management, limit, per gear",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KL_MD_BEGR_GANG; category: Torque management / Limit",
+      "address": 29278,
+      "data_type": "u16",
+      "endian": "big",
+      "rows": 1,
+      "cols": 8,
+      "scaling": {
+        "factor": 0.07375621492772653,
+        "offset": 0.0
+      },
+      "unit": "ft-lbs",
+      "x_axis": {
+        "name": "x",
+        "unit": "Gear",
+        "count": 8,
+        "values": [],
+        "address": 29262,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": null,
+      "min": null,
+      "max": 737.599976
+    },
+    {
+      "name": "Torque management, minimum, driver/burning limit",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KF_MD_MIN_BRENNGRENZE; category: Torque management",
+      "address": 28088,
+      "data_type": "u16",
+      "endian": "big",
+      "rows": 6,
+      "cols": 8,
+      "scaling": {
+        "factor": 0.07375621492772653,
+        "offset": 0.0
+      },
+      "unit": "ft-lbs",
+      "x_axis": {
+        "name": "x",
+        "unit": "RPM",
+        "count": 8,
+        "values": [],
+        "address": 28060,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": {
+        "name": "y",
+        "unit": "°C",
+        "count": 6,
+        "values": [],
+        "address": 28076,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": -48.0
+        },
+        "axis_ref": null
+      },
+      "min": 0.0,
+      "max": 100.0
+    },
+    {
+      "name": "Torque management, minimum, relative filling",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KF_MD_RF_MIN; category: Torque management",
+      "address": 28284,
+      "data_type": "u16",
+      "endian": "big",
+      "rows": 6,
+      "cols": 8,
+      "scaling": {
+        "factor": 0.01,
+        "offset": 0.0
+      },
+      "unit": "% RF",
+      "x_axis": {
+        "name": "x",
+        "unit": "RPM",
+        "count": 8,
+        "values": [],
+        "address": 28256,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": {
+        "name": "y",
+        "unit": "°C",
+        "count": 6,
+        "values": [],
+        "address": 28272,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": -48.0
+        },
+        "axis_ref": null
+      },
+      "min": 0.0,
+      "max": 16.0
+    },
+    {
+      "name": "Torque management, optimal indicated torque, maximum",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KF_MD_MAX_MD_IND_OPT\nOptimal engine torque calculation, % RF vs. RPM; category: Torque management; stored column-major (mmedtypeflags 0x04): imported transposed as 18x12 with x/y axes exchanged relative to TunerPro's 12x18 view",
+      "address": 26942,
+      "data_type": "u16",
+      "endian": "big",
+      "rows": 18,
+      "cols": 12,
+      "scaling": {
+        "factor": 0.07375621492772653,
+        "offset": 0.0
+      },
+      "unit": "ft-lbs",
+      "x_axis": {
+        "name": "y",
+        "unit": "% RF",
+        "count": 12,
+        "values": [],
+        "address": 26882,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 0.01,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": {
+        "name": "x",
+        "unit": "RPM",
+        "count": 18,
+        "values": [],
+        "address": 26906,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "min": 0.0,
+      "max": 737.599976
+    },
+    {
+      "name": "Torque management, polynomial A",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KF_MD_POLYNOM_A; category: Torque management",
+      "address": 10224,
+      "data_type": "s16",
+      "endian": "big",
+      "rows": 18,
+      "cols": 12,
+      "scaling": {
+        "factor": 0.01,
+        "offset": 0.0
+      },
+      "unit": "",
+      "x_axis": {
+        "name": "x",
+        "unit": "% RF",
+        "count": 12,
+        "values": [],
+        "address": 10164,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 0.1,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": {
+        "name": "y",
+        "unit": "RPM",
+        "count": 18,
+        "values": [],
+        "address": 10188,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "min": -10.0,
+      "max": 0.0
+    },
+    {
+      "name": "Torque management, ramp, fuel restart",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KF_MD_WE\nRegulated torque ramp during reinsertion, after load shift; category: Torque management / Fuel / Restart",
+      "address": 29138,
+      "data_type": "u16",
+      "endian": "big",
+      "rows": 6,
+      "cols": 6,
+      "scaling": {
+        "factor": 0.007375621492772654,
+        "offset": 0.0
+      },
+      "unit": "ft-lbs per millisecond",
+      "x_axis": {
+        "name": "x",
+        "unit": "% PWG",
+        "count": 6,
+        "values": [],
+        "address": 29114,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 0.1,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": {
+        "name": "y",
+        "unit": "RPM",
+        "count": 6,
+        "values": [],
+        "address": 29126,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "min": 0.0,
+      "max": 12.0
+    },
+    {
+      "name": "VANOS, exhaust, target (XY, % overlap)",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KF_AVAN1_SOLL\n0% : Full advance (less overlap)\n100% : Full retard (more overlap); category: VANOS / Exhaust",
+      "address": 5140,
+      "data_type": "s8",
+      "endian": "big",
+      "rows": 16,
+      "cols": 16,
+      "scaling": {
+        "factor": -2.2222222222222285,
+        "offset": 100.0
+      },
+      "unit": "%",
+      "x_axis": {
+        "name": "VANOS, exhaust, target (X-axis)",
+        "unit": "RPM",
+        "count": 16,
+        "values": [],
+        "address": 5076,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": {
+        "name": "VANOS, exhaust, target (Y-axis)",
+        "unit": "% TPS",
+        "count": 16,
+        "values": [],
+        "address": 5108,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 0.0030517578125,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "min": 0.0,
+      "max": 100.0
+    },
+    {
+      "name": "VANOS, exhaust, target (XY)",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KF_AVAN1_SOLL\n0° : Full retard (more overlap)\n60° : Full advance (less overlap); category: VANOS / Exhaust",
+      "address": 5140,
+      "data_type": "s8",
+      "endian": "big",
+      "rows": 16,
+      "cols": 16,
+      "scaling": {
+        "factor": 1.0,
+        "offset": 0.0
+      },
+      "unit": "°",
+      "x_axis": {
+        "name": "VANOS, exhaust, target (X-axis)",
+        "unit": "RPM",
+        "count": 16,
+        "values": [],
+        "address": 5076,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": {
+        "name": "VANOS, exhaust, target (Y-axis)",
+        "unit": "% TPS",
+        "count": 16,
+        "values": [],
+        "address": 5108,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 0.0030517578125,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "min": 0.0,
+      "max": 53.0
+    },
+    {
+      "name": "VANOS, exhaust, target (X-axis)",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | category: VANOS / Exhaust",
+      "address": 5076,
+      "data_type": "u16",
+      "endian": "big",
+      "rows": 1,
+      "cols": 16,
+      "scaling": {
+        "factor": 1.0,
+        "offset": 0.0
+      },
+      "unit": "RPM",
+      "x_axis": {
+        "name": "x",
+        "unit": "Column",
+        "count": 16,
+        "values": [
+          1.0,
+          2.0,
+          3.0,
+          4.0,
+          5.0,
+          6.0,
+          7.0,
+          8.0,
+          9.0,
+          10.0,
+          11.0,
+          12.0,
+          13.0,
+          14.0,
+          15.0,
+          16.0
+        ],
+        "address": null,
+        "data_type": "u8",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": null,
+      "min": 0.0,
+      "max": 10000.0
+    },
+    {
+      "name": "VANOS, exhaust, target (Y-axis)",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | category: VANOS / Exhaust",
+      "address": 5108,
+      "data_type": "u16",
+      "endian": "big",
+      "rows": 16,
+      "cols": 1,
+      "scaling": {
+        "factor": 0.0030517578125,
+        "offset": 0.0
+      },
+      "unit": "% TPS",
+      "x_axis": null,
+      "y_axis": {
+        "name": "y",
+        "unit": "Row",
+        "count": 16,
+        "values": [
+          1.0,
+          2.0,
+          3.0,
+          4.0,
+          5.0,
+          6.0,
+          7.0,
+          8.0,
+          9.0,
+          10.0,
+          11.0,
+          12.0,
+          13.0,
+          14.0,
+          15.0,
+          16.0
+        ],
+        "address": null,
+        "data_type": "u8",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "min": 0.0,
+      "max": 100.0
+    },
+    {
+      "name": "VANOS, exhaust, target (YX)",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KF_AVAN1_SOLL\n0° : Full retard (more overlap)\n60° : Full advance (less overlap); category: VANOS / Exhaust; stored column-major (mmedtypeflags 0x04): imported transposed as 16x16 with x/y axes exchanged relative to TunerPro's 16x16 view",
+      "address": 5140,
+      "data_type": "s8",
+      "endian": "big",
+      "rows": 16,
+      "cols": 16,
+      "scaling": {
+        "factor": 1.0,
+        "offset": 0.0
+      },
+      "unit": "°",
+      "x_axis": {
+        "name": "VANOS, exhaust, target (X-axis)",
+        "unit": "RPM",
+        "count": 16,
+        "values": [],
+        "address": 5076,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": {
+        "name": "x",
+        "unit": "% TPS",
+        "count": 16,
+        "values": [],
+        "address": 5108,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 0.0030517578125,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "min": 0.0,
+      "max": 60.0
+    },
+    {
+      "name": "VANOS, exhaust, target [KATH] (XY)",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KF_AVAN1_SOLL_KATH\n0° : Full retard (more overlap)\n60° : Full advance (less overlap); category: VANOS / Exhaust / Catalyst heating",
+      "address": 5462,
+      "data_type": "s8",
+      "endian": "big",
+      "rows": 16,
+      "cols": 16,
+      "scaling": {
+        "factor": 1.0,
+        "offset": 0.0
+      },
+      "unit": "°",
+      "x_axis": {
+        "name": "VANOS, exhaust, target [KATH] (X-axis)",
+        "unit": "RPM",
+        "count": 16,
+        "values": [],
+        "address": 5398,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": {
+        "name": "y",
+        "unit": "% TPS",
+        "count": 16,
+        "values": [],
+        "address": 5430,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 0.0030517578125,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "min": 0.0,
+      "max": 60.0
+    },
+    {
+      "name": "VANOS, exhaust, target [KATH] (X-axis)",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | category: VANOS / Exhaust / Catalyst heating",
+      "address": 5398,
+      "data_type": "u16",
+      "endian": "big",
+      "rows": 1,
+      "cols": 16,
+      "scaling": {
+        "factor": 1.0,
+        "offset": 0.0
+      },
+      "unit": "RPM",
+      "x_axis": {
+        "name": "x",
+        "unit": "Column",
+        "count": 16,
+        "values": [
+          1.0,
+          2.0,
+          3.0,
+          4.0,
+          5.0,
+          6.0,
+          7.0,
+          8.0,
+          9.0,
+          10.0,
+          11.0,
+          12.0,
+          13.0,
+          14.0,
+          15.0,
+          16.0
+        ],
+        "address": null,
+        "data_type": "u8",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": null,
+      "min": 0.0,
+      "max": 10000.0
+    },
+    {
+      "name": "VANOS, exhaust, noise target",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KL_AVAN1_SOLL_NOISE; category: VANOS / Exhaust / Noise",
+      "address": 5069,
+      "data_type": "s8",
+      "endian": "big",
+      "rows": 1,
+      "cols": 5,
+      "scaling": {
+        "factor": 1.0,
+        "offset": 0.0
+      },
+      "unit": "°",
+      "x_axis": {
+        "name": "x",
+        "unit": "RPM",
+        "count": 5,
+        "values": [],
+        "address": 5064,
+        "data_type": "u8",
+        "endian": "big",
+        "scaling": {
+          "factor": 40.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": null,
+      "min": null,
+      "max": 60.0
+    },
+    {
+      "name": "VANOS, intake, target (XY, % overlap)",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KF_EVAN1_SOLL\n0% : Full retard (less overlap)\n100% : Full advance (more overlap); category: VANOS / Intake",
+      "address": 4336,
+      "data_type": "s8",
+      "endian": "big",
+      "rows": 16,
+      "cols": 16,
+      "scaling": {
+        "factor": -1.6666666666666714,
+        "offset": 100.0
+      },
+      "unit": "% overlap",
+      "x_axis": {
+        "name": "x",
+        "unit": "RPM",
+        "count": 16,
+        "values": [],
+        "address": 4272,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": {
+        "name": "y",
+        "unit": "% TPS",
+        "count": 16,
+        "values": [],
+        "address": 4304,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 0.0030517578125,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "min": 0.0,
+      "max": 100.0
+    },
+    {
+      "name": "VANOS, intake, target (XY)",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KF_EVAN1_SOLL\n60° : Full retard (less overlap)\n0° : Full advance (more overlap); category: VANOS / Intake",
+      "address": 4336,
+      "data_type": "s8",
+      "endian": "big",
+      "rows": 16,
+      "cols": 16,
+      "scaling": {
+        "factor": 1.0,
+        "offset": 0.0
+      },
+      "unit": "° retard",
+      "x_axis": {
+        "name": "x",
+        "unit": "RPM",
+        "count": 16,
+        "values": [],
+        "address": 4272,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": {
+        "name": "y",
+        "unit": "% TPS",
+        "count": 16,
+        "values": [],
+        "address": 4304,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 0.0030517578125,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "min": 0.0,
+      "max": 60.0
+    },
+    {
+      "name": "VANOS, intake, target (YX)",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KF_EVAN1_SOLL\n60° : Full retard (less overlap)\n0° : Full advance (more overlap); category: VANOS / Intake; stored column-major (mmedtypeflags 0x04): imported transposed as 16x16 with x/y axes exchanged relative to TunerPro's 16x16 view",
+      "address": 4336,
+      "data_type": "s8",
+      "endian": "big",
+      "rows": 16,
+      "cols": 16,
+      "scaling": {
+        "factor": 1.0,
+        "offset": 0.0
+      },
+      "unit": "° retard",
+      "x_axis": {
+        "name": "y",
+        "unit": "RPM",
+        "count": 16,
+        "values": [],
+        "address": 4272,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": {
+        "name": "x",
+        "unit": "% TPS",
+        "count": 16,
+        "values": [],
+        "address": 4304,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 0.0030517578125,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "min": 0.0,
+      "max": 60.0
+    },
+    {
+      "name": "VANOS, intake, target [KATH] (XY)",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KF_EVAN1_SOLL_KATH\n60° : Full retard (less overlap)\n0° : Full advance (more overlap); category: VANOS / Intake / Catalyst heating",
+      "address": 4658,
+      "data_type": "s8",
+      "endian": "big",
+      "rows": 16,
+      "cols": 16,
+      "scaling": {
+        "factor": 1.0,
+        "offset": 0.0
+      },
+      "unit": "° retard",
+      "x_axis": {
+        "name": "x",
+        "unit": "RPM",
+        "count": 16,
+        "values": [],
+        "address": 4594,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 1.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": {
+        "name": "y",
+        "unit": "% TPS",
+        "count": 16,
+        "values": [],
+        "address": 4626,
+        "data_type": "u16",
+        "endian": "big",
+        "scaling": {
+          "factor": 0.0030517578125,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "min": 0.0,
+      "max": 60.0
+    },
+    {
+      "name": "VANOS, intake, noise target",
+      "notes": "CONFIDENCE: MEDIUM (source: kmalinich/MSS52-XDF@a04c0d24fe638263b223759c46d1da2cdfb1e314 mss52.xdf, MIT; software D409/D444, 32 KiB calibration image, base 0x0). Community XDF (upstream: incomplete, work in progress), not checked against an own read; confirm address per software variant. | KL_EVAN1_SOLL_NOISE; category: VANOS / Intake / Noise",
+      "address": 4147,
+      "data_type": "s8",
+      "endian": "big",
+      "rows": 1,
+      "cols": 5,
+      "scaling": {
+        "factor": 1.0,
+        "offset": 0.0
+      },
+      "unit": "°",
+      "x_axis": {
+        "name": "x",
+        "unit": "RPM",
+        "count": 5,
+        "values": [],
+        "address": 4142,
+        "data_type": "u8",
+        "endian": "big",
+        "scaling": {
+          "factor": 40.0,
+          "offset": 0.0
+        },
+        "axis_ref": null
+      },
+      "y_axis": null,
+      "min": null,
+      "max": 60.0
+    }
+  ],
+  "identify": {
+    "part_numbers": [],
+    "sw_numbers": [
+      "7837951",
+      "7837952",
+      "7837963",
+      "7837964"
+    ]
+  }
+}
