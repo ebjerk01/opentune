@@ -1,0 +1,382 @@
+[
+  {
+    "schema": "opentune-checksum-descriptor/2",
+    "id": "subaru-denso-sh7055-ecu",
+    "name": "Subaru Denso SH7055 ECU checksum table (512 KiB)",
+    "family": "subaru-denso-ecu",
+    "notes": "Subaru Denso ECU checksum table as FastECU corrects it: 12-byte entries of a big-endian start address, end address (exclusive) and stored value; stored = 0x5AA5A55A minus the wrapping 32-bit sum of the big-endian words in [start, end) (expressed as init 0xA55A5AA6 with a two's complement result). An entry whose stored value is 0x5AA5A55A is disabled; all-zero entries are empty slots. Full flash image, file offset = CPU address. FastECU flash methods sub_ecu_denso_sh7055_* (table at 0x7FB80, 17 entries). Not validated on a real image: synthetic-tested only, so correction needs your own untouched stock read as the reference.",
+    "validation": "synthetic-tested",
+    "image_len": "0x80000",
+    "provenance": {
+      "source": "https://github.com/miikasyvanen/FastECU",
+      "file": "modules/checksum/checksum_ecu_subaru_denso_sh7xxx.cpp; table offset and ROM size from file_actions.cpp (FileActions::checksum_correction) and kernelmemorymodels.h (flashdevices)",
+      "commit": "03a0df91243f7677b3bd3434a2cc8b19063422f0",
+      "license": "GPL-3.0-only"
+    },
+    "blocks": [
+      {
+        "name": "table",
+        "table": {
+          "offset": "0x7FB80",
+          "count": 17,
+          "stride": 12,
+          "start": {
+            "offset": 0,
+            "width": 4,
+            "endian": "big"
+          },
+          "end": {
+            "offset": 4,
+            "width": 4,
+            "endian": "big"
+          },
+          "stored": {
+            "offset": 8,
+            "endian": "big"
+          },
+          "disabled": "0x5AA5A55A"
+        },
+        "algorithm": {
+          "kind": "sum",
+          "word": 4,
+          "endian": "big",
+          "bits": 32,
+          "init": "0xA55A5AA6",
+          "result": "twos-complement"
+        }
+      }
+    ]
+  },
+  {
+    "schema": "opentune-checksum-descriptor/2",
+    "id": "subaru-denso-sh7058-ecu",
+    "name": "Subaru Denso SH7058 ECU/TCU checksum table (1 MiB)",
+    "family": "subaru-denso-ecu",
+    "notes": "Subaru Denso ECU checksum table as FastECU corrects it: 12-byte entries of a big-endian start address, end address (exclusive) and stored value; stored = 0x5AA5A55A minus the wrapping 32-bit sum of the big-endian words in [start, end) (expressed as init 0xA55A5AA6 with a two's complement result). An entry whose stored value is 0x5AA5A55A is disabled; all-zero entries are empty slots. Full flash image, file offset = CPU address. FastECU flash methods sub_ecu_denso_sh7058* (petrol, incl. sh7058s) and sub_tcu_denso_sh7058_can (table at 0xFFB80, 17 entries). The diesel variants have their own descriptor. Not validated on a real image: synthetic-tested only, so correction needs your own untouched stock read as the reference.",
+    "validation": "synthetic-tested",
+    "image_len": "0x100000",
+    "provenance": {
+      "source": "https://github.com/miikasyvanen/FastECU",
+      "file": "modules/checksum/checksum_ecu_subaru_denso_sh7xxx.cpp; table offset and ROM size from file_actions.cpp (FileActions::checksum_correction) and kernelmemorymodels.h (flashdevices)",
+      "commit": "03a0df91243f7677b3bd3434a2cc8b19063422f0",
+      "license": "GPL-3.0-only"
+    },
+    "blocks": [
+      {
+        "name": "table",
+        "table": {
+          "offset": "0xFFB80",
+          "count": 17,
+          "stride": 12,
+          "start": {
+            "offset": 0,
+            "width": 4,
+            "endian": "big"
+          },
+          "end": {
+            "offset": 4,
+            "width": 4,
+            "endian": "big"
+          },
+          "stored": {
+            "offset": 8,
+            "endian": "big"
+          },
+          "disabled": "0x5AA5A55A"
+        },
+        "algorithm": {
+          "kind": "sum",
+          "word": 4,
+          "endian": "big",
+          "bits": 32,
+          "init": "0xA55A5AA6",
+          "result": "twos-complement"
+        }
+      }
+    ]
+  },
+  {
+    "schema": "opentune-checksum-descriptor/2",
+    "id": "subaru-denso-sh72531-ecu",
+    "name": "Subaru Denso SH72531 ECU checksum table (1.25 MiB)",
+    "family": "subaru-denso-ecu",
+    "notes": "Subaru Denso ECU checksum table as FastECU corrects it: 12-byte entries of a big-endian start address, end address (exclusive) and stored value; stored = 0x5AA5A55A minus the wrapping 32-bit sum of the big-endian words in [start, end) (expressed as init 0xA55A5AA6 with a two's complement result). An entry whose stored value is 0x5AA5A55A is disabled; all-zero entries are empty slots. Full flash image, file offset = CPU address. FastECU flash method sub_ecu_denso_sh72531_can (table at 0x13F500, 17 entries). Not validated on a real image: synthetic-tested only, so correction needs your own untouched stock read as the reference.",
+    "validation": "synthetic-tested",
+    "image_len": "0x140000",
+    "provenance": {
+      "source": "https://github.com/miikasyvanen/FastECU",
+      "file": "modules/checksum/checksum_ecu_subaru_denso_sh7xxx.cpp; table offset and ROM size from file_actions.cpp (FileActions::checksum_correction) and kernelmemorymodels.h (flashdevices)",
+      "commit": "03a0df91243f7677b3bd3434a2cc8b19063422f0",
+      "license": "GPL-3.0-only"
+    },
+    "blocks": [
+      {
+        "name": "table",
+        "table": {
+          "offset": "0x13F500",
+          "count": 17,
+          "stride": 12,
+          "start": {
+            "offset": 0,
+            "width": 4,
+            "endian": "big"
+          },
+          "end": {
+            "offset": 4,
+            "width": 4,
+            "endian": "big"
+          },
+          "stored": {
+            "offset": 8,
+            "endian": "big"
+          },
+          "disabled": "0x5AA5A55A"
+        },
+        "algorithm": {
+          "kind": "sum",
+          "word": 4,
+          "endian": "big",
+          "bits": 32,
+          "init": "0xA55A5AA6",
+          "result": "twos-complement"
+        }
+      }
+    ]
+  },
+  {
+    "schema": "opentune-checksum-descriptor/2",
+    "id": "subaru-denso-1n83m-4m-ecu",
+    "name": "Subaru Denso 1N83M 4 MiB ECU checksum table",
+    "family": "subaru-denso-ecu",
+    "notes": "Subaru Denso ECU checksum table as FastECU corrects it: 12-byte entries of a big-endian start address, end address (exclusive) and stored value; stored = 0x5AA5A55A minus the wrapping 32-bit sum of the big-endian words in [start, end) (expressed as init 0xA55A5AA6 with a two's complement result). An entry whose stored value is 0x5AA5A55A is disabled; all-zero entries are empty slots. Full flash image; the table holds CPU addresses and FastECU adds -0x8F9C000 to reach the file offset (address_base 0x8F9C000). FastECU flash method sub_ecu_denso_1n83m_4m_can (ROM size 3984 KiB, table at 0x3E3E00, 17 entries). Not validated on a real image: synthetic-tested only, so correction needs your own untouched stock read as the reference.",
+    "validation": "synthetic-tested",
+    "image_len": "0x3E4000",
+    "provenance": {
+      "source": "https://github.com/miikasyvanen/FastECU",
+      "file": "modules/checksum/checksum_ecu_subaru_denso_sh7xxx.cpp; table offset and ROM size from file_actions.cpp (FileActions::checksum_correction) and kernelmemorymodels.h (flashdevices)",
+      "commit": "03a0df91243f7677b3bd3434a2cc8b19063422f0",
+      "license": "GPL-3.0-only"
+    },
+    "blocks": [
+      {
+        "name": "table",
+        "table": {
+          "offset": "0x3E3E00",
+          "count": 17,
+          "stride": 12,
+          "start": {
+            "offset": 0,
+            "width": 4,
+            "endian": "big"
+          },
+          "end": {
+            "offset": 4,
+            "width": 4,
+            "endian": "big"
+          },
+          "stored": {
+            "offset": 8,
+            "endian": "big"
+          },
+          "disabled": "0x5AA5A55A",
+          "address_base": "0x8F9C000"
+        },
+        "algorithm": {
+          "kind": "sum",
+          "word": 4,
+          "endian": "big",
+          "bits": 32,
+          "init": "0xA55A5AA6",
+          "result": "twos-complement"
+        }
+      }
+    ]
+  },
+  {
+    "schema": "opentune-checksum-descriptor/2",
+    "id": "subaru-denso-sh7058-diesel-ecu",
+    "name": "Subaru Denso SH7058 diesel ECU checksum table (1 MiB)",
+    "family": "subaru-denso-ecu",
+    "notes": "Subaru Denso ECU checksum table as FastECU corrects it: 12-byte entries of a big-endian start address, end address (exclusive) and stored value; stored = 0x5AA5A55A minus the wrapping 32-bit sum of the big-endian words in [start, end) (expressed as init 0xA55A5AA6 with a two's complement result). An entry whose stored value is 0x5AA5A55A is disabled; all-zero entries are empty slots. Full flash image, file offset = CPU address; the diesel module counts the word at 0xFFAFC as 0xFFFFFFFF whatever it holds (substitute), so that word is not protected. FastECU flash methods sub_ecu_denso_sh7058_can_diesel and sub_ecu_denso_sh7058s_diesel_densocan (table at 0xFFB80, 17 entries). Not validated on a real image: synthetic-tested only, so correction needs your own untouched stock read as the reference.",
+    "validation": "synthetic-tested",
+    "image_len": "0x100000",
+    "provenance": {
+      "source": "https://github.com/miikasyvanen/FastECU",
+      "file": "modules/checksum/checksum_ecu_subaru_denso_sh705x_diesel.cpp; table offset and ROM size from file_actions.cpp (FileActions::checksum_correction) and kernelmemorymodels.h (flashdevices)",
+      "commit": "03a0df91243f7677b3bd3434a2cc8b19063422f0",
+      "license": "GPL-3.0-only"
+    },
+    "blocks": [
+      {
+        "name": "table",
+        "table": {
+          "offset": "0xFFB80",
+          "count": 17,
+          "stride": 12,
+          "start": {
+            "offset": 0,
+            "width": 4,
+            "endian": "big"
+          },
+          "end": {
+            "offset": 4,
+            "width": 4,
+            "endian": "big"
+          },
+          "stored": {
+            "offset": 8,
+            "endian": "big"
+          },
+          "disabled": "0x5AA5A55A"
+        },
+        "algorithm": {
+          "kind": "sum",
+          "word": 4,
+          "endian": "big",
+          "bits": 32,
+          "init": "0xA55A5AA6",
+          "result": "twos-complement"
+        },
+        "substitute": [
+          {
+            "offset": "0xFFAFC",
+            "value": "0xFFFFFFFF"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "schema": "opentune-checksum-descriptor/2",
+    "id": "subaru-denso-sh7059-diesel-ecu",
+    "name": "Subaru Denso SH7059 diesel ECU checksum table (1.5 MiB)",
+    "family": "subaru-denso-ecu",
+    "notes": "Subaru Denso ECU checksum table as FastECU corrects it: 12-byte entries of a big-endian start address, end address (exclusive) and stored value; stored = 0x5AA5A55A minus the wrapping 32-bit sum of the big-endian words in [start, end) (expressed as init 0xA55A5AA6 with a two's complement result). An entry whose stored value is 0x5AA5A55A is disabled; all-zero entries are empty slots. Full flash image, file offset = CPU address; the diesel module counts the word at 0x17FAFC as 0xFFFFFFFF whatever it holds (substitute), so that word is not protected. FastECU flash methods sub_ecu_denso_sh7059_can_diesel and sub_ecu_denso_sh7059_diesel_densocan (table at 0x17FB80, 17 entries). Not validated on a real image: synthetic-tested only, so correction needs your own untouched stock read as the reference.",
+    "validation": "synthetic-tested",
+    "image_len": "0x180000",
+    "provenance": {
+      "source": "https://github.com/miikasyvanen/FastECU",
+      "file": "modules/checksum/checksum_ecu_subaru_denso_sh705x_diesel.cpp; table offset and ROM size from file_actions.cpp (FileActions::checksum_correction) and kernelmemorymodels.h (flashdevices)",
+      "commit": "03a0df91243f7677b3bd3434a2cc8b19063422f0",
+      "license": "GPL-3.0-only"
+    },
+    "blocks": [
+      {
+        "name": "table",
+        "table": {
+          "offset": "0x17FB80",
+          "count": 17,
+          "stride": 12,
+          "start": {
+            "offset": 0,
+            "width": 4,
+            "endian": "big"
+          },
+          "end": {
+            "offset": 4,
+            "width": 4,
+            "endian": "big"
+          },
+          "stored": {
+            "offset": 8,
+            "endian": "big"
+          },
+          "disabled": "0x5AA5A55A"
+        },
+        "algorithm": {
+          "kind": "sum",
+          "word": 4,
+          "endian": "big",
+          "bits": 32,
+          "init": "0xA55A5AA6",
+          "result": "twos-complement"
+        },
+        "substitute": [
+          {
+            "offset": "0x17FAFC",
+            "value": "0xFFFFFFFF"
+          }
+        ]
+      }
+    ]
+  },
+  {
+    "schema": "opentune-checksum-descriptor/2",
+    "id": "subaru-denso-sh72543-diesel-ecu",
+    "name": "Subaru Denso SH72543 diesel ECU checksum tables (2 MiB)",
+    "family": "subaru-denso-ecu",
+    "notes": "Subaru Denso ECU checksum table as FastECU corrects it: 12-byte entries of a big-endian start address, end address (exclusive) and stored value; stored = 0x5AA5A55A minus the wrapping 32-bit sum of the big-endian words in [start, end) (expressed as init 0xA55A5AA6 with a two's complement result). An entry whose stored value is 0x5AA5A55A is disabled; all-zero entries are empty slots. Full flash image, file offset = CPU address. FastECU flash method sub_ecu_denso_sh72543_can_diesel: the main table at 0x1FF800 (17 entries), then the 'EURO6 additional' table at 0x1FF8E8 (2 entries), corrected in that order. Not validated on a real image: synthetic-tested only, so correction needs your own untouched stock read as the reference.",
+    "validation": "synthetic-tested",
+    "image_len": "0x200000",
+    "provenance": {
+      "source": "https://github.com/miikasyvanen/FastECU",
+      "file": "modules/checksum/checksum_ecu_subaru_denso_sh705x_diesel.cpp; table offset and ROM size from file_actions.cpp (FileActions::checksum_correction) and kernelmemorymodels.h (flashdevices)",
+      "commit": "03a0df91243f7677b3bd3434a2cc8b19063422f0",
+      "license": "GPL-3.0-only"
+    },
+    "blocks": [
+      {
+        "name": "table",
+        "table": {
+          "offset": "0x1FF800",
+          "count": 17,
+          "stride": 12,
+          "start": {
+            "offset": 0,
+            "width": 4,
+            "endian": "big"
+          },
+          "end": {
+            "offset": 4,
+            "width": 4,
+            "endian": "big"
+          },
+          "stored": {
+            "offset": 8,
+            "endian": "big"
+          },
+          "disabled": "0x5AA5A55A"
+        },
+        "algorithm": {
+          "kind": "sum",
+          "word": 4,
+          "endian": "big",
+          "bits": 32,
+          "init": "0xA55A5AA6",
+          "result": "twos-complement"
+        }
+      },
+      {
+        "name": "euro6",
+        "table": {
+          "offset": "0x1FF8E8",
+          "count": 2,
+          "stride": 12,
+          "start": {
+            "offset": 0,
+            "width": 4,
+            "endian": "big"
+          },
+          "end": {
+            "offset": 4,
+            "width": 4,
+            "endian": "big"
+          },
+          "stored": {
+            "offset": 8,
+            "endian": "big"
+          },
+          "disabled": "0x5AA5A55A"
+        },
+        "algorithm": {
+          "kind": "sum",
+          "word": 4,
+          "endian": "big",
+          "bits": 32,
+          "init": "0xA55A5AA6",
+          "result": "twos-complement"
+        }
+      }
+    ]
+  }
+]

@@ -1169,13 +1169,15 @@ pub enum EcudefsAction {
 pub enum ChecksumAction {
     /// Report each protected block and whether it matches.
     Verify {
-        /// Algorithm id (e.g. crc32-tail, edc16).
+        /// Algorithm id (e.g. crc32-tail, edc16), or `file:PATH[#ID]` for a
+        /// data-defined algorithm (docs/CHECKSUM-DESCRIPTORS.md).
         #[arg(long)]
         algo: String,
         file: PathBuf,
     },
     /// Correct checksums in place (writes the file).
     Fix {
+        /// Algorithm id, or `file:PATH[#ID]` for a data-defined algorithm.
         #[arg(long)]
         algo: String,
         file: PathBuf,
@@ -1196,7 +1198,7 @@ pub enum ChecksumAction {
     /// bytes. `satisfied` reflects the real per-block result, so the flash
     /// policy refuses an internally inconsistent image. Does not modify the file.
     Attest {
-        /// Algorithm id (e.g. edc16, pcr21).
+        /// Algorithm id (e.g. edc16, pcr21), or `file:PATH[#ID]`.
         #[arg(long)]
         algo: String,
         /// Full ECU image to verify and attest.
@@ -1207,6 +1209,24 @@ pub enum ChecksumAction {
         /// Your own untouched stock read of the same ECU. EDC17 blocks without a
         /// library constant are then judged against it (as `fix --reference`
         /// corrected them); other algorithms ignore it.
+        #[arg(long)]
+        reference: Option<PathBuf>,
+    },
+    /// Re-check a stored attestation: the image must be the attested bytes,
+    /// a `file:` descriptor must still have the SHA-256 recorded in the
+    /// attestation, and verifying again must be satisfied. Exits non-zero
+    /// otherwise. Does not modify anything.
+    Recheck {
+        /// Attestation JSON written by `checksum attest`.
+        #[arg(long)]
+        attestation: PathBuf,
+        /// Image the attestation was made for.
+        file: PathBuf,
+        /// Algorithm to verify with (default: the one the attestation names),
+        /// e.g. `file:PATH[#ID]` when the descriptor file moved.
+        #[arg(long)]
+        algo: Option<String>,
+        /// The reference image the attestation was made with, if any.
         #[arg(long)]
         reference: Option<PathBuf>,
     },

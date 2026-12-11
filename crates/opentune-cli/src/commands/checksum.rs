@@ -102,12 +102,17 @@ pub fn run(ctx: &CliContext, action: ChecksumAction) -> Result<()> {
             reference,
         } => {
             let img = std::fs::read(&file).map_err(|e| anyhow!("read {}: {e}", file.display()))?;
-            let imp = ctx.checksum(&algo).ok_or_else(|| {
-                anyhow!(
-                    "{}",
-                    opentune_attest::AttestError::UnknownAlgorithm(algo.clone())
-                )
-            })?;
+            // A `file:` descriptor reports why it failed to load.
+            let imp = if algo.starts_with("file:") {
+                ctx.require_checksum(&algo)?
+            } else {
+                ctx.checksum(&algo).ok_or_else(|| {
+                    anyhow!(
+                        "{}",
+                        opentune_attest::AttestError::UnknownAlgorithm(algo.clone())
+                    )
+                })?
+            };
             let att = match reference {
                 Some(r) => {
                     let refimg = std::fs::read(&r)
@@ -141,6 +146,37 @@ pub fn run(ctx: &CliContext, action: ChecksumAction) -> Result<()> {
             if !att.satisfied {
                 println!("! {}", att.note);
             }
+        }
+        ChecksumAction::Recheck {
+            attestation,
+            file,
+            algo,
+            reference,
+        } => {
+            let text = std::fs::read_to_string(&attestation)
+                .with_context(|| format!("read {}", attestation.display()))?;
+            let att: opentune_flashing::flash::ChecksumAttestation = serde_json::from_str(&text)
+                .with_context(|| format!("parse attestation {}", attestation.display()))?;
+            let img = std::fs::read(&file).with_context(|| format!("read {}", file.display()))?;
+            let spec = algo.unwrap_or_else(|| att.algorithm.clone());
+            let imp = ctx.require_checksum(&spec)?;
+            let refimg = match &reference {
+                Some(r) => Some(
+                    std::fs::read(r).with_context(|| format!("read reference {}", r.display()))?,
+                ),
+                None => None,
+            };
+            let fresh = opentune_attest::recheck(&att, &*imp, &img, refimg.as_deref())
+                .map_err(|e| anyhow!("attestation re-check failed: {e}"))?;
+            println!(
+                "Attestation re-check OK ({}): {}{}",
+                fresh.algorithm,
+                fresh.note,
+                match &fresh.descriptor_sha256 {
+                    Some(d) => format!("; descriptor sha256 {d}"),
+                    None => String::new(),
+                }
+            );
         }
     }
     Ok(())

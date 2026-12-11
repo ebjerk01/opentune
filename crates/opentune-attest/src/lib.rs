@@ -18,6 +18,12 @@
 //! verified from the image alone; a block it still cannot verify keeps the
 //! attestation unsatisfied.
 //!
+//! A data-defined algorithm (`opentune_checksum::datadef`, CLI
+//! `--algo file:PATH`) is named in the attestation only by its spec, so the
+//! attestation also records the SHA-256 of the descriptor text
+//! ([`ChecksumAttestation::descriptor_sha256`]). [`recheck`] re-verifies a
+//! stored attestation and refuses when the image or the descriptor changed.
+//!
 //! It does **not** correct checksums: correcting an image and attesting it are
 //! separate, deliberate steps (`opentune-checksum`'s `correct_bad_only` first,
 //! then attest the corrected bytes).
@@ -86,6 +92,7 @@ pub fn attest_image_with(
     let satisfied = bad == 0;
 
     let mut att = ChecksumAttestation::for_payload(image, satisfied, algo_id);
+    att.descriptor_sha256 = algo.descriptor_sha256();
     att.covered = blocks.iter().map(|b| b.region).collect();
     att.note = if satisfied {
         format!("verified {} checksum block(s), all ok", blocks.len())
@@ -228,6 +235,7 @@ pub fn attest_image_with_reference(
     let satisfied = unverifiable.is_empty() && failed.is_empty();
 
     let mut att = ChecksumAttestation::for_payload(image, satisfied, algo_id);
+    att.descriptor_sha256 = algo.descriptor_sha256();
     att.covered = blocks.iter().filter(|b| b.ok).map(|b| b.region).collect();
     let mut parts = vec![format!("{by_algo} by algorithm")];
     if by_k > 0 {
@@ -263,6 +271,96 @@ pub fn attest_image_with_reference(
         attestation: att,
         blocks,
     })
+}
+
+/// Why [`recheck`] refused a stored attestation.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum RecheckError {
+    /// The image is not the one the attestation was made for.
+    PayloadMismatch,
+    /// The attestation was made with a descriptor whose SHA-256 differs from
+    /// the algorithm's now (`current`; `None` = no longer data-defined): the
+    /// descriptor changed since attesting.
+    DescriptorChanged {
+        /// Digest recorded in the attestation.
+        recorded: String,
+        /// Digest of the descriptor the algorithm was loaded from now.
+        current: Option<String>,
+    },
+    /// The algorithm is data-defined but the attestation records no
+    /// descriptor digest, so it cannot show which descriptor it was made with.
+    DescriptorUnbound,
+    /// The stored attestation, or the verification repeated now, is not
+    /// satisfied.
+    Unsatisfied(String),
+    /// Verifying again failed.
+    Attest(AttestError),
+}
+
+impl std::fmt::Display for RecheckError {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            RecheckError::PayloadMismatch => {
+                write!(f, "the image is not the one this attestation was made for")
+            }
+            RecheckError::DescriptorChanged { recorded, current } => write!(
+                f,
+                "the checksum descriptor changed since attesting (recorded sha256 {recorded}, now {})",
+                current.as_deref().unwrap_or("none: not a data-defined algorithm")
+            ),
+            RecheckError::DescriptorUnbound => write!(
+                f,
+                "the attestation records no descriptor digest for a data-defined algorithm, so \
+                 it cannot show which descriptor it was made with; attest again"
+            ),
+            RecheckError::Unsatisfied(note) => write!(f, "not satisfied: {note}"),
+            RecheckError::Attest(e) => write!(f, "{e}"),
+        }
+    }
+}
+
+impl std::error::Error for RecheckError {}
+
+/// Re-check a stored attestation against `image` with `algo`: the image must
+/// be the attested bytes, a recorded descriptor digest must equal the digest
+/// of the descriptor `algo` was loaded from now (and a data-defined `algo`
+/// needs one), the stored attestation must be satisfied, and verifying again
+/// (with `reference` when given, as [`attest_image_with_reference`]) must be
+/// satisfied too. Returns the fresh attestation.
+pub fn recheck(
+    att: &ChecksumAttestation,
+    algo: &dyn opentune_checksum::ChecksumAlgo,
+    image: &[u8],
+    reference: Option<&[u8]>,
+) -> Result<ChecksumAttestation, RecheckError> {
+    if att.payload_sha256 != opentune_flashing::flash::hash::sha256_hex(image) {
+        return Err(RecheckError::PayloadMismatch);
+    }
+    let current = algo.descriptor_sha256();
+    match (&att.descriptor_sha256, &current) {
+        (Some(recorded), _) if current.as_ref() != Some(recorded) => {
+            return Err(RecheckError::DescriptorChanged {
+                recorded: recorded.clone(),
+                current,
+            });
+        }
+        (None, Some(_)) => return Err(RecheckError::DescriptorUnbound),
+        _ => {}
+    }
+    if !att.satisfied {
+        return Err(RecheckError::Unsatisfied(att.note.clone()));
+    }
+    let fresh = match reference {
+        Some(r) => {
+            attest_image_with_reference(algo, &att.algorithm, image, r).map(|r| r.attestation)
+        }
+        None => attest_image_with(algo, &att.algorithm, image),
+    }
+    .map_err(RecheckError::Attest)?;
+    if !fresh.satisfied {
+        return Err(RecheckError::Unsatisfied(fresh.note));
+    }
+    Ok(fresh)
 }
 
 #[cfg(test)]
@@ -445,5 +543,92 @@ mod tests {
             let att = attest_image("subaru-tcu-m32r", &img).expect("attest");
             assert!(!att.satisfied, "{cand:#X} must not attest satisfied");
         }
+    }
+
+    const DESC: &str = r#"{"schema":"opentune-checksum-descriptor/2","id":"att-crc16",
+        "name":"Attest test","family":"test","validation":"synthetic-tested",
+        "provenance":{"source":"unit test","license":"GPL-3.0-or-later"},
+        "blocks":[{"name":"image","ranges":[["0x0","0xFE"]],
+          "algorithm":{"kind":"crc","width":16,"poly":"0x1021","init":"0","refin":false,"refout":false,"xorout":"0"},
+          "stored":{"offset":"0xFE","endian":"big"}}]}"#;
+
+    fn crc16_image() -> Vec<u8> {
+        let mut img: Vec<u8> = (0..0x100u32).map(|i| (i * 7 + 1) as u8).collect();
+        let c = opentune_checksum::datadef::crc(&img[..0xFE], 16, 0x1021, 0, false, false, 0);
+        img[0xFE..].copy_from_slice(&(c as u16).to_be_bytes());
+        img
+    }
+
+    #[test]
+    fn a_descriptor_attestation_binds_the_descriptor_digest() {
+        use opentune_checksum::datadef::DataAlgo;
+        let algo = DataAlgo::from_json(DESC).unwrap();
+        let img = crc16_image();
+        let att = attest_image_with(&algo, "file:att.json", &img).unwrap();
+        assert!(att.satisfied);
+        let want = opentune_flashing::flash::hash::sha256_hex(DESC.as_bytes());
+        assert_eq!(att.descriptor_sha256.as_deref(), Some(want.as_str()));
+        let r = attest_image_with_reference(&algo, "file:att.json", &img, &img).unwrap();
+        assert_eq!(r.attestation.descriptor_sha256, att.descriptor_sha256);
+
+        // It survives JSON, and re-checks against the same descriptor.
+        let json = serde_json::to_string(&att).unwrap();
+        assert!(json.contains(&want));
+        let back: ChecksumAttestation = serde_json::from_str(&json).unwrap();
+        assert!(recheck(&back, &algo, &img, None).is_ok());
+        assert!(recheck(&back, &algo, &img, Some(&img)).is_ok());
+
+        // Any change to the descriptor text is caught, even one that keeps
+        // the checksum result.
+        let edited = DataAlgo::from_json(&DESC.replace("Attest test", "Attest test 2")).unwrap();
+        assert!(matches!(
+            recheck(&back, &edited, &img, None),
+            Err(RecheckError::DescriptorChanged { .. })
+        ));
+        // ... as is a switch to a compiled algorithm.
+        let compiled = opentune_checksum::get("test-crc32-tail").unwrap();
+        assert!(matches!(
+            recheck(&back, &*compiled, &img, None),
+            Err(RecheckError::DescriptorChanged { current: None, .. })
+        ));
+        // A descriptor attestation without a digest is not accepted.
+        let mut unbound = back.clone();
+        unbound.descriptor_sha256 = None;
+        assert_eq!(
+            recheck(&unbound, &algo, &img, None).unwrap_err(),
+            RecheckError::DescriptorUnbound
+        );
+        // Other bytes, or an image that no longer verifies.
+        let mut other = img.clone();
+        other[3] ^= 1;
+        assert_eq!(
+            recheck(&back, &algo, &other, None).unwrap_err(),
+            RecheckError::PayloadMismatch
+        );
+        let bad = attest_image_with(&algo, "file:att.json", &other).unwrap();
+        assert!(!bad.satisfied);
+        assert!(matches!(
+            recheck(&bad, &algo, &other, None),
+            Err(RecheckError::Unsatisfied(_))
+        ));
+    }
+
+    #[test]
+    fn compiled_attestations_carry_no_descriptor_digest() {
+        let algo = opentune_checksum::get("test-crc32-tail").unwrap();
+        let mut img: Vec<u8> = (0..256u32).map(|i| i as u8).collect();
+        algo.correct(&mut img).unwrap();
+        let att = attest_image("test-crc32-tail", &img).unwrap();
+        assert_eq!(att.descriptor_sha256, None);
+        let json = serde_json::to_string(&att).unwrap();
+        assert!(!json.contains("descriptor_sha256"), "{json}");
+        assert!(recheck(&att, &*algo, &img, None).is_ok());
+        // An attestation written before digest binding still parses.
+        let old = format!(
+            r#"{{"satisfied":true,"payload_sha256":"{}","algorithm":"x","covered":[],"note":""}}"#,
+            att.payload_sha256
+        );
+        let back: ChecksumAttestation = serde_json::from_str(&old).unwrap();
+        assert_eq!(back.descriptor_sha256, None);
     }
 }

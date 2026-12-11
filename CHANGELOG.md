@@ -57,6 +57,32 @@ section (alpha/bench builds) until they are vehicle-tested.
   Ultimate-NAG52 TCU (722.6), 19 parameters over LID `0xFE`, derived from the
   project's own GPL-3.0 firmware and config app. `opentune-udssim` gains opt-in
   KWP2000 local identifiers. synthetic-tested only; never run on a real TCU.
+- **Checksum descriptor files (`--algo file:PATH[#ID]`).** A parametrised CRC
+  (any Rocksoft-model CRC-8/16/32) or word sum over fixed ranges, skip regions,
+  a balance word, or a fixed-position checksum table in the image can be
+  described in a JSON descriptor and loaded at run time
+  (`opentune_checksum::datadef`). It runs through the same verify / fix / attest
+  path as a compiled algorithm, and complements the built-in data-driven
+  descriptor-CRC engine (CHK-10, `datadriven`), which covers the in-image
+  descriptor walk. Conservative by design: results are consistent-only, a
+  mismatch is corrected only with a validating `--reference` (or a
+  `real-image-tested` descriptor that declares standalone correction), `example`
+  descriptors never write, ambiguous layouts are refused at load time, and
+  provenance is mandatory. Attestations made with a descriptor record its
+  SHA-256, and the new `opentune checksum recheck` refuses a changed image or
+  descriptor. SHA-256 moved to `opentune_core::hash` (re-exported by
+  `opentune_flashing::flash::hash`). Format and safety rules:
+  `docs/CHECKSUM-DESCRIPTORS.md`. synthetic-tested.
+- **Subaru Denso ECU table checksums as descriptors**
+  (`docs/checksum-descriptors/subaru-denso-ecu-tables.json`): SH7055, SH7058,
+  SH72531, 1N83M 4M and the SH7058/SH7059/SH72543 diesels, from
+  miikasyvanen/FastECU (GPL-3.0). synthetic-tested only, so every fix needs your
+  own stock read as `--reference`.
+- **Research notes for the CHK-11 / CHK-12 checksum leads**
+  (`docs/research/checksum-leads-chk11-chk12.md`): Volvo TF80-SC / AW55 have no
+  licence-compatible source (own black-box analysis is the clean path); the
+  Simos "counter-XOR" is the transport cipher already implemented, not a
+  missing checksum.
 
 ### Removed
 - **The Tauri desktop app (`desktop/`).** The native egui/wgpu app (`native/`)

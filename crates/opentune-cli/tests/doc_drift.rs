@@ -135,6 +135,52 @@ fn every_checksum_algo_is_in_the_ecudefs_guide() {
     }
 }
 
+/// (c2) The data-defined checksum format: every keyword the descriptor parser
+/// accepts is documented (backticked) in docs/CHECKSUM-DESCRIPTORS.md, and every
+/// example descriptor in docs/checksum-descriptors/ parses and is named there.
+#[test]
+fn checksum_descriptor_format_is_documented() {
+    use opentune_checksum::datadef;
+    let doc = read_doc("docs/CHECKSUM-DESCRIPTORS.md");
+    let missing: Vec<String> = datadef::SCHEMA_KEYWORDS
+        .iter()
+        .filter(|k| !doc.contains(&format!("`{k}`")))
+        .map(|k| k.to_string())
+        .collect();
+    report(
+        "checksum descriptor keywords",
+        "docs/CHECKSUM-DESCRIPTORS.md",
+        &missing,
+    );
+    assert!(doc.contains(datadef::SCHEMA), "schema id not documented");
+
+    let dir = repo_root().join("docs/checksum-descriptors");
+    let mut examples = 0;
+    let mut undocumented = Vec::new();
+    for entry in std::fs::read_dir(&dir).expect("docs/checksum-descriptors") {
+        let path = entry.unwrap().path();
+        if path.extension().and_then(|e| e.to_str()) != Some("json") {
+            continue;
+        }
+        let algos = datadef::load_file(&path)
+            .unwrap_or_else(|e| panic!("{} must parse: {e}", path.display()));
+        let file = path.file_name().unwrap().to_string_lossy().into_owned();
+        assert!(doc.contains(&file), "{file} is not linked from the doc");
+        for a in algos {
+            examples += 1;
+            if !doc.contains(&format!("`{}`", a.id)) {
+                undocumented.push(a.id);
+            }
+        }
+    }
+    assert!(examples > 0, "no example descriptors found");
+    report(
+        "example checksum descriptors",
+        "docs/CHECKSUM-DESCRIPTORS.md (Examples)",
+        &undocumented,
+    );
+}
+
 /// (d) Every workspace member crate is named (backticked) in docs/ARCHITECTURE.md.
 #[test]
 fn every_workspace_crate_is_in_architecture_md() {

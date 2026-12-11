@@ -204,7 +204,10 @@ Kept as separate crates so apps and drivers can pull in only what they need.
   per-family lookup (`get`), a generic CRC32-tail example and the `edc15`,
   `edc16`, `edc17`, `pcr21`, `me7` and `tcu` (DQ250 / DQ381 / ZF 8HP / Haldex /
   CCITT trailer) modules. The id used here is what an ECU definition names in
-  its `checksum` field (`opentune checksum algos` lists them).
+  its `checksum` field (`opentune checksum algos` lists them). Parametrised
+  CRC / word-sum layouts can also be loaded from JSON descriptor files at run
+  time (`datadef`, `--algo file:PATH[#ID]`; see
+  [CHECKSUM-DESCRIPTORS.md](CHECKSUM-DESCRIPTORS.md)).
 - **`opentune-flashing`** — the write path, in two modules. The `flash` module
   is the flash orchestrator: `flash_calibration` enforces the safety sequence
   **voltage gate → verified backup → write → read-back verify**. These rules

@@ -110,6 +110,10 @@ fails when:
 - a driver id registered in the CLI is missing from [`DRIVERS.md`](DRIVERS.md);
 - a checksum algorithm id is missing from the valid-id list in
   [`CONTRIBUTING-ECUDEFS.md`](CONTRIBUTING-ECUDEFS.md);
+- a checksum-descriptor keyword or an example descriptor in
+  `docs/checksum-descriptors/` is missing from
+  [`CHECKSUM-DESCRIPTORS.md`](CHECKSUM-DESCRIPTORS.md) (or an example no
+  longer parses);
 - a workspace crate is missing from [`ARCHITECTURE.md`](ARCHITECTURE.md).
 
 Fix a failure by documenting the new item, not by weakening the test. Beyond

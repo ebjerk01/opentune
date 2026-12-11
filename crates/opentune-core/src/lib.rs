@@ -10,6 +10,7 @@ pub mod diag;
 pub mod ecudef;
 pub mod enginedef;
 pub mod error;
+pub mod hash;
 pub mod interface;
 pub mod monitor;
 pub mod obd;

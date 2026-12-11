@@ -1104,6 +1104,7 @@ dependencies = [
  "opentune-checksum",
  "opentune-core",
  "opentune-flashing",
+ "serde_json",
 ]
 
 [[package]]
