@@ -15,7 +15,7 @@ const SAMPLE_NAME: &str = "romraider-log_defs.xml";
 /// Used only to populate the fixtures dir on demand; never read directly in the
 /// committed test path.
 const RESOURCE_SRC: &str =
-    "/opt/nvme2/Claude/Project One/opentune-resources-2026-11-17/romraider-log_defs.xml";
+    "/opt/nvme2/Claude/Project One/archive/2026-12-11/opentune-resources-2026-11-17/romraider-log_defs.xml";
 
 fn fixture_path() -> Option<PathBuf> {
     let base = std::env::var_os("OPENTUNE_FIXTURES")?;
