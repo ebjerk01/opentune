@@ -196,7 +196,12 @@ fn rule_hits(lower: &str, rule: &DefeatRule) -> bool {
         let mut from = 0usize;
         while let Some(rel) = lower[from..].find(subj) {
             let start = from + rel;
-            let win_end = (start + subj.len() + 14).min(lower.len());
+            let mut win_end = (start + subj.len() + 14).min(lower.len());
+            // The window is counted in bytes; never cut a multi-byte char
+            // (non-ASCII map notes, e.g. Cyrillic, used to panic here).
+            while !lower.is_char_boundary(win_end) {
+                win_end -= 1;
+            }
             let window = &lower[start..win_end];
             if rule.actions.iter().any(|a| window.contains(a)) {
                 return true;
@@ -921,6 +926,17 @@ fn unit_suffix(unit: &str) -> String {
 
 #[cfg(test)]
 mod tests {
+    /// The defeat scan's look-ahead window is byte-based; a multi-byte char
+    /// straddling its end must not panic (Cyrillic map notes did).
+    #[test]
+    fn defeat_scan_window_respects_char_boundaries() {
+        for pad in 0..4 {
+            let text = format!("egr{} с с с с с с с с с", "x".repeat(pad));
+            assert!(super::scan_defeat(&text).is_empty(), "{text}");
+        }
+        assert!(!super::scan_defeat("egr сoff").is_empty());
+    }
+
     use super::*;
 
     fn base_def() -> EcuDef {

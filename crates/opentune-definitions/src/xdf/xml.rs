@@ -81,9 +81,54 @@ impl Cell {
     }
 }
 
+/// TunerPro writes raw description bytes as numeric character references, so a
+/// real XDF can carry `&#001;` and similar references to code points XML 1.0
+/// forbids, which a conforming parser rejects for the whole file. Replace each
+/// such reference with U+FFFD (visible in the text, never silently dropped).
+/// Well-formed input is returned borrowed and unchanged.
+fn replace_illegal_char_refs(src: &str) -> std::borrow::Cow<'_, str> {
+    fn legal(c: u32) -> bool {
+        matches!(c, 0x9 | 0xA | 0xD | 0x20..=0xD7FF | 0xE000..=0xFFFD | 0x10000..=0x10FFFF)
+    }
+    // (start, end) byte span of every illegal `&#...;` reference.
+    let mut spans = Vec::new();
+    let mut from = 0;
+    while let Some(i) = src[from..].find("&#") {
+        let start = from + i;
+        let body = &src[start + 2..];
+        from = start + 2;
+        let Some(semi) = body.find(';').filter(|s| *s <= 10) else {
+            continue;
+        };
+        let digits = &body[..semi];
+        let value = match digits.strip_prefix('x') {
+            Some(hex) => u32::from_str_radix(hex, 16),
+            None => digits.parse::<u32>(),
+        };
+        if let Ok(v) = value {
+            if !legal(v) {
+                spans.push((start, start + 2 + semi + 1));
+            }
+        }
+    }
+    if spans.is_empty() {
+        return std::borrow::Cow::Borrowed(src);
+    }
+    let mut out = String::with_capacity(src.len());
+    let mut last = 0;
+    for (s, e) in spans {
+        out.push_str(&src[last..s]);
+        out.push_str("&#xFFFD;");
+        last = e;
+    }
+    out.push_str(&src[last..]);
+    std::borrow::Cow::Owned(out)
+}
+
 /// Parse a modern XML XDF document.
 pub fn parse(src: &str) -> Result<XdfImport> {
-    let doc = Document::parse(src).map_err(|e| Error::Xml(e.to_string()))?;
+    let src = replace_illegal_char_refs(src);
+    let doc = Document::parse(&src).map_err(|e| Error::Xml(e.to_string()))?;
     let root = doc.root_element();
 
     // The root is normally <XDFFORMAT>; tolerate the document element being the
@@ -1053,6 +1098,25 @@ fn attr<'a>(n: Node<'a, '_>, name: &str) -> Option<&'a str> {
 mod tests {
     use super::*;
     use crate::xdf::report::Status;
+
+    /// Real XDFs (e.g. the MIT MSS52 community XDF) carry `&#001;` in a
+    /// description. That must not refuse the whole file: the reference becomes
+    /// U+FFFD and the table still imports.
+    #[test]
+    fn illegal_char_ref_in_description_is_tolerated() {
+        assert!(matches!(
+            replace_illegal_char_refs("a &#013;&#010; &#x41; &amp; b"),
+            std::borrow::Cow::Borrowed(_)
+        ));
+        assert_eq!(
+            replace_illegal_char_refs("P&#013;(&#001;&#x0; ok"),
+            "P&#013;(&#xFFFD;&#xFFFD; ok"
+        );
+        let src = SAMPLE.replace("synthetic test", "Knock limits&#013;(&#001;");
+        assert_ne!(src, SAMPLE, "the sample must contain the description");
+        let imp = parse(&src).expect("illegal char ref must not refuse the file");
+        assert_eq!(imp.maps.len(), parse(SAMPLE).unwrap().maps.len());
+    }
 
     // A compact but realistic modern XML XDF: one 16x11 table, big-endian u8,
     // a non-trivial linear z equation, a label x-axis and a stored y-axis.
