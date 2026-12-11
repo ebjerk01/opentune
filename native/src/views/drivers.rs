@@ -479,6 +479,12 @@ pub struct DriversView {
     pending: Option<ProbeArgs>,
     /// The port was filled from the app's link once.
     prefilled: bool,
+    /// Host adapter detection (enumeration only; no serial writes).
+    detect: Option<crate::adapters::DetectReport>,
+    /// The host was enumerated once on first show.
+    detected_once: bool,
+    /// One-click host driver setup (Linux) / manual info (Windows, macOS).
+    install: Install,
 }
 
 impl Default for DriversView {
@@ -497,6 +503,9 @@ impl Default for DriversView {
             result: None,
             pending: None,
             prefilled: false,
+            detect: None,
+            detected_once: false,
+            install: Install::default(),
         }
     }
 }
@@ -527,12 +536,190 @@ impl DriversView {
     }
 
     fn tick(&mut self) {
-        let Some(r) = self.job.as_mut().and_then(|j| j.take()) else {
+        if let Some(r) = self.job.as_mut().and_then(|j| j.take()) {
+            self.job = None;
+            if let Some(args) = self.pending.take() {
+                self.result = Some((args, r));
+            }
+        }
+        // The one-click install job, if one finished.
+        let install_done = self.install.job.as_mut().and_then(|(_, j)| j.take());
+        if let Some(done) = install_done {
+            if let Some((id, _)) = self.install.job.take() {
+                self.install.result = Some((id, done));
+            }
+        }
+    }
+
+    /// Enumerate host serial ports and CAN interfaces (no device I/O, no AT
+    /// commands sent): read-only detection for the detection pane.
+    fn rescan(&mut self) {
+        let mut errors = Vec::new();
+        let candidates = crate::adapters::enumerate(&mut errors);
+        self.detect = Some(crate::adapters::DetectReport {
+            candidates,
+            probed: false,
+            errors,
+        });
+    }
+
+    /// The confirm dialog for a one-click host driver-setup command, and the
+    /// job it starts on accept. The command runs on the host only; it never
+    /// touches the vehicle.
+    fn install_confirm(&mut self, ui: &mut Ui, t: &Tokens, jobs: Option<&Jobs>) {
+        let Some(req) = self.install.confirm.clone() else {
             return;
         };
-        self.job = None;
-        if let Some(args) = self.pending.take() {
-            self.result = Some((args, r));
+        let mut decided: Option<bool> = None;
+        egui::Modal::new(egui::Id::unique("drivers-install-confirm")).show(ui.ctx(), |ui| {
+            ui.set_max_width(460.0);
+            ui.label(
+                RichText::new(format!("{}  Run host driver setup", icons::TERMINAL))
+                    .font(font(DISPLAY, 16.0))
+                    .color(t.fg),
+            );
+            ui.add_space(6.0);
+            ui.label(RichText::new(&req.note).color(t.fg_dim));
+            ui.add_space(8.0);
+            egui::Frame::new()
+                .fill(t.surface3)
+                .stroke(Stroke::new(1.0, t.border))
+                .corner_radius(CornerRadius::same(6))
+                .inner_margin(Margin::symmetric(10, 7))
+                .show(ui, |ui| {
+                    ui.add(
+                        Label::new(
+                            RichText::new(&req.cmd).font(font(MONO_MEDIUM, 12.0)).color(t.fg),
+                        )
+                        .wrap(),
+                    );
+                });
+            ui.add_space(6.0);
+            ui.label(
+                RichText::new(
+                    "Runs on the host only - it does not touch the vehicle. A command that \
+                     needs root (sudo) must run in a terminal; if it fails here with a \
+                     permission / terminal error, copy it and run it yourself.",
+                )
+                .small()
+                .color(t.fg_faint),
+            );
+            ui.add_space(10.0);
+            ui.horizontal(|ui| {
+                let can = jobs.is_some();
+                if ui
+                    .add_enabled_ui(can, |ui| {
+                        theme::primary_button(ui, t, Some(icons::PLAY), "Run")
+                    })
+                    .inner
+                    .clicked()
+                {
+                    decided = Some(true);
+                }
+                if theme::button(ui, t, None, "Cancel").clicked() {
+                    decided = Some(false);
+                }
+                if !can {
+                    ui.label(
+                        RichText::new("needs the app's job runner")
+                            .small()
+                            .color(t.fg_faint),
+                    );
+                }
+            });
+        });
+        match decided {
+            Some(true) => {
+                self.install.confirm = None;
+                if let Some(jobs) = jobs {
+                    let cmd = req.cmd.clone();
+                    let handle = jobs.spawn("driver setup", move |s| {
+                        s.set(0.2, "running host setup command");
+                        run_install_cmd(&cmd, std::time::Duration::from_secs(30))
+                    });
+                    self.install.result = None;
+                    self.install.job = Some((req.id.clone(), handle));
+                }
+            }
+            Some(false) => self.install.confirm = None,
+            None => {}
+        }
+    }
+
+    /// The detection pane: detected adapters (recommended driver + setup), or
+    /// a fall-back to the catalog when nothing is recognised.
+    fn detection_pane(&mut self, ui: &mut Ui, t: &Tokens, jobs: Option<&Jobs>) {
+        let mut do_rescan = false;
+        let Self { detect, install, .. } = self;
+        theme::panel_frame(t)
+            .inner_margin(Margin::same(14))
+            .show(ui, |ui| {
+                ui.set_width(ui.available_width());
+                ui.horizontal_wrapped(|ui| {
+                    ui.label(RichText::new(icons::MAGNIFYING_GLASS).size(18.0).color(t.accent));
+                    theme::section_label(ui, t, "Detected adapters");
+                    ui.label(
+                        RichText::new(
+                            "host serial / USB ports and CAN interfaces - nothing is sent to \
+                             any device",
+                        )
+                        .small()
+                        .color(t.fg_faint),
+                    );
+                    ui.with_layout(Layout::right_to_left(Align::Center), |ui| {
+                        if theme::button(ui, t, Some(icons::ARROWS_CLOCKWISE), "Rescan").clicked() {
+                            do_rescan = true;
+                        }
+                    });
+                });
+                ui.add_space(8.0);
+                match detect.as_ref() {
+                    None => {
+                        ui.label(RichText::new("Not scanned yet.").color(t.fg_dim));
+                    }
+                    Some(rep) => {
+                        let found = resolve_detected(&rep.candidates);
+                        if found.is_empty() {
+                            line(
+                                ui,
+                                t,
+                                Tone::Muted,
+                                "No known adapter detected on this host. Pick and set up a \
+                                 driver from the catalog below.",
+                            );
+                            let unknown: Vec<&crate::adapters::Candidate> =
+                                rep.candidates.iter().filter(|c| c.driver.is_none()).collect();
+                            if !unknown.is_empty() {
+                                ui.add_space(4.0);
+                                ui.label(
+                                    RichText::new("Unrecognised ports").small().color(t.fg_faint),
+                                );
+                                for c in unknown {
+                                    ui.label(
+                                        RichText::new(format!(
+                                            "{}  {} - {}",
+                                            icons::USB,
+                                            c.port,
+                                            c.detail
+                                        ))
+                                        .small()
+                                        .color(t.fg_dim),
+                                    );
+                                }
+                            }
+                        } else {
+                            for d in &found {
+                                detected_row(ui, t, d, install, jobs);
+                            }
+                        }
+                        for e in &rep.errors {
+                            line(ui, t, Tone::Warn, e);
+                        }
+                    }
+                }
+            });
+        if do_rescan {
+            self.rescan();
         }
     }
 
@@ -546,7 +733,7 @@ impl DriversView {
         jobs: Option<&Jobs>,
     ) {
         self.tick();
-        if self.job.is_some() {
+        if self.job.is_some() || self.install.job.is_some() {
             ui.ctx()
                 .request_repaint_after(std::time::Duration::from_millis(100));
         }
@@ -559,6 +746,11 @@ impl DriversView {
                 }
             }
         }
+        if !self.detected_once {
+            self.detected_once = true;
+            self.rescan();
+        }
+        self.install_confirm(ui, t, jobs);
         let n = registered().len();
         let hw = hardware_count();
         let hidden = not_in_build().len();
@@ -598,6 +790,8 @@ impl DriversView {
                 egui::Frame::new()
                     .inner_margin(Margin::same(theme::GAP as i8))
                     .show(ui, |ui| {
+                        self.detection_pane(ui, t, jobs);
+                        ui.add_space(theme::GAP);
                         self.probe_bar(ui, t, adapter, jobs);
                         ui.add_space(theme::GAP);
                         let gap = theme::GAP;
@@ -605,6 +799,7 @@ impl DriversView {
                         let cols = columns(avail, gap);
                         let w = ((avail - gap * (cols - 1) as f32) / cols as f32).floor();
                         let mut pick = None;
+                        let install = &mut self.install;
                         for row in registered().chunks(cols) {
                             ui.horizontal_top(|ui| {
                                 ui.spacing_mut().item_spacing.x = gap;
@@ -613,7 +808,8 @@ impl DriversView {
                                         Vec2::new(w, 0.0),
                                         Layout::top_down(Align::Min),
                                         |ui| {
-                                            if card(ui, t, w, id, name, note_for(id)) {
+                                            if card(ui, t, w, id, name, note_for(id), install, jobs)
+                                            {
                                                 pick = Some(*id);
                                             }
                                         },
@@ -794,6 +990,534 @@ fn report(ui: &mut Ui, t: &Tokens, args: &ProbeArgs, r: &Result<ProbeReport, Str
     });
 }
 
+/// Operating systems a driver-install note is written for.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Os {
+    Linux,
+    Windows,
+    Mac,
+}
+impl Os {
+    fn label(self) -> &'static str {
+        match self {
+            Os::Linux => "Linux",
+            Os::Windows => "Windows",
+            Os::Mac => "macOS",
+        }
+    }
+
+    /// Is this the OS the app is running on? (Chooses one-click vs manual.)
+    fn is_host(self) -> bool {
+        match self {
+            Os::Linux => cfg!(target_os = "linux"),
+            Os::Windows => cfg!(target_os = "windows"),
+            Os::Mac => cfg!(target_os = "macos"),
+        }
+    }
+
+    /// Where a documented install command is safe to run from the app with a
+    /// confirmed action: Linux only (udev rule / group add / `ip link`).
+    /// Windows and macOS need elevation or signed packages, so those stay
+    /// manual (open the vendor page, copy the command).
+    fn can_one_click(self) -> bool {
+        matches!(self, Os::Linux)
+    }
+}
+
+/// One per-OS driver-install note for an adapter.
+struct OsInstall {
+    os: Os,
+    note: &'static str,
+    cmd: Option<&'static str>,
+}
+
+/// How to install / set up the host driver for a registry id, per OS. Mirrors
+/// the "Adapter Matrix" guide page and `docs/CHEAP-INTERFACES.md`; serial
+/// adapters on Linux are in-kernel (nothing to install), so only the cases that
+/// need a step have one.
+fn os_install(id: &str) -> &'static [OsInstall] {
+    use Os::*;
+    match id {
+        "openport2" => &[
+            OsInstall { os: Linux, note: "Enumerates as /dev/ttyACM0 (in-kernel CDC-ACM) - no driver. Join dialout for access.", cmd: Some("sudo usermod -aG dialout $USER") },
+            OsInstall { os: Windows, note: "The clone enumerates as a generic USB Serial Device (COMx) - no driver. A genuine Tactrix needs Tactrix's own driver.", cmd: None },
+            OsInstall { os: Mac, note: "CDC-ACM as /dev/cu.usbmodem* - no driver.", cmd: None },
+        ],
+        "socketcan" => &[
+            OsInstall { os: Linux, note: "Linux-only. Bring the CAN interface up, then point OpenTune at it.", cmd: Some("sudo ip link set can0 up type can bitrate 500000") },
+        ],
+        "slcan" => &[
+            OsInstall { os: Linux, note: "A CANable/CANtact on slcan firmware is a plain CDC serial port - no slcand bridge.", cmd: Some("opentune identify --driver slcan --port /dev/ttyACM0 --opt bitrate=500000") },
+            OsInstall { os: Windows, note: "Appears as a COM port (CDC serial) - no driver.", cmd: None },
+            OsInstall { os: Mac, note: "CDC serial, /dev/cu.usbmodem* - no driver.", cmd: None },
+        ],
+        "gsusb" => &[
+            OsInstall { os: Linux, note: "candleLight firmware binds the in-kernel gs_usb driver natively - no setup.", cmd: None },
+            OsInstall { os: Windows, note: "Bind the generic WinUSB driver with Zadig (zadig.akeo.ie) before the driver can claim it.", cmd: None },
+            OsInstall { os: Mac, note: "No gs_usb on macOS - use an slcan CANable instead.", cmd: None },
+        ],
+        "j2534" => &[
+            OsInstall { os: Windows, note: "Windows-only. Install the VCI's own PassThru driver package; OpenTune loads the registered DLL. CAN-FD/DoIP only on newer VCIs.", cmd: None },
+            OsInstall { os: Linux, note: "No official Linux J2534 - use socketcan / gsusb / slcan instead.", cmd: None },
+        ],
+        "elm327obd" | "elm327" => &[
+            OsInstall { os: Linux, note: "CH340 binds ch341, FTDI binds ftdi_sio - both in-kernel.", cmd: None },
+            OsInstall { os: Windows, note: "Install the chip's VCP driver (CH340 or FTDI) for a COM port.", cmd: None },
+            OsInstall { os: Mac, note: "FTDI works out of the box; CH340 needs its macOS VCP driver.", cmd: None },
+        ],
+        "elm327net" => &[
+            OsInstall { os: Linux, note: "WiFi dongles serve a TCP socket (e.g. 192.168.0.10:35000); Bluetooth ones pair as an RFCOMM serial device. No kernel driver.", cmd: None },
+        ],
+        "kkl" => &[
+            OsInstall { os: Linux, note: "A dumb FTDI/CH340 + K-line shifter - binds ftdi_sio or ch341. OpenTune does the init itself.", cmd: None },
+            OsInstall { os: Windows, note: "Install the FTDI or CH340 VCP driver. Prefer a genuine FTDI (counterfeit-FTDI cables have been bricked by vendor updates).", cmd: None },
+            OsInstall { os: Mac, note: "FTDI out of the box; CH340 needs its VCP driver.", cmd: None },
+        ],
+        "isotp-ble" => &[
+            OsInstall { os: Linux, note: "Needs the driver crate's btleplug build feature; BLE via BlueZ. ISO-TP on four fixed id pairs only.", cmd: None },
+        ],
+        "doip" => &[
+            OsInstall { os: Linux, note: "No device driver - an Ethernet / activation-line connection to the vehicle's DoIP entity.", cmd: None },
+        ],
+        _ => &[],
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Adapter hardware-identity hints (honest: real ids only)
+// ---------------------------------------------------------------------------
+
+/// A hardware-identity hint for an adapter: the USB VID:PIDs a source confirms
+/// (empty where none is verified - those are matched by name only, and we do
+/// not invent ids) plus the product / manufacturer name substrings. The ids
+/// and names mirror the live detector [`crate::adapters::guess_driver`]; the
+/// `hw_hints_match_the_detector` test keeps them in sync.
+struct HwHint {
+    ids: &'static [(u16, u16)],
+    names: &'static [&'static str],
+    /// Where the ids come from, or the matching caveat.
+    note: &'static str,
+}
+
+/// The hardware-id hint for a driver id, for the adapters whose cables the
+/// detector recognises. `None` means "no verified USB id": matched by name
+/// only, found by a non-USB path (SocketCAN), or not auto-detectable from a
+/// serial-port enumeration (vendor DLL, Ethernet, BLE).
+fn hw_hint(id: &str) -> Option<&'static HwHint> {
+    const OPENPORT2: HwHint = HwHint {
+        ids: &[(0x0403, 0xcc4c)],
+        names: &["tactrix", "openport"],
+        note: "Tactrix OpenPort 2.0 and clones (FTDI VID 0403, Tactrix PID cc4c).",
+    };
+    const ELM: HwHint = HwHint {
+        ids: &[
+            (0x1a86, 0x7523),
+            (0x1a86, 0x7522),
+            (0x1a86, 0x5523),
+            (0x1a86, 0x55d4),
+            (0x10c4, 0xea60),
+        ],
+        names: &["elm327", "obdlink", "obd2"],
+        note: "Cheap ELM327s on WCH CH340 / CH341 / CH9102 or SiLabs CP210x bridges.",
+    };
+    const SLCAN: HwHint = HwHint {
+        ids: &[(0x16d0, 0x117e)],
+        names: &["canable", "slcan", "cantact"],
+        note: "CANable / CANtact on slcan firmware (openmoko/kvaser-style VID 16d0).",
+    };
+    const KKL: HwHint = HwHint {
+        ids: &[
+            (0x0403, 0x6001),
+            (0x0403, 0x6010),
+            (0x0403, 0x6011),
+            (0x0403, 0x6014),
+            (0x0403, 0x6015),
+        ],
+        names: &["kkl", "k-line", "409.1"],
+        note: "VAG KKL 409.1 cables on an FTDI bridge. The same FTDI VIDs appear on \
+               other cables, so a product string disambiguates.",
+    };
+    match id {
+        "openport2" => Some(&OPENPORT2),
+        "elm327obd" | "elm327" => Some(&ELM),
+        "slcan" => Some(&SLCAN),
+        "kkl" => Some(&KKL),
+        _ => None,
+    }
+}
+
+/// A one-line summary of a hint for a card.
+fn hw_hint_line(h: &HwHint) -> String {
+    if h.ids.is_empty() {
+        format!("Auto-detect by name: {}", h.names.join(", "))
+    } else {
+        let ids = h
+            .ids
+            .iter()
+            .map(|(v, p)| format!("{v:04x}:{p:04x}"))
+            .collect::<Vec<_>>()
+            .join(", ");
+        format!("Auto-detect USB id: {ids}")
+    }
+}
+
+/// A vendor page to open for a manual (Windows / macOS) driver install, where
+/// an unambiguous one exists. Most serial cables have no single vendor page
+/// (the driver depends on the bridge chip), so those show copyable steps
+/// instead and this returns `None`.
+fn vendor_url(id: &str) -> Option<&'static str> {
+    match id {
+        // candleLight needs the generic WinUSB driver, bound with Zadig.
+        "gsusb" => Some("https://zadig.akeo.ie"),
+        _ => None,
+    }
+}
+
+// ---------------------------------------------------------------------------
+// Detection -> catalog
+// ---------------------------------------------------------------------------
+
+/// A detected adapter resolved against the driver catalog.
+struct Detected {
+    port: String,
+    driver: &'static str,
+    /// Catalog (or registry) display name.
+    name: String,
+    /// Is this driver registered in this build?
+    registered: bool,
+}
+
+/// Resolve enumerated candidates to recognised catalog adapters, best first
+/// (by the detector's own [`crate::adapters::score`]). Unrecognised ports are
+/// dropped; an empty result means the UI falls back to the full catalog.
+fn resolve_detected(cands: &[crate::adapters::Candidate]) -> Vec<Detected> {
+    let mut picks: Vec<&crate::adapters::Candidate> =
+        cands.iter().filter(|c| c.driver.is_some()).collect();
+    picks.sort_by_key(|c| std::cmp::Reverse(crate::adapters::score(c, false)));
+    picks
+        .into_iter()
+        .map(|c| {
+            let driver = c.driver.expect("filtered to Some");
+            let is_registered = registered().iter().any(|(rid, _)| *rid == driver);
+            let name = note_for(driver)
+                .map(|d| d.name.to_string())
+                .or_else(|| {
+                    registered()
+                        .iter()
+                        .find(|(rid, _)| *rid == driver)
+                        .map(|(_, n)| n.to_string())
+                })
+                .unwrap_or_else(|| driver.to_string());
+            Detected {
+                port: c.port.clone(),
+                driver,
+                name,
+                registered: is_registered,
+            }
+        })
+        .collect()
+}
+
+// ---------------------------------------------------------------------------
+// One-click host driver setup (Linux) / manual (Windows, macOS)
+// ---------------------------------------------------------------------------
+
+/// The captured result of a host driver-setup command.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub(crate) struct InstallOutput {
+    /// Process exit code (`None`: killed, timed out, or no code).
+    pub code: Option<i32>,
+    pub stdout: String,
+    pub stderr: String,
+    pub timed_out: bool,
+}
+
+/// Run one host driver-setup command in a shell, capturing its output, with a
+/// hard timeout. This touches ONLY the host (driver / udev / group / CAN
+/// interface) - never the vehicle. `stdin` is closed so a command that needs a
+/// password (sudo) fails fast instead of hanging a GUI that has no terminal.
+fn run_install_cmd(cmd: &str, timeout: std::time::Duration) -> Result<InstallOutput, String> {
+    use std::io::Read as _;
+    use std::process::{Command, Stdio};
+    let mut child = Command::new("sh")
+        .arg("-c")
+        .arg(cmd)
+        .stdin(Stdio::null())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped())
+        .spawn()
+        .map_err(|e| format!("could not start a shell: {e}"))?;
+    let start = std::time::Instant::now();
+    let mut timed_out = false;
+    let code = loop {
+        match child.try_wait() {
+            Ok(Some(status)) => break status.code(),
+            Ok(None) => {
+                if start.elapsed() >= timeout {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    timed_out = true;
+                    break None;
+                }
+                std::thread::sleep(std::time::Duration::from_millis(50));
+            }
+            Err(e) => return Err(format!("waiting for the command failed: {e}")),
+        }
+    };
+    let mut stdout = String::new();
+    let mut stderr = String::new();
+    if let Some(mut p) = child.stdout.take() {
+        let _ = p.read_to_string(&mut stdout);
+    }
+    if let Some(mut p) = child.stderr.take() {
+        let _ = p.read_to_string(&mut stderr);
+    }
+    Ok(InstallOutput {
+        code,
+        stdout,
+        stderr,
+        timed_out,
+    })
+}
+
+/// A short status line and tone for a finished command.
+fn outcome_line(o: &InstallOutput) -> (Tone, String) {
+    if o.timed_out {
+        return (Tone::Crit, "timed out - the command did not finish".into());
+    }
+    match o.code {
+        Some(0) => (Tone::Ok, "completed (exit 0)".into()),
+        Some(n) => (
+            Tone::Warn,
+            format!("exited with status {n} - see the output, or run it in a terminal"),
+        ),
+        None => (Tone::Warn, "ended without an exit code".into()),
+    }
+}
+
+/// stdout + stderr, trimmed, for display.
+fn combined_output(o: &InstallOutput) -> String {
+    let mut s = String::new();
+    if !o.stdout.trim().is_empty() {
+        s.push_str(o.stdout.trim_end());
+    }
+    if !o.stderr.trim().is_empty() {
+        if !s.is_empty() {
+            s.push('\n');
+        }
+        s.push_str(o.stderr.trim_end());
+    }
+    s
+}
+
+/// A pending / running / finished host driver-setup action, keyed by driver id.
+#[derive(Default)]
+struct Install {
+    /// Awaiting the confirm dialog.
+    confirm: Option<InstallReq>,
+    /// Running: (driver id, handle).
+    job: Option<(String, JobHandle<InstallOutput>)>,
+    /// Finished: (driver id, outcome).
+    result: Option<(String, Result<InstallOutput, String>)>,
+}
+
+#[derive(Clone)]
+struct InstallReq {
+    id: String,
+    cmd: String,
+    note: String,
+}
+
+/// The "Driver setup" section for a driver id: the per-OS notes, the host-OS
+/// action (Run on Linux, manual elsewhere), and the last run's output.
+/// `scope` keeps the collapsing header's id unique across places it appears.
+fn install_ui(
+    ui: &mut Ui,
+    t: &Tokens,
+    id: &str,
+    scope: &str,
+    install: &mut Install,
+    jobs: Option<&Jobs>,
+) {
+    let steps = os_install(id);
+    if steps.is_empty() {
+        return;
+    }
+    egui::CollapsingHeader::new(RichText::new("Driver setup").color(t.accent))
+        .id_salt(("driver-install", scope, id))
+        .show(ui, |ui| {
+            ui.spacing_mut().item_spacing.y = 3.0;
+            for s in steps {
+                let host = s.os.is_host();
+                let lbl = if host {
+                    format!("{} - this host", s.os.label())
+                } else {
+                    s.os.label().to_string()
+                };
+                ui.label(
+                    RichText::new(lbl)
+                        .font(font(UI_MEDIUM, 11.0))
+                        .color(if host { t.accent } else { t.fg_faint }),
+                );
+                ui.add(Label::new(RichText::new(s.note).small().color(t.fg_dim)).wrap());
+                if let Some(cmd) = s.cmd {
+                    ui.add(
+                        Label::new(RichText::new(cmd).font(font(MONO_MEDIUM, 11.0)).color(t.fg))
+                            .wrap(),
+                    );
+                }
+                if host {
+                    install_actions(ui, t, id, s, install, jobs);
+                }
+            }
+        });
+    // Shown outside the header so a running / finished action stays visible
+    // even when the section is collapsed.
+    install_status(ui, t, id, install);
+}
+
+/// The host-OS action buttons: Run (Linux) or manual copy / open-page
+/// (Windows, macOS). Honest about which is which.
+fn install_actions(
+    ui: &mut Ui,
+    t: &Tokens,
+    id: &str,
+    s: &OsInstall,
+    install: &mut Install,
+    jobs: Option<&Jobs>,
+) {
+    ui.horizontal_wrapped(|ui| {
+        ui.spacing_mut().item_spacing.x = 6.0;
+        if s.os.can_one_click() {
+            if let Some(cmd) = s.cmd {
+                let idle = install.confirm.is_none() && install.job.is_none();
+                if ui
+                    .add_enabled_ui(idle && jobs.is_some(), |ui| {
+                        theme::primary_button(ui, t, Some(icons::PLAY), "Run on this host")
+                    })
+                    .inner
+                    .clicked()
+                {
+                    install.confirm = Some(InstallReq {
+                        id: id.to_string(),
+                        cmd: cmd.to_string(),
+                        note: s.note.to_string(),
+                    });
+                }
+                if theme::button(ui, t, Some(icons::COPY), "Copy").clicked() {
+                    ui.ctx().copy_text(cmd.to_string());
+                }
+            } else {
+                ui.label(
+                    RichText::new(format!("{}  nothing to install", icons::CHECK))
+                        .small()
+                        .color(t.ok),
+                );
+            }
+        } else {
+            theme::pill(ui, t, "manual", Tone::Warn, false);
+            if let Some(cmd) = s.cmd {
+                if theme::button(ui, t, Some(icons::COPY), "Copy command").clicked() {
+                    ui.ctx().copy_text(cmd.to_string());
+                }
+            }
+            if let Some(url) = vendor_url(id) {
+                if theme::button(ui, t, Some(icons::GLOBE), "Open driver page").clicked() {
+                    if let Err(e) = crate::shell::topbar::opener::open_url(url) {
+                        install.result = Some((id.to_string(), Err(e)));
+                    }
+                }
+                ui.label(RichText::new(url).small().color(t.fg_faint));
+            }
+        }
+    });
+}
+
+/// The running spinner / finished output for `id`, if it is the active action.
+fn install_status(ui: &mut Ui, t: &Tokens, id: &str, install: &Install) {
+    if install.job.as_ref().is_some_and(|(j, _)| j == id) {
+        ui.horizontal(|ui| {
+            ui.spinner();
+            ui.label(
+                RichText::new("running host setup...")
+                    .small()
+                    .color(t.fg_faint),
+            );
+        });
+        return;
+    }
+    let Some((rid, r)) = install.result.as_ref() else {
+        return;
+    };
+    if rid != id {
+        return;
+    }
+    match r {
+        Err(e) => line(ui, t, Tone::Crit, e),
+        Ok(o) => {
+            let (tone, head) = outcome_line(o);
+            line(ui, t, tone, &head);
+            let body = combined_output(o);
+            if !body.is_empty() {
+                egui::Frame::new()
+                    .fill(t.surface3)
+                    .stroke(Stroke::new(1.0, t.border))
+                    .corner_radius(CornerRadius::same(6))
+                    .inner_margin(Margin::symmetric(10, 7))
+                    .show(ui, |ui| {
+                        ui.add(
+                            Label::new(
+                                RichText::new(body)
+                                    .font(font(MONO_MEDIUM, 11.0))
+                                    .color(t.fg_dim),
+                            )
+                            .wrap(),
+                        );
+                    });
+            }
+        }
+    }
+}
+
+/// One detected adapter in the detection pane: name, port, recommended
+/// driver, build / host status, and its driver-setup section.
+fn detected_row(ui: &mut Ui, t: &Tokens, d: &Detected, install: &mut Install, jobs: Option<&Jobs>) {
+    theme::panel_frame(t)
+        .inner_margin(Margin::same(10))
+        .show(ui, |ui| {
+            ui.set_width(ui.available_width());
+            ui.horizontal_wrapped(|ui| {
+                ui.label(RichText::new(icons::PLUGS_CONNECTED).size(16.0).color(t.ok));
+                ui.label(
+                    RichText::new(format!("Detected: {}", d.name))
+                        .font(font(DISPLAY_MEDIUM, 13.0))
+                        .color(t.fg),
+                );
+                ui.label(
+                    RichText::new(format!("on {}", d.port))
+                        .font(font(MONO_MEDIUM, 11.5))
+                        .color(t.fg_dim),
+                );
+            });
+            ui.horizontal_wrapped(|ui| {
+                ui.spacing_mut().item_spacing = Vec2::new(5.0, 5.0);
+                ui.label(
+                    RichText::new(format!("recommended --driver {}", d.driver))
+                        .font(font(MONO_MEDIUM, 11.0))
+                        .color(t.fg_faint),
+                );
+                if d.registered {
+                    theme::pill(ui, t, "registered in this build", Tone::Ok, false);
+                } else {
+                    theme::pill(ui, t, "not in this build", Tone::Warn, false);
+                }
+                theme::pill(ui, t, "host driver bound", Tone::Accent, false);
+            });
+            let scope = format!("detect:{}", d.port);
+            install_ui(ui, t, d.driver, &scope, install, jobs);
+        });
+}
+
 /// Card columns for a content width (cards are at least `MIN_CARD` wide).
 const MIN_CARD: f32 = 300.0;
 fn columns(width: f32, gap: f32) -> usize {
@@ -801,7 +1525,17 @@ fn columns(width: f32, gap: f32) -> usize {
 }
 
 /// One driver card; true when its "probe this" button was clicked.
-fn card(ui: &mut Ui, t: &Tokens, w: f32, id: &str, name: &str, d: Option<&Driver>) -> bool {
+#[allow(clippy::too_many_arguments)]
+fn card(
+    ui: &mut Ui,
+    t: &Tokens,
+    w: f32,
+    id: &str,
+    name: &str,
+    d: Option<&Driver>,
+    install: &mut Install,
+    jobs: Option<&Jobs>,
+) -> bool {
     let mut pick = false;
     theme::panel_frame(t)
         .inner_margin(Margin::same(14))
@@ -873,6 +1607,15 @@ fn card(ui: &mut Ui, t: &Tokens, w: f32, id: &str, name: &str, d: Option<&Driver
                         .color(t.fg_faint),
                 );
             }
+            if let Some(h) = hw_hint(id) {
+                ui.label(
+                    RichText::new(format!("{}  {}", icons::MAGNIFYING_GLASS, hw_hint_line(h)))
+                        .small()
+                        .color(t.fg_faint),
+                )
+                .on_hover_text(h.note);
+            }
+            install_ui(ui, t, id, "card", install, jobs);
         });
     pick
 }
@@ -1103,5 +1846,116 @@ mod tests {
                 );
             }
         }
+    }
+
+    /// Every VID:PID and name hint we show for an adapter really is what the
+    /// live detector (`adapters::guess_driver`) matches - the catalog hints
+    /// never drift from the detector, and we only list verified ids.
+    #[test]
+    fn hw_hints_match_the_detector() {
+        let want_for = |id: &str| -> &'static str {
+            match id {
+                "openport2" => "openport2",
+                "elm327obd" | "elm327" => crate::adapters::ELM_DRIVER,
+                "slcan" => "slcan",
+                "kkl" => "kkl",
+                _ => unreachable!(),
+            }
+        };
+        for id in ["openport2", "elm327obd", "elm327", "slcan", "kkl"] {
+            let h = hw_hint(id).expect("a hint");
+            let want = want_for(id);
+            assert!(!h.ids.is_empty(), "{id} should carry a verified VID:PID");
+            for &(v, p) in h.ids {
+                assert_eq!(
+                    crate::adapters::guess_driver(v, p, None, None),
+                    Some(want),
+                    "{id}: {v:04x}:{p:04x} must map to {want}"
+                );
+            }
+            for n in h.names {
+                assert_eq!(
+                    crate::adapters::guess_driver(0x9999, 0x9999, None, Some(n)),
+                    Some(want),
+                    "{id}: name '{n}' must map to {want}"
+                );
+            }
+        }
+        // Adapters we do NOT claim a hardware id for (honest: name-only, found
+        // via a non-USB path, or not enumerable from a serial port).
+        for id in ["socketcan", "gsusb", "j2534", "doip", "elm327net"] {
+            assert!(hw_hint(id).is_none(), "{id} must not claim a VID:PID");
+        }
+    }
+
+    /// A fake device list resolves to the right catalog adapters (best first);
+    /// an all-unknown list resolves to nothing, so the UI falls back to the
+    /// catalog.
+    #[test]
+    fn detection_maps_to_catalog_or_falls_back() {
+        let mk = |port: &str, driver: Option<&'static str>| crate::adapters::Candidate {
+            port: port.to_string(),
+            transport: crate::adapters::Transport::Usb,
+            driver,
+            detail: String::new(),
+            elm: None,
+            elm_baud: None,
+        };
+        let cands = vec![
+            mk("/dev/ttyUSB0", Some("kkl")),
+            mk("/dev/ttyACM0", Some("openport2")),
+            mk("/dev/ttyUSB9", None),
+        ];
+        let d = resolve_detected(&cands);
+        assert_eq!(d.len(), 2, "the unrecognised port is dropped");
+        // OpenPort outscores a KKL cable, so it leads.
+        assert_eq!(d[0].driver, "openport2");
+        assert_eq!(d[0].name, "Tactrix OpenPort 2.0");
+        assert_eq!(d[1].driver, "kkl");
+        // Nothing recognised -> empty -> fall back to the catalog.
+        assert!(resolve_detected(&[mk("x", None)]).is_empty());
+    }
+
+    /// The one-click runner captures output and exit codes and honours its
+    /// timeout (so a sudo prompt with no terminal cannot hang the app).
+    #[test]
+    fn install_commands_run_and_report() {
+        use std::time::Duration;
+        let ok = run_install_cmd("printf done", Duration::from_secs(5)).unwrap();
+        assert_eq!(ok.code, Some(0));
+        assert!(ok.stdout.contains("done") && !ok.timed_out);
+        let bad = run_install_cmd("echo nope 1>&2; exit 4", Duration::from_secs(5)).unwrap();
+        assert_eq!(bad.code, Some(4));
+        assert!(bad.stderr.contains("nope"));
+        let slow = run_install_cmd("sleep 3", Duration::from_millis(150)).unwrap();
+        assert!(slow.timed_out && slow.code.is_none());
+    }
+
+    #[test]
+    fn outcome_lines_classify() {
+        let base = InstallOutput {
+            code: Some(0),
+            stdout: String::new(),
+            stderr: String::new(),
+            timed_out: false,
+        };
+        assert_eq!(outcome_line(&base).0, Tone::Ok);
+        assert_eq!(
+            outcome_line(&InstallOutput {
+                code: Some(1),
+                ..base.clone()
+            })
+            .0,
+            Tone::Warn
+        );
+        assert_eq!(
+            outcome_line(&InstallOutput {
+                code: None,
+                timed_out: true,
+                ..base.clone()
+            })
+            .0,
+            Tone::Crit
+        );
     }
 }

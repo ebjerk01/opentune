@@ -1,0 +1,40 @@
+{
+  "id": "bosch-edc15c0-mercedes-ident",
+  "name": "Bosch EDC15C0 / EDC15C5 (early Mercedes W210 OM611 CDI, CR1 - identification)",
+  "maker": "Bosch",
+  "provenance": {
+    "sources": [
+      "Bosch public ECU replacement catalog and public parts/repair listings (eps-elektronik.com, b-parts.com): Bosch order number to Mercedes part-number cross-reference and EDC15C0 / EDC15C5 / CR1.1 labels for the early W210 E200/E220 CDI (OM611), restated as facts",
+      "AMD Am29F400B data sheet: 512 KiB (256 K x 16), top-boot (BT) sector map",
+      "Infineon C167 family bootstrap loader (public user manual): the C167 BSL platform shared with OpenTune's EDC15 C167 boot-mode read",
+      "ISO 14230 (KWP2000 over K-line) public family facts",
+      "OpenTune docs/BOSCH-CHECKSUM.md: the Mercedes EDC15C6 (CR2/C48/C49/C4B) family is a 1 MiB image; these early 512 KiB EDC15C0/C5 units are kept as a SEPARATE profile and are NOT claimed to be covered by the edc15c6 checksum"
+    ],
+    "license": "GPL-3.0-or-later",
+    "evidence": "implemented"
+  },
+  "family": "EDC15",
+  "notes": "IDENTIFICATION ONLY, and a SEPARATE profile from bosch-edc15c6. The earliest Mercedes W210 OM611 CDI (E200 CDI 75 kW / E220 CDI 92 kW, about 1998-1999) use a 512 KiB Bosch EDC15 on a C167-family CPU with an AMD Am29F400BT top-boot flash; Mercedes labels it CR1.x. Public catalogs list the same early hardware as both EDC15C0 and EDC15C5 - C0/C5 are aliases for this early 512 KiB platform (the decisive example is Bosch 0281001819 / Mercedes A0255453932, called both C0 and CR1.1 from a W210 E220 CDI 210.006). Capability flags: identify = yes, by part number. checksum = NOT covered: OpenTune's edc15c6 engine verifies only the 1 MiB late EDC15C6 block chain, so checksum is deliberately null here - do NOT auto-extend the C6 checksum to these 512 KiB CR1 images. read = a full read is via the board-level C167 bootstrap loader / bench; OpenTune's C167 BSL read is simulator-tested only and has not been run on this unit. map-tune = not implemented (no maps). Diagnostics are K-line KWP2000 (ISO 14230). The tx_id (K-line address) and flash layout are EDC15-family placeholders; confirm per unit before any read.",
+  "protocol": "iso14230_kline",
+  "diag_layer": "kwp2000",
+  "bitrate": 10400,
+  "tx_id": 18,
+  "rx_id": 0,
+  "flash_size": 524288,
+  "regions": [
+    {
+      "name": "full",
+      "region": { "address": 0, "length": 524288 },
+      "writable": false
+    }
+  ],
+  "checksum": null,
+  "seedkey": null,
+  "full_read": "bench_boot",
+  "identify": {
+    "part_numbers": [
+      "0281001817", "0281001819", "A0225458032", "A0255453932"
+    ],
+    "sw_numbers": []
+  }
+}

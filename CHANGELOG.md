@@ -11,7 +11,7 @@ section (alpha/bench builds) until they are vehicle-tested.
 
 ## [Unreleased]
 
-## [0.8.0] - 2026-11-30
+## [0.8.0] - 2026-12-11
 
 ### Added
 - **Updater flipped to the native app (Linux).** On a full release,
@@ -21,6 +21,232 @@ section (alpha/bench builds) until they are vehicle-tested.
   app's car-facing panels stay tier-gated until vehicle-tested, so regular users
   get the tested offline tooling. Windows/macOS updater targets are unchanged
   (the native self-updater is Linux/AppImage only).
+- **Mercedes diesel map authoring reference (`docs/MERCEDES-DIESEL-MAPS.md`) +
+  `findmaps` coverage for the Mercedes-relevant common-rail shapes.** OpenTune
+  has no W211 EDC16C2 flash dump, so instead of a fabricated address-bearing
+  def this ships an honest authoring guide: the Bosch EDC-CR tuning-map families
+  (driver-wish → torque → injected-quantity → limits flow, with axes, units,
+  typical dims and generic A2L label names) for W211 EDC16C2 (OM646/647/648)
+  and W210 EDC15C6 (OM611/612/613 CDI), how to build the W211 map def from an
+  owner dump with `findmaps` + the diesel signature library, and the public
+  third-party OM648 offset catalog recorded explicitly as **UNVERIFIED**
+  hypotheses (copyright-flagged, not OpenTune-verified, never shipped). Confirms
+  Mercedes CDI is common-rail (not PD) and points to the already-shipped
+  `bosch-edc15c6.json` as the worked example. No verified Mercedes map address
+  was invented. The `mapfind` diesel signature library
+  (`crates/opentune-definitions/src/mapfind/diesel.rs`) gains three generic,
+  public common-rail shapes it did not previously name — boost/charge-pressure
+  target (rpm×IQ→hPa), boost-pressure-indexed smoke/IQ limiter
+  (rpm×boost→mg/stroke) and the CR injector energising-time characteristic
+  (rail-pressure×IQ→µs) — as heuristic candidate labels only, with tests. No
+  Mercedes-specific addresses were added to the signature library.
+- **Stock Mercedes 722.6 EGS52 diagnostic profile** on the
+  `mercedes-egs5x-7226` controller def: EGS52 identity matching (part
+  `A0305454032` and the 10-digit diagnostic number `0305454032` = part minus
+  the leading `A`, leading zeroes kept; function-software/data-set example
+  codes), KWP2000 `0x1A` `0x86`/`0x87` identification, two read-access channels
+  (W210/W211 K-line and W211 KWP2000-over-ISO-TP @ 500 kbit/s via the gateway),
+  the `21 33` live-data block (shift/modulating pressure, regulator
+  target/actual currents, shift-valve states, oil temperature) via a new
+  `kwp_local_id` live source, and the HHT adaptation UI labels (fill-pressure
+  1→2/2→3 in mbar, fill-time K1-2nd/K2/K3/B1/B2/K1-4th in cycles, shift-time in
+  Nm). The passive EGS51 CAN decode is unchanged. The EGS52 diagnostic tier is
+  **documented but wire-unverified** (the `21 33` byte offsets/scaling are
+  candidates, adaptation wire IDs are unknown, OBD flash/cal read is
+  unverified, security `0x27` is unknown per operation), kept distinct from the
+  hardware-confirmed CAN decode and the real-image-tested `egs52` flash
+  checksum. The unit `mercedes-egs52-7226` access profile and
+  `docs/MERCEDES-722.6.md` are updated (incl. correcting the stale
+  "flash checksum unknown" note). See `docs/MERCEDES-722.6.md`.
+- **Labelled engine measuring blocks for the 1.9 TDI PD (BKC) + a datalogger
+  definition.** New data-driven engine measuring-block label format
+  (`enginedefs/*.json`, `opentune_core::enginedef`): each entry maps a KWP
+  `0x21` `(group, cell)` to a name + unit hint, keyed by engine part number, the
+  engine counterpart of the drivetrain controller def's `live[]`
+  `kwp_measuring_block` entries. `opentune obd engine` now loads the matching
+  profile (`--enginedefs`, default `enginedefs/`) and prints each decoded cell's
+  label (text and JSON), so a Golf 1.9 TDI (Bosch EDC16U34, `03G906021PL`) shows
+  `cell 0 … 882.0 rpm  Engine speed` instead of a bare formula. Ships
+  `enginedefs/vag-edc16-bkc.json` covering groups 001-013, 015-018, 020-023 and
+  025 (partial); groups 014/019/024 and the research's unknown cells are left
+  unlabeled, not guessed. The labels are **community/documented**
+  (Ross-Tech BKC numbered profile restated, owner VCDS BKC/BXE logs, VW SSP 209)
+  and **cross-checked against a real on-car idle capture** — a tier below the
+  flash-verified ecudef maps, carried in the def's `tier`/`provenance`. A
+  companion RomRaider-style logger definition
+  (`enginedefs/vag-edc16-bkc.logger.json`, consumed by `log --def`) exposes the
+  labelled channels as named live parameters. See
+  `docs/ENGINE-MEASURING-BLOCKS.md`.
+- **Engine over VW TP2.0 / KWP2000 wired into `identify` / `obd` / `read`**, so a
+  VAG EDC16-era engine (which does not answer UDS/ISO-TP) is reachable without a
+  hand-authored autoscan module map. `identify` gains `--transport
+  auto|uds|tp20-kwp` (default `auto`): it tries UDS/ISO-TP and, on no answer from
+  a TP2.0-capable adapter, falls back to KWP2000 over a VW TP2.0 channel at the
+  engine logical address **0x01** (setup `0x200`/`0x201`, `0x1A`
+  readEcuIdentification), decoding the `0x9B` record to part number / software /
+  component with the shared VAG-9B parser — so on a Golf 1.9 TDI (Bosch EDC16,
+  `03G906021PL`) `opentune identify --driver openport2 --port COM3` now returns
+  the engine identity. New `opentune obd engine` reads identity, stored trouble
+  codes and measuring blocks (`0x21`, scaled via `vagmeas`) over the same
+  channel, with `--sim`. `opentune read --transport tp20-kwp` routes
+  readMemoryByAddress (`0x23`) over the engine TP2.0/KWP channel; a real EDC16
+  refuses this without SecurityAccess and the KWP NRC is surfaced verbatim. Core
+  `opentune_core::protocol::engine_tp20` (reader + connect config + simulator)
+  reuses the existing KWP client and TP2.0 channel; no KWP client is duplicated.
+- **VAG measuring-block decoder learns two more formula bytes from an EDC16
+  1.9 TDI capture** (`opentune-core::protocol::vagmeas`): `0x22`
+  (`(b-128)*0.01*a` kW, idle/segment correction) and `0x31` (`a*b/40`
+  air mass per stroke, mg/stroke). Both are ported from the two GPL decoders
+  (jazdw/vag-blocks and domnulvlad/KLineKWP1281Lib) and added only where both
+  agree on the expression, validated against a real Golf idle sweep (air mass
+  ~450 mg/stroke). Bytes seen on-car but left raw: `0x27` (sources disagree on
+  `/256` vs `/255`), `0x05`/`0x34` (present only in KLineKWP1281Lib, not
+  cross-confirmed), and `0x25` (a text-table key, not a scalar).
+- **EDC16 KWP DTC read tries a longer fallback chain.** On-car the Golf EDC16
+  (`03G906021PL`) refused both documented `readDTCByStatus` forms (`18 02 FF 00`
+  and `18 00 FF 00`) with NRC `0x12` (which ISO/DIS 14230-3 defines as
+  *subfunction unsupported OR invalid format*, so the group bytes, not SID
+  `0x18`, may be the problem). The autoscan KWP path and the engine TP2.0 reader
+  now also try `18 02 FF FF` (the four bytes `TBK/vag-tool` (MIT) sends for its
+  VW TP2.0 fault-memory read) and the short `18 02` before reporting DTC read
+  *unsupported in this format*, treating NRC `0x12`/`0x11`/`0x31` as "try the
+  next form". Both new forms are unverified on this exact Bosch ECU. New
+  `opentune-core` KWP helper `read_dtcs_request` sends an explicit `0x18`
+  payload (for the group-less short form).
+- **Real-data engine-TP2.0 regression fixture** from the same on-car Golf run:
+  `engine_tp20::sim` now ships the captured idle measuring blocks (groups 1-20,
+  exact `0x61` bytes) and identity as a scripted `SimEngine`
+  (`golf_idle_engine`), with tests that reading them back over the core TP2.0
+  sim reproduces the observed decoded values (rpm 882, MAP ~1000 mbar, fuel
+  0.8 L/h, 14.44 V).
+- **Public EDC16U34 BKC access profile** (`database/units/bosch-edc16u34-vag.json`):
+  records the hardware-confirmed read path - identify and live measuring blocks
+  over TP2.0/KWP at `0x01` with no security, DTC via `18 02 FF FF`/`18 02` still
+  to validate, and a complete calibration read gated by SecurityAccess (seed/key,
+  none shipped) so a full original read is bench/boot only.
+- **Stock CALID→CVN reference, so OBD mode-09 reads can call stock vs. modified**
+  (new crate `opentune-cvnref`; wired through `opentune-core::obd::inspect`
+  (`VehicleInfo::cvn_status`, `CvnStatus`) and surfaced by `opentune obd info`).
+  OpenTune already reads a calibration ID (CALID) and calibration verification
+  number (CVN), and prints that *"a CVN that differs from the stock value for
+  its CALID means the calibration was modified"* — but shipped no reference, so
+  on-car (Passat, CALID `03L906018BNQ9977`, CVN `02808FA0`) it could only state
+  the principle, never make the call. The new crate embeds a community/user TSV
+  (`CALID<TAB>CVN<TAB>PROVENANCE`) and resolves a read to a **three-state,
+  honest** verdict: `stock` (CVN matches a recorded known-stock value),
+  `modified` (CALID known, CVN differs — the known-stock CVN(s) are reported) or
+  `unknown` (no reference for this CALID). The reference is user/community data
+  like the VCDS label files: it ships **empty of real-vehicle data** (only the
+  two OpenTune simulator fixtures, clearly marked as not real-vehicle claims),
+  and the loader **never invents a stock CVN** — an absent CALID is `unknown`,
+  never `stock`. `opentune obd info` prints the verdict per CALID/CVN pair and
+  emits it in `--json` (`cvn_status`); `--cvn-ref <FILE>` layers the owner's own
+  verified stock reads on top of the built-in table without a rebuild.
+- **`findmaps` diesel map-shape signature library** (`mapfind::diesel`). The
+  single-image map finder now consults a data-driven table of common Bosch
+  EDC16/EDC17 diesel map shapes (torque limiter `EngPrt_trqLimP_MAP` /
+  `CoEng_trqLimAP_MAP`, driver-wish, torque-to-IQ `CnvSet_trq2qRgn1_MAP`,
+  rail-pressure target/limit `Rail_pSetPointBase1_MAP` / `Rail_pSetPointMax_MAP`,
+  smoke limiter, injection duration `InjVlv_tiET_MAP`, SOI/main timing) keyed on
+  axis roles + typical cell shape + output unit, and tags a detected region with
+  any signature it fits. Names/shapes are **generic, publicly-documented Bosch**
+  conventions used as **heuristic candidate labels only** — every hint is marked
+  `HEURISTIC` / `NOT a verified address`, and shape alone cannot disambiguate the
+  rpm x injected-quantity family (so several candidate labels may be offered for
+  one region). No per-ECU addresses are claimed; add shapes by appending a
+  `DieselSignature` to the table, no code changes needed.
+- **Mercedes-Benz W210 / W211 diesel ECU identification profiles.** OpenTune
+  now recognises these ECUs by Bosch and Mercedes part number (identify-first;
+  no read/flash claims beyond honest capability flags):
+  - **W211 Bosch EDC16C2 (CR3)** - new identification `ecudef`
+    `bosch-edc16c2-mercedes-ident` and database unit `bosch-edc16c2-mercedes`
+    for OM646.961 (E220 CDI), OM647.961 (E270 CDI) and OM648.961 (E320 CDI),
+    with the documented Bosch<->Mercedes assembly pairs, the CR3.11/3.12/3.23
+    labels, processor MPC5xx (MPC556/563 - exact device disputed) and external
+    flash AM29BL802CB (~1 MiB). **identify = yes; checksum = unverified**
+    (left null - the edc16 verifier is validated only on BMW EDC16C35 / Kia
+    EDC16C39, so Mercedes CR3 needs an owner dump); **read** documented over
+    K-line KWP2000 (cal) and bench/BDM (full), **not implemented in-tool**;
+    **map-tune not implemented**.
+  - **W210 Bosch EDC15C6** - the existing `bosch-edc15c6` definition now
+    carries the W210 OM611/612/613 CDI part numbers (E200/E220/E270/E320 CDI)
+    and software `1037351207`, so W210 units are matched by part number;
+    checksum stays the existing `edc15c6` Mercedes engine (edc15.rs).
+  - **Early OM611 EDC15C0/C5** - new SEPARATE identification `ecudef`
+    `bosch-edc15c0-mercedes-ident` (C0/C5 are aliases for the early 512 KiB /
+    AM29F400BT CR1 platform). **checksum deliberately left null** - the
+    edc15c6 1 MiB checksum is not auto-extended to these 512 KiB images.
+
+  Part numbers are restated from public Bosch / parts-catalogue sources; no
+  commercial-tool data is used.
+- **VAG measuring-block text formula `0x5F` (ASCII) now decodes**
+  (`opentune-core::protocol::vagmeas`). On-car, DSG groups 80/81 answer with
+  `0x5F` text cells whose two data bytes are ASCII characters (e.g. a
+  mechatronic ID `TFK-030 10.10.10 05351112 8503 1693`). `scale()` cannot
+  return text, so a measuring-block `Cell` now carries an optional decoded
+  `text`, and a `0x5F` cell surfaces its two characters there; the numeric
+  path and the `KNOWN_FORMULAS` invariant are unchanged. `opentune-drivetrain`
+  propagates it on each DSG `GroupCell`, adds `Group::text()` to reassemble the
+  string, and the `dsg groups` CLI prints the assembled text.
+- **Shared VAG `1A 9B` identification parser**
+  (`opentune-core::protocol::vagident`). `parse_vag_9b()` decodes the generic
+  VAG `readEcuIdentification 0x9B` long-identification record into structured
+  fields — part number, software version, coding, workshop/importer-equipment
+  and component text — returning `None` for a short/garbage record (never
+  panics). Sourced from `jazdw/vag-blocks` (GPL-3.0-or-later, `kwp2000.cpp`
+  `longIdHandler`) and `gmenounos/kw1281test` (MIT, `FormatKwp2000Identity`).
+  Wired into the Haldex Gen4 identify path
+  (`opentune-drivetrain::haldex::gen4`), which now surfaces the coding and
+  workshop bytes. **Honesty:** this is the generic VAG-9B layout parsed
+  best-effort; its applicability to a real `0AY`/`0BR` Gen4 reply is
+  **unverified** (no public Gen4 raw `1A 9B` trace), not a hardware-confirmed
+  Gen4 mapping.
+- **VAG measuring-block formula table: eight more formula bytes**
+  (`opentune-core::protocol::vagmeas`). `scale()` now decodes `0x01` (rpm),
+  `0x07` (km/h), `0x12` (mbar), `0x15` (V), `0x16` (ms), `0x17` (%), `0x23`
+  (L/h) and `0x37` (s), each ported from two GPL-licensed decoders
+  (`jazdw/vag-blocks`, GPL-3.0-or-later; `domnulvlad/KLineKWP1281Lib`,
+  GPL-3.0) and added **only where both tables agree** on expression and unit.
+  Bytes where the sources disagree (`0x14/0x22/0x27/0x31/0x33`) and the
+  text/binary formulas (`0x08/0x10/0x11/0x25/0x36`) stay raw. (`0x21`'s
+  product-vs-ratio discrepancy is now resolved — see **Fixed** above.)
+- **Haldex Gen4: measuring-group cell labels for groups 4, 5, 6, 10, 125 and
+  126** (`opentune-drivetrain::haldex::gen4::gen4_label`). Pump status (group
+  4), Monitoring I/II/III (groups 5/6/10) and the CAN-Data Bus Communication
+  participant lists (groups 125/126) are now named. These are
+  **documentation/screenshot-sourced** (Augie Ferron, *VW Haldex 4Motion
+  Generation IV*, derFix, VCDS screenshots of a real `0AY 907 554 C`,
+  cross-checked against `Forbes-Automotive/OpenHaldex-C6`, MIT), not an
+  OpenTune hardware capture; group 1 stays the only real-capture anchor.
+  Ferron's "group 003" is not shown in the PDF and was not added; groups
+  011/012 have no public per-cell breakdown and stay unlabeled.
+- **DQ250 (02E DSG) measuring-block group labels from Škoda SSP 094** — the 02E
+  KWP `0x21` group/cell meanings documented in the factory Self-Study Programme
+  (pp. 23-27, every row PDF-verified): ~30 groups of live values (speeds, clutch
+  torques/currents/pressures, selector-fork travel, temperatures, gear state),
+  identification/counter/history blocks (54, 64, 80, 109, 140, 141) and the two
+  fault-environment snapshots (90-93/104/105/110 and 94-97/106/107/111), added
+  to `ctrldefs/vag-dq250-02e.json` (97 cells). Documentation-sourced, not
+  hardware-validated; group 019 cell 0 keeps its Ross-Tech provenance. Rows the
+  SSP does not print (group-level-only ID blocks 81/82/84, K1/K2 slip, a
+  separate line pressure) are deliberately left `unconfirmed`.
+- **DQ250 (02E DSG) measuring-block group labels beyond SSP 094 — community
+  tier** — 48 more cells added to `ctrldefs/vag-dq250-02e.json` for the groups
+  SSP 094 does not break down: new groups 2, 6, 7, 9, 13, 14, 15, 17, 18, 41,
+  65 and extra cells of 3, 5, 10, 19. These sit in a **distinct, clearly lower
+  provenance `community-02e` tier** (its own `sources[]` entries; every cell's
+  notes carry the `community-02e tier` marker), separate from the SSP094
+  ("facts") and Ross-Tech anchors. They rest on a community J743/DQ250-6Q table
+  (cross-checked against audi-sport.net post #67; a Polish copy and an ATSG
+  manual share its structure *and* errors = one line of evidence), with valve
+  identities (N215/N216/N217/N233/N371/N88-N91) from VW SSP 308 and a few
+  actuator readouts from public vehicle logs. **Documentation/community-sourced,
+  not hardware-captured** — the owner's Passat sweep stays the only real-capture
+  anchor. Honesty flags on the cells: 006/007 cell 3 are the main-pressure valve
+  **current (A)**, not a pressure and not N218; 015 is a **raw count** (not
+  clamped to 1023); 017 cell 2 "Neutral" **conflicts** with the J743 table's
+  "vacant" and rests on one vehicle log (lowest confidence); 041 is a single
+  logical id (**no byte decode**); 065 keeps the word **"correction"**.
 - **Crate restructure** — the ~55 single-purpose crates consolidated into ~37
   domain crates (aftermarket, telemetry, data, flashing, definitions, diag,
   containers, security, drivetrain). Internal reorganisation; no behaviour
@@ -176,6 +402,14 @@ section (alpha/bench builds) until they are vehicle-tested.
   block offset.
 
 ### Changed
+- **DSG identification reuses the shared VAG-9B parser.**
+  `opentune-drivetrain::dsg::parse_vag_record` now decodes a full-length
+  `0x9B` record through `opentune-core::protocol::vagident::parse_vag_9b`
+  instead of re-slicing the bytes itself, so the field offsets live in one
+  place. Behaviour is unchanged: the part number, software version and
+  component text are identical, the DSG-specific `extra_hex` (the 10 opaque
+  bytes the shared parser splits into marker/coding/workshop) is preserved,
+  and a short record still keeps whatever leading fields it has.
 - The workspace's declared minimum Rust version is now 1.82 (the pure-Rust
   bzip2 backend needs it); the repository builds with the stable toolchain.
 - **One read-only allow-list for every read path.** The list of services a
@@ -211,6 +445,68 @@ section (alpha/bench builds) until they are vehicle-tested.
     either validated on real dumps or gated as above. (Tests use a separate,
     test-only algorithm.)
   Each is promoted back once a real dump validates it.
+
+### Fixed
+- **Autoscan no longer hard-aborts on an absent module, and reads EDC16 KWP
+  DTCs** (`opentune-diag::autoscan`, `opentune autoscan`), from the first on-car
+  run (Golf, Bosch EDC16, 1.9 TDI; engine `03G906021PL` answered KWP2000 over VW
+  TP2.0 at logical `0x01`). Two findings: (1) probing a module that isn't on the
+  bus (the instrument cluster `0x17`, or the gearbox `0x02` on a manual car)
+  made the *whole* scan abort with `open openport2: protocol error: ... TP2.0
+  channel setup ... logical address 0x02 did not answer within 1000 ms`. A
+  per-module transport/channel open failure is now contained at the per-module
+  boundary (new `autoscan::scan_each` + `ModuleResult::unreachable`): the module
+  is recorded **unreachable** (`present = false`, with the reason) and the scan
+  **continues** to the other modules. (2) The engine's KWP DTC read
+  (readDTCByStatus, `0x18`) got `negative response 0x12 to service 0x18`
+  (subFunctionNotSupported). Autoscan now sends the documented VAG form
+  `18 02 FF 00` (statusMask `0x02`, group `0xFF00`), and on NRC `0x12`/`0x11`/
+  `0x31` falls back to the alternate all-codes form `18 00 FF 00`; if both are
+  refused it reports *"DTC read unsupported in this format"* rather than
+  erroring the module out (the module still appears, present, with its
+  identity). The UDS DTC path is unchanged. New sim tests in
+  `autoscan_sim.rs` + unit tests in `autoscan`.
+- **Haldex Gen4 read now reuses one TP2.0 channel for the whole session**
+  (`opentune-drivetrain::haldex::gen4`, `opentune haldex gen4`). On-car the read
+  was flaky: group 1/126 read but identification, trouble codes and group 3/125
+  failed with *"TP2.0 setup rejected by 0x0A on 0x20A: no free resources"*. A VW
+  TP2.0 channel is torn down after any failed exchange, so a reader that just
+  moved on made the next operation silently re-set-up a channel the one-channel
+  Haldex refuses. The new `Gen4Reader` (mirroring the DSG `Dq250Reader`) opens
+  one channel/session and, on a session-loss symptom (`is_session_loss`),
+  restarts the session on the re-opened channel and retries once
+  (`Gen4Report.reestablished`) instead of churning a channel per operation. The
+  multi-frame identification reply also gets a longer timeout
+  (`Gen4ReadOptions::id_timeout_ms`, default 5000 ms, CLI `--id-timeout-ms`): it
+  timed out at 2000 ms on-car while group reads on the same channel answered.
+  Addressing is documented and pinned — TP2.0 logical `0x0A` (the working value,
+  unchanged) is a different layer from VCDS's "Address 22 — AWD" (KWP diagnostic
+  `0x22`, `gen4::VAG_DIAGNOSTIC_ADDRESS`, never on the wire). New
+  `tests/haldex_gen4_faults.rs`; see `docs/HALDEX.md`.
+- **ecudef corrections from on-car findings.** `bosch-edc16u34` now declares its
+  transport as **KWP2000 over VW TP2.0** (`protocol: vwtp20`, `diag_layer:
+  kwp2000`) instead of ISO-TP over CAN, which the OpenPort audit and on-car work
+  established is wrong for the EDC16U34; `tx_id`/`rx_id` now carry the TP2.0
+  logical address (engine `0x01`) and the core default answer id (`0x300`), as
+  the sibling TP2.0 definitions do. `bosch-edc17cp14` adds the Passat CC
+  hardware part number `03L907309N` to its recognised part list (it was "no
+  exact ecudefs match" on-car).
+- **TP2.0 / KWP refusals now name the NRC, not just its hex.** The K-line
+  startDiagnosticSession and StartCommunication refusals (`j2534-openport`)
+  and the extended-diagnostic-session refusal (`opentune-hub`) route the
+  negative-response code through `opentune-core::protocol::diag::nrc_name`, so
+  a refusal reads `serviceNotSupported (NRC 0x11)` instead of a bare
+  `NRC 0x11`. Message text only; behaviour is unchanged.
+- **VAG measuring-block formula `0x21` now uses the ratio rule `100*b/a` %**
+  (`opentune-core::protocol::vagmeas`). It previously used the product rule
+  `0.01*a*b`, which is wrong for the general case. Both GPL sources use the
+  ratio — `jazdw/vag-blocks` (GPL-3.0) and `domnulvlad/KLineKWP1281Lib`
+  (GPL-3.0) — and a discriminating real capture confirms it: Blafusel, ECU
+  `030-906-032E`, `a=133 b=133` reads **100%** (ratio), not 176.9% (product)
+  (<https://www.blafusel.de/obd/obd2_kw1281.html>). A zero guard returns
+  `100*b` when `a==0`. Where OpenHaldex-C6's Gen4 cells use `a=100` the ratio
+  and the old product coincide (`100*b/100 == 0.01*100*b`), so the Haldex Gen4
+  values are unchanged; no other formula byte is affected.
 
 ## [1.0.0-beta.1] - 2026-11-20
 

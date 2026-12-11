@@ -4,12 +4,34 @@
   "kind": "tcu",
   "maker": "Temic",
   "family": "DQ250 (02E)",
-  "vehicles": ["Golf V/VI", "Jetta", "Passat B6/CC", "Audi A3 8P", "TT 8J", "Seat Leon", "Skoda Octavia"],
+  "vehicles": [
+    "Golf V/VI",
+    "Jetta",
+    "Passat B6/CC",
+    "Audi A3 8P",
+    "TT 8J",
+    "Seat Leon",
+    "Skoda Octavia"
+  ],
   "validation": "real-image-tested",
-  "notes": "Controller view of the 02E mechatronic. Flash layout, maps and checksum live in the two ecudefs (one per software generation): temic-dq250-02e (PowerPC, dq250-02e checksum real-image-tested 78/78, 30 shift tables MEDIUM) and temic-dq250-02e-tricore (no checksum). Diagnostics: neither channel is confirmed for 02E; PQ-era workshop diagnostics commonly run KWP2000 over VW TP2.0. live[] carries one publicly-documented measuring-group meaning: group 019 cell 0 = transmission fluid (ATF) temperature, from the Ross-Tech VCDS wiki 02E page; `opentune dsg groups` labels that cell. Every other 02E group/cell stays unconfirmed - no licence-compatible public source documents the KWP 0x21 group/cell layout, and a plausible decoded value (e.g. a 14.5 V or a 0.8 A cell) is not proof of a label. Add more kwp_measuring_block entries here only with a public source for the meaning. See docs/DSG.md.",
-  "identify": {"part_numbers": ["02E300", "02E927"], "sw_numbers": [], "gearbox_codes": ["02E"]},
-  "ecudefs": ["temic-dq250-02e", "temic-dq250-02e-tricore"],
-  "units": ["temic-dq250-vag"],
+  "notes": "Controller view of the 02E mechatronic. Flash layout, maps and checksum live in the two ecudefs (one per software generation): temic-dq250-02e (PowerPC, dq250-02e checksum real-image-tested 78/78, 30 shift tables MEDIUM) and temic-dq250-02e-tricore (no checksum). Diagnostics: neither channel is confirmed for 02E; PQ-era workshop diagnostics commonly run KWP2000 over VW TP2.0. live[] carries the 02E KWP 0x21 measuring-block group/cell meanings documented in Skoda SSP 094 (Diagnosis of the automatic gearboxes 0AM and 02E, pp. 23-27): live operating values (groups 1,3,4,5,8,10,11,12,16,19,20), identification/counter/history blocks (54,64,80,109,140,141) and the two fault-environment snapshots (90-93/104/105/110 most-recent, 94-97/106/107/111 second-last). These are documentation-sourced facts re-expressed in our own words, not hardware-validated; the one real-capture anchor is group 019 cell 0 (fluid temperature), from the Ross-Tech VCDS wiki. The owner's 2026-11-30 sweep corroborates several SSP labels by decoded value (e.g. group 11 cell 1 = -600 Nm nominal K1 torque, group 80 cell 0 = ASCII identification string). Only rows the SSP actually prints are labelled: group 3 cells 2-3, group 5 cell 1, group 10 cells 0-2 and group 19 cells 1-2 only; groups 81/82/84 (group-level identification, no cell breakdown) and any K1/K2 slip or separate line-pressure field are deliberately NOT labelled - no public source documents them. Add more kwp_measuring_block entries only with a public source. A second, clearly-lower provenance tier ('community-02e', see sources[]) adds the groups SSP 094 does not break down (groups 2/6/7/9/13/14/15/17/18/41/65 and extra cells of 3/5/10/19), sourced from a community J743/DQ250-6Q table (verified against audi-sport.net post #67), VW SSP 308 (valve identities) and public vehicle logs - documentation/community-sourced, NOT hardware-captured, and separate from the SSP094 ('facts') and Ross-Tech anchors. Honesty flags carried on the cells: 006/007 cell 3 are the main-pressure valve CURRENT (A), not pressure and not N218; 015 is a raw count (do not clamp to 1023); 017 cell 2 Neutral conflicts with the J743 'vacant' and rests on one vehicle log (lowest confidence); 041 is a single logical id (no byte decode); 065 keeps the word 'correction'. See docs/DSG.md.",
+  "identify": {
+    "part_numbers": [
+      "02E300",
+      "02E927"
+    ],
+    "sw_numbers": [],
+    "gearbox_codes": [
+      "02E"
+    ]
+  },
+  "ecudefs": [
+    "temic-dq250-02e",
+    "temic-dq250-02e-tricore"
+  ],
+  "units": [
+    "temic-dq250-vag"
+  ],
   "diagnostics": [
     {
       "name": "kwp-isotp",
@@ -37,10 +59,1464 @@
   "buses": [],
   "live": [
     {
+      "name": "Brake light switch F",
+      "unit": "",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 1,
+        "cell": 0
+      },
+      "notes": "SSP 094 p23, MVB 1.1. Brake-light switch F state."
+    },
+    {
+      "name": "Brake light switch F47",
+      "unit": "",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 1,
+        "cell": 1
+      },
+      "notes": "SSP 094 p23, MVB 1.2. Second brake-light switch F47 state."
+    },
+    {
+      "name": "Selector lock solenoid (N110)",
+      "unit": "",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 1,
+        "cell": 2
+      },
+      "notes": "SSP 094 p23, MVB 1.3. Shift-lock electromagnet N110 state (driven from switch F)."
+    },
+    {
+      "name": "Vehicle speed",
+      "unit": "km/h",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 1,
+        "cell": 3
+      },
+      "notes": "SSP 094 p23, MVB 1.4."
+    },
+    {
+      "name": "Steering-wheel tiptronic upshift request",
+      "unit": "",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 3,
+        "cell": 2
+      },
+      "notes": "SSP 094 p23, MVB 3.3. Tiptronic up (+) paddle/rocker request. SSP documents only cells 3-4 of group 3."
+    },
+    {
+      "name": "Steering-wheel tiptronic downshift request",
+      "unit": "",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 3,
+        "cell": 3
+      },
+      "notes": "SSP 094 p23, MVB 3.4. Tiptronic down (-) request. SSP documents only cells 3-4 of group 3."
+    },
+    {
+      "name": "Selector lever position",
+      "unit": "",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 4,
+        "cell": 0
+      },
+      "notes": "SSP 094 p23, MVB 4.1. Codes P,R,N,D,S,TT,PL,MI,RS,ER."
+    },
+    {
+      "name": "Driving direction (G251)",
+      "unit": "",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 4,
+        "cell": 1
+      },
+      "notes": "SSP 094 p23, MVB 4.2. Direction of travel; TCU derives speed/direction from G195/G196."
+    },
+    {
+      "name": "Output speed 1 (G195)",
+      "unit": "rpm",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 4,
+        "cell": 2
+      },
+      "notes": "SSP 094 p23, MVB 4.3. Gearbox output-speed sender 1."
+    },
+    {
+      "name": "Output speed 2 (G196)",
+      "unit": "rpm",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 4,
+        "cell": 3
+      },
+      "notes": "SSP 094 p23, MVB 4.4. Gearbox output-speed sender 2."
+    },
+    {
+      "name": "Starter enable",
+      "unit": "",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 5,
+        "cell": 1
+      },
+      "notes": "SSP 094 p24, MVB 5.2. Start-up enabled/disabled (terminal 50; only in P or N). SSP documents only cell 2 of group 5; the supply-voltage cells seen in the owner's capture are not documented here and stay unconfirmed."
+    },
+    {
+      "name": "Gearbox input speed (G182)",
+      "unit": "rpm",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 8,
+        "cell": 0
+      },
+      "notes": "SSP 094 p24, MVB 8.1. Turbine/input speed sender G182."
+    },
+    {
+      "name": "Input shaft 1 speed, speeds block (G501)",
+      "unit": "rpm",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 8,
+        "cell": 1
+      },
+      "notes": "SSP 094 p24, MVB 8.2. Dual-clutch shaft 1 speed (also in group 11)."
+    },
+    {
+      "name": "Input shaft 2 speed, speeds block (G502)",
+      "unit": "rpm",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 8,
+        "cell": 2
+      },
+      "notes": "SSP 094 p24, MVB 8.3. Dual-clutch shaft 2 speed (also in group 12)."
+    },
+    {
+      "name": "Gearbox output speed, speeds block (G195)",
+      "unit": "rpm",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 8,
+        "cell": 3
+      },
+      "notes": "SSP 094 p24, MVB 8.4. SSP prints this cell as 'gearbox input speed (G195)', but G195 is the gearbox OUTPUT-speed sender (SSP p23 MVB 4.3) and ATSG/community channel lists read it as output; labelled here as output speed."
+    },
+    {
+      "name": "Accelerator pedal position",
+      "unit": "%",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 10,
+        "cell": 0
+      },
+      "notes": "SSP 094 p24, MVB 10.1."
+    },
+    {
+      "name": "Kickdown switch",
+      "unit": "",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 10,
+        "cell": 1
+      },
+      "notes": "SSP 094 p24, MVB 10.2. Closed/open."
+    },
+    {
+      "name": "Engine torque",
+      "unit": "Nm",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 10,
+        "cell": 2
+      },
+      "notes": "SSP 094 p24, MVB 10.3. SSP documents only cells 1-3 of group 10."
+    },
+    {
+      "name": "Input shaft 1 speed, clutch K1 block (G501)",
+      "unit": "rpm",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 11,
+        "cell": 0
+      },
+      "notes": "SSP 094 p24, MVB 11.1, range 0..8160 rpm."
+    },
+    {
+      "name": "Nominal torque of clutch K1",
+      "unit": "Nm",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 11,
+        "cell": 1
+      },
+      "notes": "SSP 094 p24, MVB 11.2, range -600..600 Nm. Requested/target K1 torque. Consistent with the owner's 2026-11-30 group-11 capture (cell 1 decodes to -600 Nm)."
+    },
+    {
+      "name": "Clutch valve 1 current (N215)",
+      "unit": "A",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 11,
+        "cell": 2
+      },
+      "notes": "SSP 094 p24, MVB 11.3, range 0..1.53 A. Pressure-regulator valve 1."
+    },
+    {
+      "name": "Actual clutch 1 pressure (G193)",
+      "unit": "bar",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 11,
+        "cell": 3
+      },
+      "notes": "SSP 094 p24, MVB 11.4, range -327.68..327.67 bar. Hydraulic pressure sender 1."
+    },
+    {
+      "name": "Input shaft 2 speed, clutch K2 block (G502)",
+      "unit": "rpm",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 12,
+        "cell": 0
+      },
+      "notes": "SSP 094 p24, MVB 12.1, range 0..8160 rpm."
+    },
+    {
+      "name": "Nominal torque of clutch K2",
+      "unit": "Nm",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 12,
+        "cell": 1
+      },
+      "notes": "SSP 094 p24, MVB 12.2, range -600..600 Nm. Requested/target K2 torque."
+    },
+    {
+      "name": "Clutch valve 2 current (N216)",
+      "unit": "A",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 12,
+        "cell": 2
+      },
+      "notes": "SSP 094 p24, MVB 12.3, range 0..1.53 A. Pressure-regulator valve 2."
+    },
+    {
+      "name": "Actual clutch 2 pressure (G194)",
+      "unit": "bar",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 12,
+        "cell": 3
+      },
+      "notes": "SSP 094 p24, MVB 12.4, range -327.68..327.67 bar (max ~10 bar). Hydraulic pressure sender 2."
+    },
+    {
+      "name": "Adjuster path, gears 1-3 (G487)",
+      "unit": "mm",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 16,
+        "cell": 0
+      },
+      "notes": "SSP 094 p25, MVB 16.1. Selector-fork travel; ~8 mm = correctly set."
+    },
+    {
+      "name": "Adjuster path, gears 2-4 (G488)",
+      "unit": "mm",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 16,
+        "cell": 1
+      },
+      "notes": "SSP 094 p25, MVB 16.2. ~8 mm = correctly set."
+    },
+    {
+      "name": "Adjuster path, gears 5-N (G489)",
+      "unit": "mm",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 16,
+        "cell": 2
+      },
+      "notes": "SSP 094 p25, MVB 16.3. ~8 mm = correctly set."
+    },
+    {
+      "name": "Adjuster path, gears 6-R (G490)",
+      "unit": "mm",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 16,
+        "cell": 3
+      },
+      "notes": "SSP 094 p25, MVB 16.4. ~8 mm = correctly set."
+    },
+    {
       "name": "Transmission fluid temperature",
       "unit": "°C",
-      "source": {"kind": "kwp_measuring_block", "group": 19, "cell": 0},
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 19,
+        "cell": 0
+      },
       "notes": "ATF / hydraulic oil temperature. Public source: Ross-Tech VCDS wiki, 6-Speed DSG (02E) page, which names 'Fluid Temperature 30...100 degC, see Measuring Blocks, Group 019' (field 1 of the classic KWP measuring block). Meaning only, re-expressed; no proprietary label file was used. Confidence: the group/field assignment is documented, but the cell formula is not cross-checked against a real 02E capture - group 019 was not in the owner's 2026-11-30 sweep, which truncated at group 13. Scan tools read this field with the shared VAG temperature formula (unit degC)."
+    },
+    {
+      "name": "Control unit temperature (G510)",
+      "unit": "°C",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 19,
+        "cell": 1
+      },
+      "notes": "SSP 094 p25, MVB 19.2. TCU internal temperature; mainly validates G93."
+    },
+    {
+      "name": "Multi-plate clutch oil temperature (G509)",
+      "unit": "°C",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 19,
+        "cell": 2
+      },
+      "notes": "SSP 094 p25, MVB 19.3. Clutch oil-temp sender G509; from MY2013 G509 is absent and the value is modelled. SSP documents only cells 1-3 of group 19; cell 0 (fluid temp) is the Ross-Tech-sourced entry."
+    },
+    {
+      "name": "Desired gear",
+      "unit": "",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 20,
+        "cell": 0
+      },
+      "notes": "SSP 094 p25, MVB 20.1."
+    },
+    {
+      "name": "Currently engaged gear",
+      "unit": "",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 20,
+        "cell": 1
+      },
+      "notes": "SSP 094 p25, MVB 20.2."
+    },
+    {
+      "name": "Engaged gear shown in instrument cluster",
+      "unit": "",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 20,
+        "cell": 2
+      },
+      "notes": "SSP 094 p25, MVB 20.3."
+    },
+    {
+      "name": "Mechatronics identification",
+      "unit": "",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 54,
+        "cell": 0
+      },
+      "notes": "SSP 094 p25, MVB 54.1. Mechatronics ID; encodes manufacturing year+calendar week (e.g. H07 = 2007 week 07), used by TPI 2022347."
+    },
+    {
+      "name": "Oil-temperature overtemp events (170 °C)",
+      "unit": "",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 64,
+        "cell": 0
+      },
+      "notes": "SSP 094 p25, MVB 64.1. Count of times clutch oil temp (G509) reached the 170 °C disengage threshold. Unit is a count of events."
+    },
+    {
+      "name": "Oil-temperature warnings (160 °C)",
+      "unit": "",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 64,
+        "cell": 1
+      },
+      "notes": "SSP 094 p25, MVB 64.2. Count of 160 °C warning-jerk events. Unit is a count of events."
+    },
+    {
+      "name": "Control unit identification",
+      "unit": "",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 80,
+        "cell": 0
+      },
+      "notes": "SSP 094 p25, MVB 80 (control-unit identification; the SSP prints groups 80-82/84 group-level with no cell breakdown). Cell 0 is an ASCII identification/version string, as in the owner's 2026-11-30 group-80 capture ('TFK-030 ...'); only this first field is labelled."
+    },
+    {
+      "name": "Fault ID (last fault)",
+      "unit": "",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 90,
+        "cell": 0
+      },
+      "notes": "SSP 094 p26. Fault identifier (code). Environmental snapshot stored at the most-recent fault (not a live value)."
+    },
+    {
+      "name": "Clutch indication (last fault)",
+      "unit": "",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 90,
+        "cell": 1
+      },
+      "notes": "SSP 094 p26. Clutch status code. Environmental snapshot stored at the most-recent fault (not a live value)."
+    },
+    {
+      "name": "Accelerator pedal position (last fault)",
+      "unit": "%",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 90,
+        "cell": 2
+      },
+      "notes": "SSP 094 p26. Environmental snapshot stored at the most-recent fault (not a live value)."
+    },
+    {
+      "name": "Selector lever position (last fault)",
+      "unit": "",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 90,
+        "cell": 3
+      },
+      "notes": "SSP 094 p26. Code. Environmental snapshot stored at the most-recent fault (not a live value)."
+    },
+    {
+      "name": "Gearbox input speed G182 (last fault)",
+      "unit": "rpm",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 91,
+        "cell": 0
+      },
+      "notes": "SSP 094 p26. Environmental snapshot stored at the most-recent fault (not a live value)."
+    },
+    {
+      "name": "Input shaft 1 speed G501 (last fault)",
+      "unit": "rpm",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 91,
+        "cell": 1
+      },
+      "notes": "SSP 094 p26. Environmental snapshot stored at the most-recent fault (not a live value)."
+    },
+    {
+      "name": "Input shaft 2 speed G502 (last fault)",
+      "unit": "rpm",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 91,
+        "cell": 2
+      },
+      "notes": "SSP 094 p26. Environmental snapshot stored at the most-recent fault (not a live value)."
+    },
+    {
+      "name": "Gearbox output speed G195/G196 (last fault)",
+      "unit": "rpm",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 91,
+        "cell": 3
+      },
+      "notes": "SSP 094 p26. Environmental snapshot stored at the most-recent fault (not a live value)."
+    },
+    {
+      "name": "Gear actuator 1-3 (last fault)",
+      "unit": "",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 92,
+        "cell": 0
+      },
+      "notes": "SSP 094 p26. Raw actuator reading; SSP gives no unit. Environmental snapshot stored at the most-recent fault (not a live value)."
+    },
+    {
+      "name": "Gear actuator 2-4 (last fault)",
+      "unit": "",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 92,
+        "cell": 1
+      },
+      "notes": "SSP 094 p26. Raw actuator reading; SSP gives no unit. Environmental snapshot stored at the most-recent fault (not a live value)."
+    },
+    {
+      "name": "Gear actuator 5-N (last fault)",
+      "unit": "",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 92,
+        "cell": 2
+      },
+      "notes": "SSP 094 p26. Raw actuator reading; SSP gives no unit. Environmental snapshot stored at the most-recent fault (not a live value)."
+    },
+    {
+      "name": "Gear actuator 6-R (last fault)",
+      "unit": "",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 92,
+        "cell": 3
+      },
+      "notes": "SSP 094 p26. Raw actuator reading; SSP gives no unit. Environmental snapshot stored at the most-recent fault (not a live value)."
+    },
+    {
+      "name": "Clutch valve 1 current N215 (last fault)",
+      "unit": "A",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 93,
+        "cell": 0
+      },
+      "notes": "SSP 094 p26. Environmental snapshot stored at the most-recent fault (not a live value)."
+    },
+    {
+      "name": "Clutch valve 2 current N216 (last fault)",
+      "unit": "A",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 93,
+        "cell": 1
+      },
+      "notes": "SSP 094 p26. Environmental snapshot stored at the most-recent fault (not a live value)."
+    },
+    {
+      "name": "Main-pressure valve current N217 (last fault)",
+      "unit": "A",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 93,
+        "cell": 2
+      },
+      "notes": "SSP 094 p26. Main-pressure regulator valve 3. Environmental snapshot stored at the most-recent fault (not a live value)."
+    },
+    {
+      "name": "Control unit temperature G510 (last fault)",
+      "unit": "°C",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 93,
+        "cell": 3
+      },
+      "notes": "SSP 094 p26. Environmental snapshot stored at the most-recent fault (not a live value)."
+    },
+    {
+      "name": "Fault ID (2nd-last fault)",
+      "unit": "",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 94,
+        "cell": 0
+      },
+      "notes": "SSP 094 p26. Fault identifier (code). Environmental snapshot stored at the second-most-recent fault (not a live value)."
+    },
+    {
+      "name": "Clutch indication (2nd-last fault)",
+      "unit": "",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 94,
+        "cell": 1
+      },
+      "notes": "SSP 094 p26. Clutch status code. Environmental snapshot stored at the second-most-recent fault (not a live value)."
+    },
+    {
+      "name": "Accelerator pedal position (2nd-last fault)",
+      "unit": "%",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 94,
+        "cell": 2
+      },
+      "notes": "SSP 094 p26. Environmental snapshot stored at the second-most-recent fault (not a live value)."
+    },
+    {
+      "name": "Selector lever position (2nd-last fault)",
+      "unit": "",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 94,
+        "cell": 3
+      },
+      "notes": "SSP 094 p26. Code. Environmental snapshot stored at the second-most-recent fault (not a live value)."
+    },
+    {
+      "name": "Gearbox input speed G182 (2nd-last fault)",
+      "unit": "rpm",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 95,
+        "cell": 0
+      },
+      "notes": "SSP 094 p26. Environmental snapshot stored at the second-most-recent fault (not a live value)."
+    },
+    {
+      "name": "Input shaft 1 speed G501 (2nd-last fault)",
+      "unit": "rpm",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 95,
+        "cell": 1
+      },
+      "notes": "SSP 094 p26. Environmental snapshot stored at the second-most-recent fault (not a live value)."
+    },
+    {
+      "name": "Input shaft 2 speed G502 (2nd-last fault)",
+      "unit": "rpm",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 95,
+        "cell": 2
+      },
+      "notes": "SSP 094 p26. Environmental snapshot stored at the second-most-recent fault (not a live value)."
+    },
+    {
+      "name": "Gearbox output speed G195/G196 (2nd-last fault)",
+      "unit": "rpm",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 95,
+        "cell": 3
+      },
+      "notes": "SSP 094 p26. Environmental snapshot stored at the second-most-recent fault (not a live value)."
+    },
+    {
+      "name": "Gear actuator 1-3 (2nd-last fault)",
+      "unit": "",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 96,
+        "cell": 0
+      },
+      "notes": "SSP 094 p26. Raw actuator reading; SSP gives no unit. Environmental snapshot stored at the second-most-recent fault (not a live value)."
+    },
+    {
+      "name": "Gear actuator 2-4 (2nd-last fault)",
+      "unit": "",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 96,
+        "cell": 1
+      },
+      "notes": "SSP 094 p26. Raw actuator reading; SSP gives no unit. Environmental snapshot stored at the second-most-recent fault (not a live value)."
+    },
+    {
+      "name": "Gear actuator 5-N (2nd-last fault)",
+      "unit": "",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 96,
+        "cell": 2
+      },
+      "notes": "SSP 094 p26. Raw actuator reading; SSP gives no unit. Environmental snapshot stored at the second-most-recent fault (not a live value)."
+    },
+    {
+      "name": "Gear actuator 6-R (2nd-last fault)",
+      "unit": "",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 96,
+        "cell": 3
+      },
+      "notes": "SSP 094 p26. Raw actuator reading; SSP gives no unit. Environmental snapshot stored at the second-most-recent fault (not a live value)."
+    },
+    {
+      "name": "Clutch valve 1 current N215 (2nd-last fault)",
+      "unit": "A",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 97,
+        "cell": 0
+      },
+      "notes": "SSP 094 p26. Environmental snapshot stored at the second-most-recent fault (not a live value)."
+    },
+    {
+      "name": "Clutch valve 2 current N216 (2nd-last fault)",
+      "unit": "A",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 97,
+        "cell": 1
+      },
+      "notes": "SSP 094 p26. Environmental snapshot stored at the second-most-recent fault (not a live value)."
+    },
+    {
+      "name": "Main-pressure valve current N217 (2nd-last fault)",
+      "unit": "A",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 97,
+        "cell": 2
+      },
+      "notes": "SSP 094 p26. Main-pressure regulator valve 3. Environmental snapshot stored at the second-most-recent fault (not a live value)."
+    },
+    {
+      "name": "Control unit temperature G510 (2nd-last fault)",
+      "unit": "°C",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 97,
+        "cell": 3
+      },
+      "notes": "SSP 094 p26. Environmental snapshot stored at the second-most-recent fault (not a live value)."
+    },
+    {
+      "name": "Gear-actuation special conditions (last fault)",
+      "unit": "",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 104,
+        "cell": 0
+      },
+      "notes": "SSP 094 p26. Hex status word; bit meanings undocumented. Environmental snapshot stored at the most-recent fault (not a live value)."
+    },
+    {
+      "name": "Gear-actuation different gears (last fault)",
+      "unit": "",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 104,
+        "cell": 1
+      },
+      "notes": "SSP 094 p26. Hex word; bit meanings undocumented. Environmental snapshot stored at the most-recent fault (not a live value)."
+    },
+    {
+      "name": "Battery voltage (last fault)",
+      "unit": "V",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 104,
+        "cell": 2
+      },
+      "notes": "SSP 094 p26. Environmental snapshot stored at the most-recent fault (not a live value)."
+    },
+    {
+      "name": "Engine torque (last fault)",
+      "unit": "Nm",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 104,
+        "cell": 3
+      },
+      "notes": "SSP 094 p26. Environmental snapshot stored at the most-recent fault (not a live value)."
+    },
+    {
+      "name": "Clutch K1 pressure (last fault)",
+      "unit": "bar",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 105,
+        "cell": 0
+      },
+      "notes": "SSP 094 p26. Environmental snapshot stored at the most-recent fault (not a live value)."
+    },
+    {
+      "name": "K1 adaptation lower-point current (last fault)",
+      "unit": "A",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 105,
+        "cell": 1
+      },
+      "notes": "SSP 094 p26. Environmental snapshot stored at the most-recent fault (not a live value)."
+    },
+    {
+      "name": "Clutch K2 pressure (last fault)",
+      "unit": "bar",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 105,
+        "cell": 2
+      },
+      "notes": "SSP 094 p26. Environmental snapshot stored at the most-recent fault (not a live value)."
+    },
+    {
+      "name": "K2 adaptation lower-point current (last fault)",
+      "unit": "A",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 105,
+        "cell": 3
+      },
+      "notes": "SSP 094 p26. Environmental snapshot stored at the most-recent fault (not a live value)."
+    },
+    {
+      "name": "Gear-actuation special conditions (2nd-last fault)",
+      "unit": "",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 106,
+        "cell": 0
+      },
+      "notes": "SSP 094 p26. Hex status word; bit meanings undocumented. Environmental snapshot stored at the second-most-recent fault (not a live value)."
+    },
+    {
+      "name": "Gear-actuation different gears (2nd-last fault)",
+      "unit": "",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 106,
+        "cell": 1
+      },
+      "notes": "SSP 094 p26. Hex word; bit meanings undocumented. Environmental snapshot stored at the second-most-recent fault (not a live value)."
+    },
+    {
+      "name": "Battery voltage (2nd-last fault)",
+      "unit": "V",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 106,
+        "cell": 2
+      },
+      "notes": "SSP 094 p26. Environmental snapshot stored at the second-most-recent fault (not a live value)."
+    },
+    {
+      "name": "Engine torque (2nd-last fault)",
+      "unit": "Nm",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 106,
+        "cell": 3
+      },
+      "notes": "SSP 094 p26. Environmental snapshot stored at the second-most-recent fault (not a live value)."
+    },
+    {
+      "name": "Clutch K1 pressure (2nd-last fault)",
+      "unit": "bar",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 107,
+        "cell": 0
+      },
+      "notes": "SSP 094 p26. Environmental snapshot stored at the second-most-recent fault (not a live value)."
+    },
+    {
+      "name": "K1 adaptation lower-point current (2nd-last fault)",
+      "unit": "A",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 107,
+        "cell": 1
+      },
+      "notes": "SSP 094 p26. Environmental snapshot stored at the second-most-recent fault (not a live value)."
+    },
+    {
+      "name": "Clutch K2 pressure (2nd-last fault)",
+      "unit": "bar",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 107,
+        "cell": 2
+      },
+      "notes": "SSP 094 p26. Environmental snapshot stored at the second-most-recent fault (not a live value)."
+    },
+    {
+      "name": "K2 adaptation lower-point current (2nd-last fault)",
+      "unit": "A",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 107,
+        "cell": 3
+      },
+      "notes": "SSP 094 p26. Environmental snapshot stored at the second-most-recent fault (not a live value)."
+    },
+    {
+      "name": "Total distance recorded",
+      "unit": "km",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 109,
+        "cell": 0
+      },
+      "notes": "SSP 094 p25, MVB 109.1. Total mileage logged by the TCU."
+    },
+    {
+      "name": "Mileage (last fault)",
+      "unit": "km",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 110,
+        "cell": 0
+      },
+      "notes": "SSP 094 p26. Environmental snapshot stored at the most-recent fault (not a live value)."
+    },
+    {
+      "name": "Mileage (2nd-last fault)",
+      "unit": "km",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 111,
+        "cell": 0
+      },
+      "notes": "SSP 094 p26. Environmental snapshot stored at the second-most-recent fault (not a live value)."
+    },
+    {
+      "name": "Oil-temperature time <90 °C",
+      "unit": "",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 140,
+        "cell": 0
+      },
+      "notes": "SSP 094 p25, MVB 140.1. Accumulated time with gearbox-oil temp <90 °C. SSP states these blocks record time intervals but does not give the unit (commonly hours); unit left unstated."
+    },
+    {
+      "name": "Oil-temperature time 90-110 °C",
+      "unit": "",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 140,
+        "cell": 1
+      },
+      "notes": "SSP 094 p25, MVB 140.2. >=90 °C - <110 °C. Time interval; SSP does not state the unit."
+    },
+    {
+      "name": "Oil-temperature time 110-120 °C",
+      "unit": "",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 140,
+        "cell": 2
+      },
+      "notes": "SSP 094 p25, MVB 140.3. >=110 °C - <120 °C. Time interval; SSP does not state the unit."
+    },
+    {
+      "name": "Oil-temperature time 120-130 °C",
+      "unit": "",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 140,
+        "cell": 3
+      },
+      "notes": "SSP 094 p25, MVB 140.4. >=120 °C - <130 °C. Time interval; SSP does not state the unit."
+    },
+    {
+      "name": "Oil-temperature time 130-140 °C",
+      "unit": "",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 141,
+        "cell": 0
+      },
+      "notes": "SSP 094 p25, MVB 141.1. >=130 °C - <140 °C. Time interval; SSP does not state the unit."
+    },
+    {
+      "name": "Oil-temperature time >=140 °C",
+      "unit": "",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 141,
+        "cell": 1
+      },
+      "notes": "SSP 094 p25, MVB 141.2. >=140 °C. Time interval; SSP does not state the unit."
+    },
+    {
+      "name": "Maximum oil temperature reached",
+      "unit": "°C",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 141,
+        "cell": 2
+      },
+      "notes": "SSP 094 p25, MVB 141.3. Highest gearbox-oil temperature recorded."
+    },
+    {
+      "name": "Selector lever position (group 2)",
+      "unit": "",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 2,
+        "cell": 0
+      },
+      "notes": "community-02e tier (J743/DQ250-6Q community table; lower provenance than SSP 094). J743 MVB 2.1. Selector-lever position state (P,R,N,D,S,TT,PL,MI,RS,ER). State, no unit."
+    },
+    {
+      "name": "Plausibility-checked selector position (group 2)",
+      "unit": "",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 2,
+        "cell": 1
+      },
+      "notes": "community-02e tier (J743/DQ250-6Q community table; lower provenance than SSP 094). J743 MVB 2.2. Selector position after the TCU plausibility check. State."
+    },
+    {
+      "name": "Selector-lever fault flag (group 2)",
+      "unit": "",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 2,
+        "cell": 2
+      },
+      "notes": "community-02e tier (J743/DQ250-6Q community table; lower provenance than SSP 094). J743 MVB 2.3. Selector-lever error byte: 0 = inactive, 1 = active."
+    },
+    {
+      "name": "Engaged gear/drive range (group 2)",
+      "unit": "",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 2,
+        "cell": 3
+      },
+      "notes": "community-02e tier (J743/DQ250-6Q community table; lower provenance than SSP 094). J743 MVB 2.4. Engaged gear or drive range (P/R/N/D, or tiptronic 1-6). State."
+    },
+    {
+      "name": "Selector lever position (group 3)",
+      "unit": "",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 3,
+        "cell": 0
+      },
+      "notes": "community-02e tier (J743/DQ250-6Q community table; lower provenance than SSP 094). J743 MVB 3.1. Selector-lever position state. Adds to the SSP094-labelled cells 2-3 (tiptronic up/down)."
+    },
+    {
+      "name": "Plausibility-checked selector position (group 3)",
+      "unit": "",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 3,
+        "cell": 1
+      },
+      "notes": "community-02e tier (J743/DQ250-6Q community table; lower provenance than SSP 094). J743 MVB 3.2. Selector position after plausibility check. State."
+    },
+    {
+      "name": "Selector lever position (group 5)",
+      "unit": "",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 5,
+        "cell": 0
+      },
+      "notes": "community-02e tier (J743/DQ250-6Q community table; lower provenance than SSP 094). J743 MVB 5.1. Selector-lever position state."
+    },
+    {
+      "name": "Supply voltage 1 (group 5)",
+      "unit": "V",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 5,
+        "cell": 2
+      },
+      "notes": "community-02e tier (J743/DQ250-6Q community table; lower provenance than SSP 094). J743 MVB 5.3. Supply voltage, 0-25.5 V. No terminal assignment given by the source."
+    },
+    {
+      "name": "Supply voltage 2 (group 5)",
+      "unit": "V",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 5,
+        "cell": 3
+      },
+      "notes": "community-02e tier (J743/DQ250-6Q community table; lower provenance than SSP 094). J743 MVB 5.4. Supply voltage, 0-25.5 V. No terminal assignment given by the source."
+    },
+    {
+      "name": "Selector lever position (group 6)",
+      "unit": "",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 6,
+        "cell": 0
+      },
+      "notes": "community-02e tier (J743/DQ250-6Q community table; lower provenance than SSP 094). J743 MVB 6.1. Selector-lever position state."
+    },
+    {
+      "name": "Clutch valve 1 current N215 (group 6)",
+      "unit": "A",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 6,
+        "cell": 1
+      },
+      "notes": "community-02e tier (J743/DQ250-6Q community table; lower provenance than SSP 094). J743 MVB 6.2. Clutch-pressure regulator valve 1 current, 0-1.53 A. Valve identity N215 from VW SSP 308."
+    },
+    {
+      "name": "Safety valve 1 duty N233 (group 6)",
+      "unit": "%",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 6,
+        "cell": 2
+      },
+      "notes": "community-02e tier (J743/DQ250-6Q community table; lower provenance than SSP 094). J743 MVB 6.3. Safety valve 1 duty cycle, 0-100%. Valve identity N233 from VW SSP 308."
+    },
+    {
+      "name": "Main-pressure valve current N217 (group 6)",
+      "unit": "A",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 6,
+        "cell": 3
+      },
+      "notes": "community-02e tier (J743/DQ250-6Q community table; lower provenance than SSP 094). J743 MVB 6.4. Main-pressure regulator valve CURRENT, 0-1.53 A. HONESTY: this is a valve current in amperes, NOT a pressure and NOT N218 (N218 = clutch cooling). Valve identity N217 from VW SSP 308."
+    },
+    {
+      "name": "Selector lever position (group 7)",
+      "unit": "",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 7,
+        "cell": 0
+      },
+      "notes": "community-02e tier (J743/DQ250-6Q community table; lower provenance than SSP 094). J743 MVB 7.1. Selector-lever position state."
+    },
+    {
+      "name": "Clutch valve 2 current N216 (group 7)",
+      "unit": "A",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 7,
+        "cell": 1
+      },
+      "notes": "community-02e tier (J743/DQ250-6Q community table; lower provenance than SSP 094). J743 MVB 7.2. Clutch-pressure regulator valve 2 current, 0-1.53 A. Valve identity N216 from VW SSP 308."
+    },
+    {
+      "name": "Safety valve 2 duty N371 (group 7)",
+      "unit": "%",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 7,
+        "cell": 2
+      },
+      "notes": "community-02e tier (J743/DQ250-6Q community table; lower provenance than SSP 094). J743 MVB 7.3. Safety valve 2 duty cycle, 0-100%. Valve identity N371 from VW SSP 308."
+    },
+    {
+      "name": "Main-pressure valve current N217 (group 7)",
+      "unit": "A",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 7,
+        "cell": 3
+      },
+      "notes": "community-02e tier (J743/DQ250-6Q community table; lower provenance than SSP 094). J743 MVB 7.4. Main-pressure regulator valve CURRENT, 0-1.53 A. HONESTY: valve current in amperes, NOT a pressure and NOT N218. Valve identity N217 from VW SSP 308."
+    },
+    {
+      "name": "Engine speed (group 9)",
+      "unit": "rpm",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 9,
+        "cell": 0
+      },
+      "notes": "community-02e tier (J743/DQ250-6Q community table; lower provenance than SSP 094). J743 MVB 9.1. Engine speed, 0-8160 rpm."
+    },
+    {
+      "name": "Gearbox input speed (group 9)",
+      "unit": "rpm",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 9,
+        "cell": 1
+      },
+      "notes": "community-02e tier (J743/DQ250-6Q community table; lower provenance than SSP 094). J743 MVB 9.2. Gearbox input speed, 0-8160 rpm."
+    },
+    {
+      "name": "Gearbox output speed (group 9)",
+      "unit": "rpm",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 9,
+        "cell": 2
+      },
+      "notes": "community-02e tier (J743/DQ250-6Q community table; lower provenance than SSP 094). J743 MVB 9.3. Gearbox output speed, 0-4080 rpm."
+    },
+    {
+      "name": "Gearbox output speed via CAN (group 9)",
+      "unit": "rpm",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 9,
+        "cell": 3
+      },
+      "notes": "community-02e tier (J743/DQ250-6Q community table; lower provenance than SSP 094). J743 MVB 9.4. Gearbox output speed read over CAN, 0-4080 rpm."
+    },
+    {
+      "name": "Engine loss torque",
+      "unit": "Nm",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 10,
+        "cell": 3
+      },
+      "notes": "community-02e tier (J743/DQ250-6Q community table; lower provenance than SSP 094). J743 MVB 10.4. Engine loss (friction/drag) torque, -50..205 Nm. Adds to the SSP094-labelled cells 0-2 of group 10."
+    },
+    {
+      "name": "Clutch valve 1 current setpoint N215 (group 13)",
+      "unit": "A",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 13,
+        "cell": 0
+      },
+      "notes": "community-02e tier (J743/DQ250-6Q community table; lower provenance than SSP 094). J743 MVB 13.1. Specified (setpoint) current for clutch valve 1, 0-1.53 A. Valve identity N215 from VW SSP 308."
+    },
+    {
+      "name": "Safety valve 1 duty N233 (group 13)",
+      "unit": "%",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 13,
+        "cell": 1
+      },
+      "notes": "community-02e tier (J743/DQ250-6Q community table; lower provenance than SSP 094). J743 MVB 13.2. Safety valve 1 duty cycle, 0-100%. Valve identity N233 from VW SSP 308."
+    },
+    {
+      "name": "Gear-actuator valve 1 duty N88 (group 13)",
+      "unit": "%",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 13,
+        "cell": 2
+      },
+      "notes": "community-02e tier (J743/DQ250-6Q community table; lower provenance than SSP 094). J743 MVB 13.3. Gear-actuator (shift) valve 1 duty cycle, 0-100%. The 02E shift solenoids are N88-N91 (VW SSP 308); the valve-number-to-position mapping (here N88) is inferred, not vehicle-verified."
+    },
+    {
+      "name": "Gear-actuator valve 2 duty N89 (group 13)",
+      "unit": "%",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 13,
+        "cell": 3
+      },
+      "notes": "community-02e tier (J743/DQ250-6Q community table; lower provenance than SSP 094). J743 MVB 13.4. Gear-actuator (shift) valve 2 duty cycle, 0-100%. N-number mapping (N89) inferred from VW SSP 308, not vehicle-verified."
+    },
+    {
+      "name": "Clutch valve 2 current setpoint N216 (group 14)",
+      "unit": "A",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 14,
+        "cell": 0
+      },
+      "notes": "community-02e tier (J743/DQ250-6Q community table; lower provenance than SSP 094). J743 MVB 14.1. Specified (setpoint) current for clutch valve 2, 0-1.53 A. Valve identity N216 from VW SSP 308."
+    },
+    {
+      "name": "Safety valve 2 duty N371 (group 14)",
+      "unit": "%",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 14,
+        "cell": 1
+      },
+      "notes": "community-02e tier (J743/DQ250-6Q community table; lower provenance than SSP 094). J743 MVB 14.2. Safety valve 2 duty cycle, 0-100%. Valve identity N371 from VW SSP 308."
+    },
+    {
+      "name": "Gear-actuator valve 3 duty N90 (group 14)",
+      "unit": "%",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 14,
+        "cell": 2
+      },
+      "notes": "community-02e tier (J743/DQ250-6Q community table; lower provenance than SSP 094). J743 MVB 14.3. Gear-actuator (shift) valve 3 duty cycle, 0-100%. N-number mapping (N90) inferred from VW SSP 308, not vehicle-verified."
+    },
+    {
+      "name": "Gear-actuator valve 4 duty N91 (group 14)",
+      "unit": "%",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 14,
+        "cell": 3
+      },
+      "notes": "community-02e tier (J743/DQ250-6Q community table; lower provenance than SSP 094). J743 MVB 14.4. Gear-actuator (shift) valve 4 duty cycle, 0-100%. N-number mapping (N91) inferred from VW SSP 308, not vehicle-verified."
+    },
+    {
+      "name": "Gear-actuator travel 1/3 (group 15)",
+      "unit": "",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 15,
+        "cell": 0
+      },
+      "notes": "community-02e tier (J743/DQ250-6Q community table; lower provenance than SSP 094). J743 MVB 15.1. Selector-fork / gear-actuator travel for the 1/3 shaft, raw count. The source prints 0-1023 nominal but DO NOT clamp: a public vehicle readout exceeded 1023. The scaled-mm counterpart is group 16."
+    },
+    {
+      "name": "Gear-actuator travel 2/4 (group 15)",
+      "unit": "",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 15,
+        "cell": 1
+      },
+      "notes": "community-02e tier (J743/DQ250-6Q community table; lower provenance than SSP 094). J743 MVB 15.2. Gear-actuator travel for the 2/4 shaft, raw count (0-1023 nominal, do not clamp)."
+    },
+    {
+      "name": "Gear-actuator travel 5/N (group 15)",
+      "unit": "",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 15,
+        "cell": 2
+      },
+      "notes": "community-02e tier (J743/DQ250-6Q community table; lower provenance than SSP 094). J743 MVB 15.3. Gear-actuator travel for the 5/N shaft, raw count (0-1023 nominal, do not clamp)."
+    },
+    {
+      "name": "Gear-actuator travel 6/R (group 15)",
+      "unit": "",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 15,
+        "cell": 3
+      },
+      "notes": "community-02e tier (J743/DQ250-6Q community table; lower provenance than SSP 094). J743 MVB 15.4. Gear-actuator travel for the 6/R shaft, raw count (0-1023 nominal, do not clamp). Position 6/R: the English J743 table and a public vehicle readout read 6/R; a Polish copy prints 6/N - 6/R used here."
+    },
+    {
+      "name": "Synchroniser travel 3rd gear (group 17)",
+      "unit": "mm",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 17,
+        "cell": 0
+      },
+      "notes": "community-02e tier (J743/DQ250-6Q community table; lower provenance than SSP 094). J743 MVB 17.1. Synchroniser (sync) travel, 3rd gear, -12.7..12.8 mm."
+    },
+    {
+      "name": "Synchroniser travel 2nd gear (group 17)",
+      "unit": "mm",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 17,
+        "cell": 1
+      },
+      "notes": "community-02e tier (J743/DQ250-6Q community table; lower provenance than SSP 094). J743 MVB 17.2. Synchroniser travel, 2nd gear, -12.7..12.8 mm."
+    },
+    {
+      "name": "Synchroniser travel Neutral (group 17)",
+      "unit": "mm",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 17,
+        "cell": 2
+      },
+      "notes": "community-02e tier (J743/DQ250-6Q community table; lower provenance than SSP 094). LOWEST-CONFIDENCE / CONFLICT: the English J743 table prints this cell as VACANT. An ATSG 02E DSG copy and one public vehicle log (ECU 02E300050T) show a Neutral synchroniser-travel reading here (mm). Labelled Neutral on that single-line evidence against the J743 'vacant' - treat as the least-certain entry in this set."
+    },
+    {
+      "name": "Synchroniser travel reverse (group 17)",
+      "unit": "mm",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 17,
+        "cell": 3
+      },
+      "notes": "community-02e tier (J743/DQ250-6Q community table; lower provenance than SSP 094). J743 MVB 17.4. Synchroniser travel, reverse gear, -12.7..12.8 mm."
+    },
+    {
+      "name": "Synchroniser travel 1st gear (group 18)",
+      "unit": "mm",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 18,
+        "cell": 0
+      },
+      "notes": "community-02e tier (J743/DQ250-6Q community table; lower provenance than SSP 094). J743 MVB 18.1. Synchroniser travel, 1st gear, -12.7..12.8 mm."
+    },
+    {
+      "name": "Synchroniser travel 4th gear (group 18)",
+      "unit": "mm",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 18,
+        "cell": 1
+      },
+      "notes": "community-02e tier (J743/DQ250-6Q community table; lower provenance than SSP 094). J743 MVB 18.2. Synchroniser travel, 4th gear, -12.7..12.8 mm."
+    },
+    {
+      "name": "Synchroniser travel 5th gear (group 18)",
+      "unit": "mm",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 18,
+        "cell": 2
+      },
+      "notes": "community-02e tier (J743/DQ250-6Q community table; lower provenance than SSP 094). J743 MVB 18.3. Synchroniser travel, 5th gear, -12.7..12.8 mm."
+    },
+    {
+      "name": "Synchroniser travel 6th gear (group 18)",
+      "unit": "mm",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 18,
+        "cell": 3
+      },
+      "notes": "community-02e tier (J743/DQ250-6Q community table; lower provenance than SSP 094). J743 MVB 18.4. Synchroniser travel, 6th gear, -12.7..12.8 mm."
+    },
+    {
+      "name": "Engine-idling indication (group 19)",
+      "unit": "",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 19,
+        "cell": 3
+      },
+      "notes": "community-02e tier (J743/DQ250-6Q community table; lower provenance than SSP 094). J743 MVB 19.4. Engine idle / no-idle state (German 'Leerlauf'; machine-translated 'empty gas' in the community table). State. Adds to the SSP094-labelled cells 1-2 and the Ross-Tech cell 0 of group 19."
+    },
+    {
+      "name": "Parameter-set identifier",
+      "unit": "",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 41,
+        "cell": 0
+      },
+      "notes": "community-02e tier (J743/DQ250-6Q community table; lower provenance than SSP 094). J743 MVB 41.1. Logical parameter-set / designation identifier only (cells 2-4 vacant). HONESTY: the on-wire byte packing is unverified - do not decode into sub-fields."
+    },
+    {
+      "name": "Main-pressure adaptation correction, K1 low pressure (group 65)",
+      "unit": "bar",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 65,
+        "cell": 0
+      },
+      "notes": "community-02e tier (J743/DQ250-6Q community table; lower provenance than SSP 094). J743 MVB 65.1. Main-pressure adaptation CORRECTION value at K1 low pressure, -327.68..327.67 bar (a correction, not an absolute pressure). Secondary-source only; the K1/K2 low/high ordering is not vehicle-confirmed."
+    },
+    {
+      "name": "Main-pressure adaptation correction, K1 high pressure (group 65)",
+      "unit": "bar",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 65,
+        "cell": 1
+      },
+      "notes": "community-02e tier (J743/DQ250-6Q community table; lower provenance than SSP 094). J743 MVB 65.2. Main-pressure adaptation CORRECTION value at K1 high pressure, bar. Order not vehicle-confirmed."
+    },
+    {
+      "name": "Main-pressure adaptation correction, K2 low pressure (group 65)",
+      "unit": "bar",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 65,
+        "cell": 2
+      },
+      "notes": "community-02e tier (J743/DQ250-6Q community table; lower provenance than SSP 094). J743 MVB 65.3. Main-pressure adaptation CORRECTION value at K2 low pressure, bar. Order not vehicle-confirmed."
+    },
+    {
+      "name": "Main-pressure adaptation correction, K2 high pressure (group 65)",
+      "unit": "bar",
+      "source": {
+        "kind": "kwp_measuring_block",
+        "group": 65,
+        "cell": 3
+      },
+      "notes": "community-02e tier (J743/DQ250-6Q community table; lower provenance than SSP 094). J743 MVB 65.4. Main-pressure adaptation CORRECTION value at K2 high pressure, bar. Order not vehicle-confirmed."
     }
   ],
   "adaptations": [],
@@ -65,6 +1541,30 @@
       "url": "https://wiki.ross-tech.com/wiki/index.php/6-Speed_Direct_Shift_Gearbox_(DSG/02E)",
       "license": "facts",
       "used_for": "measuring block group 019 = transmission fluid temperature (documented meaning only, re-expressed in our own words)"
+    },
+    {
+      "title": "Skoda SSP 094 - Diagnosis of the automatic gearboxes 0AM and 02E",
+      "url": "https://www.evosoft.dk/diagrams/SSP-094-Diagnosis-of-the-automatic-gearboxes-0AM-and-02E.pdf",
+      "license": "facts",
+      "used_for": "02E measuring-value-block group/cell meanings (pp. 23-27): live operating values, identification/counter/history blocks and the two fault-environment snapshots. Documented facts re-expressed in our own words; Skoda's prose and layout are not copied (SSP 094 carries a Skoda Auto copyright notice)."
+    },
+    {
+      "title": "Community J743 / DQ250-6Q measuring-block table (audi-sport.net + ATSG '02E DSG') - community-02e tier",
+      "url": "https://www.audi-sport.net/xf/threads/vcds-measuring-blocks-dsg-02e.116526/page-2",
+      "license": "facts",
+      "used_for": "02E measuring-block group/cell meanings that Skoda SSP 094 does NOT break down (groups 2, 6, 7, 9, 13, 14, 15, 17, 18, 41, 65 and extra cells of 3/5/10/19). LOWER PROVENANCE than SSP 094, tagged 'community-02e' on each cell: these rest on a community J743 table, verified 2026-11-30 against the public English post #67 on this thread; a Polish scribd copy and an ATSG '02E DSG' manual (all-rights-reserved) share its structure AND its errors, so they are one line of evidence, not independent confirmation. Facts restated in our own words; no source prose or layout copied. Documentation-sourced, NOT hardware-captured."
+    },
+    {
+      "title": "VW SSP 308 - 02E DSG direct shift gearbox (valve identities)",
+      "url": "https://www.volkspage.net/technik/ssp/ssp/SSP_308.pdf",
+      "license": "facts",
+      "used_for": "Hydraulic valve identities only (N215/N216 clutch-pressure regulators, N217 main-pressure regulator, N233/N371 safety valves, N88-N91 gear-selection/shift valves) cross-referenced onto the community group cells of groups 6/7/13/14. The valve-number-to-group-cell mapping is our inference from the valve functions; not vehicle-verified."
+    },
+    {
+      "title": "Public 02E DSG vehicle measuring-block logs (vwts.ru, playweb.tistory.com)",
+      "url": "https://www.vwts.ru/",
+      "license": "facts",
+      "used_for": "Readout corroboration only for the gear-actuator travel / synchroniser groups 15/17/18 (e.g. ECU 02E300050T showing a group-15 count above the 1023 nominal, and a group-17 Neutral travel reading). Used as single-vehicle evidence to decide 015 no-clamp and the disputed 017 Neutral cell; re-expressed numeric facts, no source text copied."
     }
   ]
 }

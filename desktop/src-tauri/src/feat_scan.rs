@@ -43,7 +43,10 @@ fn module_to_json(m: &opentune_diag::autoscan::ModuleResult) -> Value {
             json!({
                 "code": d.code,
                 "description": d.description,
-                "system": d.system.letter().to_string(),
+                // SAE system letter for a UDS/OBD code; null for a VAG KWP
+                // fault number, which carries its number instead.
+                "system": d.system.map(|s| s.letter().to_string()),
+                "vagNumber": d.vag_number,
                 "status": d.status.map(|s| format!("0x{s:02X}")),
             })
         })
@@ -245,6 +248,7 @@ mod tests {
             req_id: tx,
             resp_id: rx,
             protocol: Protocol::Uds,
+            tp20_addr: None,
         }
     }
 

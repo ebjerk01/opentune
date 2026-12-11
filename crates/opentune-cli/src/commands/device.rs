@@ -1,12 +1,13 @@
 //! Commands that talk to an ECU through a registry driver (`--driver`),
 //! plus the backup-vault listing their reads and flashes archive into.
-use crate::cli::{ConnectArgs, UdsAction};
+use crate::cli::{ConnectArgs, EngineTransport, UdsAction};
 use crate::context::CliContext;
 use crate::util::{noprogress, parse_num};
-use anyhow::{anyhow, Context, Result};
+use anyhow::{anyhow, bail, Context, Result};
+use opentune_core::protocol::engine_tp20;
 use opentune_core::protocol::UdsClient;
-use opentune_core::MemoryRegion;
-use std::path::PathBuf;
+use opentune_core::{EcuId, Interface, MemoryRegion};
+use std::path::{Path, PathBuf};
 
 /// `drivers`
 pub fn drivers(ctx: &CliContext) -> Result<()> {
@@ -69,8 +70,18 @@ pub fn read(
     len: String,
     out: Option<PathBuf>,
     plan: bool,
+    transport: EngineTransport,
 ) -> Result<()> {
     let region = MemoryRegion::new(parse_num(&addr)?, parse_num(&len)?);
+    // The VW TP2.0 / KWP2000 engine path (readMemoryByAddress at 0x01). A real
+    // EDC16 refuses this without SecurityAccess; the NRC surfaces honestly.
+    if transport == EngineTransport::Tp20Kwp {
+        if plan {
+            bail!("--plan is not available for the TP2.0/KWP engine path");
+        }
+        let out = out.ok_or_else(|| anyhow!("--out is required"))?;
+        return read_engine_tp20(ctx, &conn, region, &out);
+    }
     if plan {
         return print_plan(ctx, &conn, region);
     }
@@ -85,6 +96,58 @@ pub fn read(
         out.display()
     );
     drv.close()?;
+    Ok(())
+}
+
+/// Open the driver a [`ConnectArgs`] names as a **VW TP2.0 / KWP2000 engine**
+/// channel (logical address 0x01), the way the DSG/Haldex reads open theirs:
+/// the adapter flags plus the implied `transport=tp20`, `tp20_addr=0x01`. The
+/// ELM327 drivers (which cannot open TP2.0) are refused.
+fn open_engine_tp20(ctx: &CliContext, conn: &ConnectArgs) -> Result<Box<dyn Interface>> {
+    if let Some(why) = engine_tp20::tp20_refusal(&conn.driver) {
+        bail!("{why}");
+    }
+    let cfg = engine_tp20::engine_connect_config(conn.config()?).map_err(|e| anyhow!(e))?;
+    let drv = ctx.open_driver(&conn.driver, &cfg, conn.seedkey.as_deref())?;
+    if !drv.capabilities().vwtp20 {
+        bail!(
+            "driver '{}' does not report VW TP2.0 support in this build",
+            conn.driver
+        );
+    }
+    Ok(drv)
+}
+
+/// Read `region` over the engine TP2.0/KWP channel with readMemoryByAddress.
+fn read_engine_tp20(
+    ctx: &CliContext,
+    conn: &ConnectArgs,
+    region: MemoryRegion,
+    out: &Path,
+) -> Result<()> {
+    let mut drv = open_engine_tp20(ctx, conn)?;
+    let res = {
+        let t = drv
+            .diag()
+            .ok_or_else(|| anyhow!("driver '{}' exposes no diagnostic transport", conn.driver))?;
+        let mut r = engine_tp20::EngineReader::start(t, Some(engine_tp20::KWP_SESSION), 5000);
+        r.read_memory(region.address, region.length)
+    };
+    let _ = drv.close();
+    let data = res.map_err(|e| {
+        anyhow!(
+            "engine TP2.0/KWP read of {} byte(s) @0x{:06X}: {e}",
+            region.length,
+            region.address
+        )
+    })?;
+    std::fs::write(out, &data)?;
+    println!(
+        "Read {} bytes from 0x{:06X} over VW TP2.0 / KWP2000 (engine 0x01) -> {}",
+        data.len(),
+        region.address,
+        out.display()
+    );
     Ok(())
 }
 
@@ -209,26 +272,66 @@ pub fn dump(
 pub fn identify(
     ctx: &CliContext,
     conn: ConnectArgs,
+    transport: EngineTransport,
     ecudefs: PathBuf,
     catalog: Option<PathBuf>,
 ) -> Result<()> {
-    let mut drv = ctx.open_connect(&conn)?;
-    let id = drv.read_ecu_id()?;
-    println!("Reported identity:");
-    if let Some(v) = &id.ecu_name {
-        println!("  ECU name : {v}");
-    }
-    if let Some(v) = &id.hw_number {
-        println!("  HW/part  : {v}");
-    }
-    if let Some(v) = &id.sw_number {
-        println!("  SW number: {v}");
-    }
-    if let Some(v) = &id.supplier {
-        println!("  Supplier : {v}");
-    }
-    if let Some(v) = &id.vin {
-        println!("  VIN      : {v}");
+    // Acquire the identity over the requested transport. `auto` tries
+    // UDS/ISO-TP first and, when that yields nothing on a TP2.0-capable
+    // adapter, falls back to KWP2000 over VW TP2.0 at the engine address 0x01
+    // (an EDC16-era VAG engine does not answer UDS at all). The engine path
+    // prints its own detail block, so `printed` suppresses the generic one.
+    let (id, printed) = match transport {
+        EngineTransport::Uds => {
+            let mut drv = ctx.open_connect(&conn)?;
+            let id = drv.read_ecu_id()?;
+            drv.close()?;
+            (id, false)
+        }
+        EngineTransport::Tp20Kwp => (engine_identify(ctx, &conn)?, true),
+        EngineTransport::Auto => {
+            let uds = match ctx.open_connect(&conn) {
+                Ok(mut drv) => {
+                    let r = drv.read_ecu_id();
+                    let _ = drv.close();
+                    r.ok()
+                }
+                Err(_) => None,
+            };
+            match uds {
+                Some(id) if engine_tp20::uds_identity_answered(&id) => (id, false),
+                other => {
+                    if engine_tp20::tp20_refusal(&conn.driver).is_none() {
+                        eprintln!(
+                            "UDS/ISO-TP identify got no usable answer; trying VW TP2.0 / \
+                             KWP2000 engine (logical address 0x01)"
+                        );
+                        (engine_identify(ctx, &conn)?, true)
+                    } else {
+                        // The adapter cannot open TP2.0: keep the UDS result.
+                        (other.unwrap_or_default(), false)
+                    }
+                }
+            }
+        }
+    };
+    if !printed {
+        println!("Reported identity:");
+        if let Some(v) = &id.ecu_name {
+            println!("  ECU name : {v}");
+        }
+        if let Some(v) = &id.hw_number {
+            println!("  HW/part  : {v}");
+        }
+        if let Some(v) = &id.sw_number {
+            println!("  SW number: {v}");
+        }
+        if let Some(v) = &id.supplier {
+            println!("  Supplier : {v}");
+        }
+        if let Some(v) = &id.vin {
+            println!("  VIN      : {v}");
+        }
     }
     let defs = opentune_core::ecudef::load_dir(&ecudefs).unwrap_or_default();
     match opentune_core::ecudef::match_ecu(&defs, &id) {
@@ -271,8 +374,63 @@ pub fn identify(
             }
         }
     }
-    drv.close()?;
     Ok(())
+}
+
+/// Identify the engine over VW TP2.0 / KWP2000 (logical address 0x01): print a
+/// detail block (part number, software, component, hardware number, coding)
+/// and return the identity mapped onto the generic [`EcuId`] for the
+/// definition/catalog match. Reuses the core KWP client and the shared VAG-9B
+/// decoder; no module-map file is needed.
+fn engine_identify(ctx: &CliContext, conn: &ConnectArgs) -> Result<EcuId> {
+    let mut drv = open_engine_tp20(ctx, conn)?;
+    let (session_error, rep) = {
+        let t = drv
+            .diag()
+            .ok_or_else(|| anyhow!("driver '{}' exposes no diagnostic transport", conn.driver))?;
+        let mut r = engine_tp20::EngineReader::start(
+            t,
+            Some(engine_tp20::KWP_SESSION),
+            engine_tp20::DEFAULT_ID_TIMEOUT_MS,
+        );
+        let rep = r.identify(&engine_tp20::DEFAULT_ID_OPTIONS);
+        (r.session_error, rep)
+    };
+    let _ = drv.close();
+    println!("Reported identity (VW TP2.0 / KWP2000, engine 0x01):");
+    if let Some(e) = &session_error {
+        println!(
+            "  session 0x{:02X}: {e} (continuing)",
+            engine_tp20::KWP_SESSION
+        );
+    }
+    if let Some(i) = &rep.identity {
+        if !i.part_number.is_empty() {
+            println!("  part number : {}", i.part_number);
+        }
+        if !i.sw_version.is_empty() {
+            println!("  software    : {}", i.sw_version);
+        }
+        if !i.component.is_empty() {
+            println!("  component   : {}", i.component);
+        }
+        if let Some(h) = &i.hardware_number {
+            println!("  hardware    : {h}");
+        }
+        if let Some(n) = &i.system_name {
+            println!("  system name : {n}");
+        }
+        if !i.coding_hex.is_empty() {
+            println!("  coding      : {} (unverified split)", i.coding_hex);
+        }
+    }
+    for e in &rep.errors {
+        println!("  1A {:02X}: not available ({})", e.option, e.error);
+    }
+    if !rep.responded() {
+        bail!("the engine did not answer any KWP2000 identification request over VW TP2.0 (0x01)");
+    }
+    Ok(engine_tp20::engine_ecu_id(&rep))
 }
 
 /// `uds <action>`: generic UDS services over the adapter.

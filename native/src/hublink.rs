@@ -17,8 +17,8 @@
 
 use crate::host::{
     bench_channel, Ack, Actuation, AdapterAccess, BackupReceipt, BuildChannel, Capabilities,
-    DiagJob, DiagTarget, LinkInfo, LongJob, ModuleSession, RawBinding, RawInterface, RawJob,
-    RestoreJob, ScanJob, Transport,
+    DiagJob, DiagTarget, ImageProgress, LinkInfo, LongJob, ModuleSession, RawBinding, RawInterface,
+    RawJob, RestoreJob, ScanJob, Transport,
 };
 use opentune_core::resilient::LINK_LOST_PREFIX;
 use opentune_core::{CoreDiag, RawDiag};
@@ -528,6 +528,33 @@ impl AdapterAccess for HubAdapter {
 
     fn capabilities(&self) -> Option<Capabilities> {
         *lock(&self.caps)
+    }
+
+    fn read_image_job(
+        &self,
+        op: &str,
+        target: DiagTarget,
+        region: opentune_core::MemoryRegion,
+        progress: ImageProgress,
+    ) -> Result<(opentune_core::EcuId, Vec<u8>), String> {
+        // A full image read runs over the driver's own `read_memory` (the
+        // upload path / mock file read), so it needs the opened interface,
+        // not just the diag transport. Read-only, held as one hub operation;
+        // the driver's error (e.g. an EDC16/17 refusing UDS 0x35, or the
+        // virtual car having no flash) surfaces unchanged.
+        let key = self.key(target)?;
+        self.run_on_hub(op, progress, move |s, mut progress| {
+            let d = s.interface(&key)?;
+            // The identity labels the vault backup (best effort, as the CLI).
+            let ecu = d.read_ecu_id().unwrap_or_default();
+            match d.read_memory(region, &mut progress) {
+                Ok(data) => Ok((ecu, data)),
+                Err(e) => {
+                    s.invalidate();
+                    Err(e.to_string())
+                }
+            }
+        })
     }
 
     fn actuate_job(

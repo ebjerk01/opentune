@@ -16,6 +16,17 @@
 //!   README "Live Diagnostics" and `src/OpenHaldexC6_UDS.cpp`, which state
 //!   they were checked against a scan tool on a Gen4 unit. **Community
 //!   confidence**; other formulas are reported raw, never guessed.
+//! * Measuring-group *cell labels* for groups 4, 5, 6, 10, 125 and 126
+//!   ([`gen4_label`]) are **documentation/screenshot-sourced, not a hardware
+//!   capture**: Augie Ferron, *VW Haldex 4Motion Generation IV*, derFix
+//!   V3 N1 (pp. 22–23), which prints VCDS "Measuring Blocks" screenshots of a
+//!   real `0AY 907 554 C` SW `0041` unit, cross-checked against
+//!   `Forbes-Automotive/OpenHaldex-C6` (MIT) `src/OpenHaldexC6_UDS.cpp`. The
+//!   only cells anchored to OpenTune's own replayed capture stay in group 1.
+//!   Group 3 keeps its OpenHaldex real-capture labels; Ferron's "group 003"
+//!   is not shown in the PDF (its selector is blank in every screenshot) and
+//!   is deliberately not added. Groups 011/012 exist (CAN-input monitoring)
+//!   but no public per-cell breakdown does, so they get no labels.
 //!
 //! The engine only sends `0x10` (session), `0x1A` (identification), `0x18`
 //! (read trouble codes) and `0x21` (measuring block). It never clears codes,
@@ -25,6 +36,7 @@
 use opentune_core::protocol::diag::DiagTransport;
 use opentune_core::protocol::kwp2000::Kwp2000Client;
 use opentune_core::protocol::tp20channel::{transport_kind, CanTransportKind};
+use opentune_core::protocol::vagident;
 use opentune_core::{ConnectConfig, DiagLayer, Protocol};
 use serde::Serialize;
 
@@ -34,6 +46,17 @@ pub const TP20_LOGICAL_ADDRESS: u8 = 0x0A;
 pub const TP20_SETUP_ID: u32 = 0x200;
 /// CAN id the controller answers the channel setup on (`0x200 + 0x0A`).
 pub const TP20_SETUP_RESPONSE_ID: u32 = 0x200 + TP20_LOGICAL_ADDRESS as u32;
+/// VAG/KWP **diagnostic address** of the AWD controller — what VCDS and other
+/// scan tools call "Address 22 — AWD" (`0x22`). This is a *different layer*
+/// from [`TP20_LOGICAL_ADDRESS`] (`0x0A`): `0x22` is the diagnostic-application
+/// module number VAG assigns the AWD unit, while `0x0A` is the VW TP2.0
+/// transport address used to open the channel to it. On PQ cars the two
+/// namespaces are independent — there is no arithmetic relation between `0x22`
+/// and `0x0A` — and the TP2.0 path never carries `0x22` on the wire: once the
+/// channel to `0x0A` is open, the KWP requests ride inside it with no address
+/// byte. Kept for documentation / cross-reference with scan-tool addressing;
+/// it is **not** sent by this engine. See `docs/HALDEX.md`.
+pub const VAG_DIAGNOSTIC_ADDRESS: u8 = 0x22;
 /// CAN id the tester asks the controller to send data on (as in the public
 /// capture; any free id works).
 pub const TP20_TESTER_RX_ID: u32 = 0x300;
@@ -140,8 +163,17 @@ pub struct Identity {
     pub sw_version: String,
     /// Component text, e.g. `Haldex 4Motion`.
     pub component: String,
-    /// The bytes between the version and the component text, hex.
+    /// The bytes between the version and the component text, hex (the `0x03`
+    /// marker, coding and workshop block together).
     pub extra_hex: String,
+    /// Coding bytes (hex) from the generic VAG-9B layout
+    /// ([`vagident::parse_vag_9b`]); empty when the record is too short. The
+    /// 9B coding/workshop split is **generic VAG, unverified for real Gen4**
+    /// (no public Gen4 `1A 9B` trace) — see that module's honesty note.
+    pub coding_hex: String,
+    /// Workshop / importer-equipment bytes (hex) from the generic VAG-9B
+    /// layout; empty when the record is too short. Same unverified caveat.
+    pub workshop_hex: String,
     /// Generation suggested by the part number.
     pub generation: GenerationHint,
     /// The whole record, hex (for reports).
@@ -170,17 +202,27 @@ fn hex(b: &[u8]) -> String {
 /// in the public capture: part number (12 ASCII, space padded), software
 /// version (4 ASCII), 10 binary bytes, component text (20 ASCII). A shorter
 /// record keeps whatever fields it has.
+///
+/// The structured `coding` / `workshop` split of those 10 binary bytes comes
+/// from the shared generic VAG-9B parser ([`vagident::parse_vag_9b`]), which
+/// is reusable by other VAG KWP modules. That split is the **generic VAG-9B
+/// layout, unverified for a real Gen4 reply** — see the module honesty note;
+/// it is surfaced for characterisation, not treated as a confirmed mapping.
 pub fn parse_identity(rec: &[u8]) -> Identity {
     let part_number = ascii(rec.get(..12.min(rec.len())).unwrap_or_default());
     let sw_version = ascii(rec.get(12..16).unwrap_or_default());
     let extra = rec.get(16..26.min(rec.len().max(16))).unwrap_or_default();
     let component = ascii(rec.get(26..).unwrap_or_default());
+    // Shared generic VAG-9B view (coding/workshop); `None` for a short record.
+    let vag = vagident::parse_vag_9b(rec);
     Identity {
         generation: classify_part(&part_number),
         part_number,
         sw_version,
         component,
         extra_hex: hex(extra),
+        coding_hex: vag.as_ref().map(|v| hex(&v.coding)).unwrap_or_default(),
+        workshop_hex: vag.as_ref().map(|v| hex(&v.workshop)).unwrap_or_default(),
         raw_hex: hex(rec),
     }
 }
@@ -194,7 +236,8 @@ pub struct MeasuredValue {
     /// Scaled value, `None` for a formula OpenTune does not know.
     pub value: Option<f64>,
     pub unit: &'static str,
-    /// Gen4 meaning of this cell (groups 1/3), community confidence.
+    /// Gen4 meaning of this cell (group 1/3 real-capture, groups
+    /// 4/5/6/10/125/126 documentation-sourced), community confidence.
     pub label: Option<&'static str>,
 }
 
@@ -205,9 +248,18 @@ pub fn scale(formula: u8, a: u8, b: u8) -> Option<(f64, &'static str)> {
     opentune_core::protocol::vagmeas::scale(formula, a, b)
 }
 
-/// Gen4 meaning of cell `idx` in `group` (OpenHaldex-C6, community).
+/// Gen4 meaning of cell `idx` in `group`, community confidence.
+///
+/// Groups 1 and 3 are from OpenHaldex-C6 (MIT), checked against a real unit.
+/// Groups 4, 5, 6, 10, 125 and 126 are **documentation/screenshot-sourced**
+/// (Ferron derFix *VW Haldex 4Motion Generation IV* pp. 22–23, cross-checked
+/// against OpenHaldex-C6 `OpenHaldexC6_UDS.cpp`), not a hardware capture — see
+/// the module comment. Ferron lists each monitoring block's descriptive header
+/// as "Field 0" and the four measured cells as "Field 1–4", so those cells map
+/// to our 0-based `idx` 0–3. Cells the article does not name are left raw.
 pub fn gen4_label(group: u8, idx: usize) -> Option<&'static str> {
     match (group, idx) {
+        // Group 1 and 3: OpenHaldex-C6, anchored to a real replayed capture.
         (1, 0) => Some("oil temperature"),
         (1, 1) => Some("clutch plate temperature"),
         (1, 2) => Some("supply voltage"),
@@ -215,6 +267,39 @@ pub fn gen4_label(group: u8, idx: usize) -> Option<&'static str> {
         (3, 1) => Some("estimated torque"),
         (3, 2) => Some("clutch valve duty"),
         (3, 3) => Some("clutch valve current"),
+        // Group 4 "Pump Status" (Ferron p22 screenshot: HI / HI / 88.0% /
+        // 2.960 A); OpenHaldex-C6 names the pump duty and current cells.
+        (4, 0) => Some("pump activation status"),
+        (4, 1) => Some("pump running"),
+        (4, 2) => Some("pump duty"),
+        (4, 3) => Some("pump current"),
+        // Group 5 "Monitoring I" (Ferron p23 screenshot). Cell 0 is a bit
+        // field (…1 emergency / fault memory / coupling error / warning lamp /
+        // clutch open / overtemperature); the rest are mode/state codes.
+        (5, 0) => Some("output-signal status flags"),
+        (5, 1) => Some("vehicle mode"),
+        (5, 2) => Some("current slip regulation"),
+        (5, 3) => Some("current mode error-monitoring"),
+        // Group 6 "Monitoring II" (Ferron p23): cell 0 is a plausibility bit
+        // field (lateral accel / rotation rate / steering angle / wheel-speed
+        // deviation); the other cells are blank in the screenshot — left raw.
+        (6, 0) => Some("input-plausibility flags"),
+        // Group 10 "Monitoring III" (Ferron p23 screenshot: 7.8 % / 0.0 km/h /
+        // 0.00° / 0.0 bar). Engine torque stays % (no reference torque shown).
+        (10, 0) => Some("engine torque"),
+        (10, 1) => Some("vehicle speed"),
+        (10, 2) => Some("steering angle"),
+        (10, 3) => Some("target pressure"),
+        // Groups 125/126 "CAN-Data Bus Communication" (Ferron p20 text):
+        // each cell is a CAN participant's activity, 1 = active / 0 = inactive.
+        (125, 0) => Some("engine ECU J623 CAN activity"),
+        (125, 1) => Some("transmission ECU J217 CAN activity"),
+        (125, 2) => Some("ABS ECU J104 CAN activity"),
+        (125, 3) => Some("instrument cluster J285 CAN activity"),
+        (126, 0) => Some("steering-angle sensor G85 CAN activity"),
+        (126, 1) => Some("CAN gateway J533 CAN activity"),
+        // 126 cells 2–3 undocumented; groups 011/012 have no public
+        // per-cell breakdown — both left raw.
         _ => None,
     }
 }
@@ -273,8 +358,15 @@ pub struct Gen4ReadOptions {
     pub groups: Vec<u8>,
     /// Read stored trouble codes.
     pub read_dtcs: bool,
-    /// Per-request timeout.
+    /// Per-request timeout for the short reads (session, DTCs, groups).
     pub timeout_ms: u64,
+    /// Per-request timeout for the identification read. The `1A 9B` reply is
+    /// the one large multi-frame telegram (part number + version + component
+    /// text, ~45 bytes = several TP2.0 frames with block ACKs), so on a real
+    /// adapter it needs noticeably longer than the short single-frame group
+    /// reads: the on-car identify timed out at 2000 ms while group reads on the
+    /// same channel answered. The effective value is at least [`Self::timeout_ms`].
+    pub id_timeout_ms: u64,
 }
 
 impl Default for Gen4ReadOptions {
@@ -283,6 +375,7 @@ impl Default for Gen4ReadOptions {
             groups: DEFAULT_GROUPS.to_vec(),
             read_dtcs: true,
             timeout_ms: 2000,
+            id_timeout_ms: 5000,
         }
     }
 }
@@ -298,6 +391,11 @@ pub struct Gen4Report {
     pub dtcs: Option<Vec<Dtc>>,
     pub dtc_error: Option<String>,
     pub groups: Vec<Group>,
+    /// How many times a read failed like a lost session / channel and the
+    /// reader restarted the KWP session on the (re-opened) channel and tried
+    /// once more. 0 on a clean read; `>0` means the one channel was recovered
+    /// mid-session rather than a fresh channel being opened per operation.
+    pub reestablished: u32,
 }
 
 impl Gen4Report {
@@ -307,43 +405,126 @@ impl Gen4Report {
     }
 }
 
-/// Run one read-only pass over `transport`, which must already be a VW TP2.0
-/// channel to logical address [`TP20_LOGICAL_ADDRESS`] (or a simulator).
-pub fn read_gen4(transport: &mut dyn DiagTransport, opts: &Gen4ReadOptions) -> Gen4Report {
-    let mut kwp = Kwp2000Client::new(transport);
-    kwp.timeout_ms = opts.timeout_ms;
-    let mut r = Gen4Report {
-        session_error: kwp.start_session(KWP_SESSION).err().map(|e| e.to_string()),
-        ..Default::default()
-    };
-    match kwp.read_ecu_id(ID_OPTION) {
-        // The client strips the SID; the record starts after the echoed option.
-        Ok(resp) if resp.first() == Some(&ID_OPTION) => {
-            r.identity = Some(parse_identity(&resp[1..]));
-        }
-        Ok(resp) => {
-            r.identity_error = Some(format!("unexpected identification reply {}", hex(&resp)))
-        }
-        Err(e) => r.identity_error = Some(e.to_string()),
+/// Whether a failed read looks like the KWP session (or the TP2.0 channel
+/// under it) was lost, rather than a plain refusal of that one request.
+///
+/// A VW TP2.0 channel is torn down after any failed exchange (an ACK that
+/// never came, a reply timeout, a module `A8`); the **next** request sets up a
+/// fresh channel, and the module's KWP session does not survive that. The
+/// Haldex holds only one channel, so when an operation fails and the reader
+/// simply moves on, the next operation's silent re-setup is what the on-car
+/// unit refuses with "no free resources". Treating the failure as a session
+/// loss — restart the session on the re-opened channel and retry once — keeps
+/// the whole read on one channel, exactly as the DSG reader does
+/// (`opentune_drivetrain::dsg::is_session_loss`).
+///
+/// A negative response in `0x7E..=0x80` (service / session not active) is a
+/// session loss, and so is any other error (timeout, protocol, config, a
+/// torn-down channel). A plain KWP refusal (`0x31`, `0x22`, a leaked `0x78`, …)
+/// is **not**: the session is fine, that one request is simply not available.
+pub fn is_session_loss(e: &opentune_core::Error) -> bool {
+    match e {
+        opentune_core::Error::NegativeResponse { code, .. } => matches!(code, 0x7E..=0x80),
+        _ => true,
     }
-    if opts.read_dtcs {
-        match kwp.read_dtcs_by_status(0x02, 0xFF00) {
-            Ok(list) => {
-                r.dtcs = Some(
-                    list.into_iter()
-                        .map(|d| Dtc {
-                            code: d.code,
-                            vag_number: d.code as u32,
-                            status: d.status,
-                        })
-                        .collect(),
-                )
+}
+
+/// A read-only KWP2000 session on **one** open TP2.0 channel to the Haldex
+/// Gen4 controller. Mirrors `opentune_drivetrain::dsg::Dq250Reader`: it starts
+/// the session once and reuses the one channel for identification, trouble
+/// codes and every measuring group, and on a session-loss symptom
+/// ([`is_session_loss`]) it restarts the session on the (re-opened) channel and
+/// retries the read once. Only the four read services (`0x10`, `0x1A`, `0x18`,
+/// `0x21`) are ever sent.
+pub struct Gen4Reader<'a> {
+    kwp: Kwp2000Client<'a>,
+    session: Option<u8>,
+    /// Timeout for the short reads (session, DTCs, groups).
+    timeout_ms: u64,
+    /// Longer timeout for the multi-frame identification reply.
+    id_timeout_ms: u64,
+    /// `None` = session started (or not requested); `Some(err)` = it failed.
+    /// The reads still run: some units answer them in the default session.
+    pub session_error: Option<String>,
+    /// Reads retried after restarting the session on a re-opened channel.
+    pub reestablished: u32,
+}
+
+impl<'a> Gen4Reader<'a> {
+    /// Start `session` (normally [`KWP_SESSION`]; `None` skips it) on
+    /// `transport`, which must already be a VW TP2.0 channel to
+    /// [`TP20_LOGICAL_ADDRESS`] (or a simulator). `id_timeout_ms` is clamped up
+    /// to at least `timeout_ms`.
+    pub fn start(
+        transport: &'a mut dyn DiagTransport,
+        session: Option<u8>,
+        timeout_ms: u64,
+        id_timeout_ms: u64,
+    ) -> Self {
+        let mut kwp = Kwp2000Client::new(transport);
+        kwp.timeout_ms = timeout_ms;
+        let session_error = session.and_then(|s| kwp.start_session(s).err().map(|e| e.to_string()));
+        Self {
+            kwp,
+            session,
+            timeout_ms,
+            id_timeout_ms: id_timeout_ms.max(timeout_ms),
+            session_error,
+            reestablished: 0,
+        }
+    }
+
+    /// Run one read; on a session-loss symptom restart the session (when one
+    /// was requested) and run it once more. Reads only, so the retry is safe.
+    fn read<T>(
+        &mut self,
+        f: impl Fn(&mut Kwp2000Client<'a>) -> opentune_core::Result<T>,
+    ) -> opentune_core::Result<T> {
+        match f(&mut self.kwp) {
+            Err(e) if is_session_loss(&e) => {
+                self.reestablished += 1;
+                if let Some(s) = self.session {
+                    self.session_error = self.kwp.start_session(s).err().map(|e| e.to_string());
+                }
+                f(&mut self.kwp)
             }
-            Err(e) => r.dtc_error = Some(e.to_string()),
+            r => r,
         }
     }
-    for &g in &opts.groups {
-        r.groups.push(match kwp.read_local_id(g) {
+
+    /// Read and parse the identification record (`1A 9B`), using the longer
+    /// identification timeout for its multi-frame reply.
+    pub fn identify(&mut self) -> Result<Identity, String> {
+        self.kwp.timeout_ms = self.id_timeout_ms;
+        let out = self.read(|k| k.read_ecu_id(ID_OPTION));
+        self.kwp.timeout_ms = self.timeout_ms;
+        match out {
+            // The client strips the SID; the record starts after the echoed option.
+            Ok(resp) if resp.first() == Some(&ID_OPTION) => Ok(parse_identity(&resp[1..])),
+            Ok(resp) => Err(format!("unexpected identification reply {}", hex(&resp))),
+            Err(e) => Err(e.to_string()),
+        }
+    }
+
+    /// Stored trouble codes (`18 02 FF 00`).
+    pub fn dtcs(&mut self) -> Result<Vec<Dtc>, String> {
+        self.read(|k| k.read_dtcs_by_status(0x02, 0xFF00))
+            .map(|list| {
+                list.into_iter()
+                    .map(|d| Dtc {
+                        code: d.code,
+                        vag_number: d.code as u32,
+                        status: d.status,
+                    })
+                    .collect()
+            })
+            .map_err(|e| e.to_string())
+    }
+
+    /// One measuring group; a refusal (or a cut-off answer) is recorded in
+    /// [`Group::error`].
+    pub fn group(&mut self, g: u8) -> Group {
+        match self.read(|k| k.read_local_id(g)) {
             // The echo with not even one cell after it is a cut-off answer,
             // not an empty group (same rule as opentune-dsg).
             Ok(rec) if rec.len() < 3 => Group {
@@ -362,8 +543,44 @@ pub fn read_gen4(transport: &mut dyn DiagTransport, opts: &Gen4ReadOptions) -> G
                 raw_hex: String::new(),
                 error: Some(e.to_string()),
             },
-        });
+        }
     }
+}
+
+/// Run one read-only pass over `transport`, which must already be a VW TP2.0
+/// channel to logical address [`TP20_LOGICAL_ADDRESS`] (or a simulator).
+///
+/// Opens the KWP session once and reuses that one channel for identification,
+/// trouble codes and every group, recovering the session if the channel breaks
+/// mid-read (see [`Gen4Reader`]) — it never opens a channel per operation.
+pub fn read_gen4(transport: &mut dyn DiagTransport, opts: &Gen4ReadOptions) -> Gen4Report {
+    let mut reader = Gen4Reader::start(
+        transport,
+        Some(KWP_SESSION),
+        opts.timeout_ms,
+        opts.id_timeout_ms,
+    );
+    let mut r = Gen4Report {
+        session_error: reader.session_error.clone(),
+        ..Default::default()
+    };
+    match reader.identify() {
+        Ok(id) => r.identity = Some(id),
+        Err(e) => r.identity_error = Some(e),
+    }
+    if opts.read_dtcs {
+        match reader.dtcs() {
+            Ok(list) => r.dtcs = Some(list),
+            Err(e) => r.dtc_error = Some(e),
+        }
+    }
+    for &g in &opts.groups {
+        r.groups.push(reader.group(g));
+    }
+    // The session may have been restarted during the reads: report the final
+    // state and how many times that happened.
+    r.session_error = reader.session_error.clone();
+    r.reestablished = reader.reestablished;
     r
 }
 
@@ -396,6 +613,7 @@ mod tests {
                 groups: vec![7],
                 read_dtcs: false,
                 timeout_ms: 100,
+                id_timeout_ms: 100,
             };
             let r = read_gen4(&mut t, &opts);
             let g = &r.groups[0];
@@ -417,6 +635,7 @@ mod tests {
             groups: vec![1],
             read_dtcs: false,
             timeout_ms: 100,
+            id_timeout_ms: 100,
         };
         let r = read_gen4(&mut t, &opts);
         assert!(r.groups[0].error.is_none() && r.groups[0].values.len() == 1);
@@ -451,6 +670,19 @@ mod tests {
     }
 
     #[test]
+    fn tp20_target_and_vag_diagnostic_address_are_different_layers() {
+        // The working, on-car-proven value: the VW TP2.0 channel-setup target.
+        assert_eq!(TP20_LOGICAL_ADDRESS, 0x0A);
+        assert_eq!(TP20_SETUP_ID, 0x200);
+        assert_eq!(TP20_SETUP_RESPONSE_ID, 0x20A);
+        // VCDS's "Address 22 — AWD" is the VAG *diagnostic* address: a different
+        // namespace, carried by neither the channel setup nor (inside the
+        // channel) the KWP requests. Documentation only, and unrelated to 0x0A.
+        assert_eq!(VAG_DIAGNOSTIC_ADDRESS, 0x22);
+        assert_ne!(TP20_LOGICAL_ADDRESS, VAG_DIAGNOSTIC_ADDRESS);
+    }
+
+    #[test]
     fn classify_parts() {
         assert_eq!(classify_part("0AY 907 554 C"), GenerationHint::Gen4);
         assert_eq!(classify_part("0ay907554h"), GenerationHint::Gen4);
@@ -471,11 +703,17 @@ mod tests {
         assert_eq!(id.sw_version, "0041");
         assert_eq!(id.component, "Haldex 4Motion");
         assert_eq!(id.extra_hex, "03000005000000000000");
+        // Generic VAG-9B split of those 10 bytes: marker 0x03, coding (3),
+        // workshop (6). Unverified for a real Gen4 reply (characterisation).
+        assert_eq!(id.coding_hex, "000005");
+        assert_eq!(id.workshop_hex, "000000000000");
         assert_eq!(id.generation, GenerationHint::Gen4);
-        // Short record: keeps what it has, no panic.
+        // Short record: keeps what it has, no panic; the structured 9B split
+        // is absent (empty) because the record is below the fixed length.
         let short = parse_identity(b"0AY90");
         assert_eq!(short.part_number, "0AY90");
         assert!(short.sw_version.is_empty() && short.component.is_empty());
+        assert!(short.coding_hex.is_empty() && short.workshop_hex.is_empty());
     }
 
     fn unhex(s: &str) -> Vec<u8> {
@@ -534,11 +772,64 @@ mod tests {
         assert!((v - 27.0).abs() < 1e-9);
         let (v, _) = scale(0x5E, 160, 255).unwrap();
         assert!((v - 2032.0).abs() < 1e-9);
-        assert_eq!(scale(0x01, 1, 2), None);
+        // 0xAA is not a formula either table documents, so it stays raw.
+        assert_eq!(scale(0xAA, 1, 2), None);
         let g = decode_group(3, &[0x0E, 27, 200, 0x5E, 160, 255, 0x77, 1, 2, 0x21]);
         assert_eq!(g.values.len(), 3);
         assert_eq!(g.values[0].label, Some("oil pressure"));
         assert_eq!(g.values[2].value, None);
         assert_eq!(g.raw_hex, "0E1BC85EA0FF77010221");
+    }
+
+    /// Documentation/screenshot-sourced group labels (Ferron derFix pp. 22–23,
+    /// cross-checked against OpenHaldex-C6). Not a hardware capture.
+    #[test]
+    fn documented_gen4_group_labels() {
+        // Group 4 "Pump Status" (Ferron p22: HI / HI / 88.0% / 2.960 A).
+        assert_eq!(gen4_label(4, 0), Some("pump activation status"));
+        assert_eq!(gen4_label(4, 1), Some("pump running"));
+        assert_eq!(gen4_label(4, 2), Some("pump duty"));
+        assert_eq!(gen4_label(4, 3), Some("pump current"));
+        // Group 5 "Monitoring I": a status bit field plus three mode/state cells.
+        assert_eq!(gen4_label(5, 0), Some("output-signal status flags"));
+        assert_eq!(gen4_label(5, 1), Some("vehicle mode"));
+        assert_eq!(gen4_label(5, 2), Some("current slip regulation"));
+        assert_eq!(gen4_label(5, 3), Some("current mode error-monitoring"));
+        // Group 6 "Monitoring II": only cell 0 is documented; the rest stay raw.
+        assert_eq!(gen4_label(6, 0), Some("input-plausibility flags"));
+        assert_eq!(gen4_label(6, 1), None);
+        assert_eq!(gen4_label(6, 3), None);
+        // Group 10 "Monitoring III".
+        assert_eq!(gen4_label(10, 0), Some("engine torque"));
+        assert_eq!(gen4_label(10, 1), Some("vehicle speed"));
+        assert_eq!(gen4_label(10, 2), Some("steering angle"));
+        assert_eq!(gen4_label(10, 3), Some("target pressure"));
+        // Groups 125/126: CAN participant activity (1 = active / 0 = inactive).
+        assert_eq!(gen4_label(125, 0), Some("engine ECU J623 CAN activity"));
+        assert_eq!(
+            gen4_label(125, 1),
+            Some("transmission ECU J217 CAN activity")
+        );
+        assert_eq!(gen4_label(125, 2), Some("ABS ECU J104 CAN activity"));
+        assert_eq!(
+            gen4_label(125, 3),
+            Some("instrument cluster J285 CAN activity")
+        );
+        assert_eq!(
+            gen4_label(126, 0),
+            Some("steering-angle sensor G85 CAN activity")
+        );
+        assert_eq!(gen4_label(126, 1), Some("CAN gateway J533 CAN activity"));
+        // 126 cells 2–3 are undocumented.
+        assert_eq!(gen4_label(126, 2), None);
+        assert_eq!(gen4_label(126, 3), None);
+        // Group 3 keeps its OpenHaldex real-capture labels; Ferron's "group
+        // 003" is not shown in the PDF and must not have been added over them.
+        assert_eq!(gen4_label(3, 0), Some("oil pressure"));
+        assert_eq!(gen4_label(3, 1), Some("estimated torque"));
+        // Groups without a public per-cell breakdown get no labels.
+        assert_eq!(gen4_label(11, 0), None);
+        assert_eq!(gen4_label(12, 0), None);
+        assert_eq!(gen4_label(2, 0), None);
     }
 }

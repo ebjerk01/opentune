@@ -68,6 +68,7 @@
 //!         req_id: 0x7E0,
 //!         resp_id: 0x7E8,
 //!         protocol: Protocol::Uds,
+//!         tp20_addr: None,
 //!     }],
 //! };
 //! let report = scan(&mut diag, &modules);
@@ -90,14 +91,20 @@ mod system_serde {
     use super::System;
     use serde::{Deserialize, Deserializer, Serializer};
 
-    pub fn serialize<S: Serializer>(system: &System, ser: S) -> Result<S::Ok, S::Error> {
-        ser.serialize_char(system.letter())
+    pub fn serialize<S: Serializer>(system: &Option<System>, ser: S) -> Result<S::Ok, S::Error> {
+        match system {
+            Some(s) => ser.serialize_char(s.letter()),
+            None => ser.serialize_none(),
+        }
     }
 
-    pub fn deserialize<'de, D: Deserializer<'de>>(de: D) -> Result<System, D::Error> {
-        let c = char::deserialize(de)?;
-        System::from_letter(c)
-            .ok_or_else(|| serde::de::Error::custom(format!("invalid DTC system letter {c:?}")))
+    pub fn deserialize<'de, D: Deserializer<'de>>(de: D) -> Result<Option<System>, D::Error> {
+        match Option::<char>::deserialize(de)? {
+            Some(c) => System::from_letter(c).map(Some).ok_or_else(|| {
+                serde::de::Error::custom(format!("invalid DTC system letter {c:?}"))
+            }),
+            None => Ok(None),
+        }
     }
 }
 
@@ -130,6 +137,13 @@ pub enum Protocol {
     Uds,
     /// Legacy ISO 15031 / SAE J1979 OBD-II service modes (01, 03, 04).
     Obd,
+    /// KWP2000 (ISO 14230) carried over a **VW TP2.0** channel — the protocol
+    /// of PQ-era VAG modules (DSG at logical `0x02`, Haldex at `0x0A`, ABS,
+    /// airbag, …) that do not speak UDS. Identity is read with
+    /// readEcuIdentification (`0x1A`) and stored codes with
+    /// readDTCByStatus (`0x18`); the TP2.0 channel is opened by the transport
+    /// (see [`ModuleAddr::tp20_addr`]).
+    Kwp,
 }
 
 /// One known diagnostic module address to probe.
@@ -145,6 +159,13 @@ pub struct ModuleAddr {
     pub resp_id: u32,
     /// The protocol used to talk to this module.
     pub protocol: Protocol,
+    /// VW TP2.0 **logical address** of the module (`0x02` = DSG, `0x0A` =
+    /// Haldex, …). Only meaningful for [`Protocol::Kwp`], where the
+    /// application opens the per-module TP2.0 channel to this address; `None`
+    /// (and omitted from JSON) for UDS and OBD modules, which are addressed by
+    /// `req_id` / `resp_id`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tp20_addr: Option<u8>,
 }
 
 /// A vehicle's full module list: the data that drives a scan.
@@ -183,12 +204,25 @@ pub struct Dtc {
     /// fallback for a code that is not in it.
     pub description: String,
     /// The vehicle system the code belongs to (from its first letter).
-    /// Serialised as its one-letter code (`"P"`/`"C"`/`"B"`/`"U"`).
-    #[serde(with = "system_serde")]
-    pub system: System,
-    /// ISO 14229-1 `DTCStatusMask` byte for a UDS record; `None` for an OBD
-    /// mode-03 code, which carries no status.
+    /// Serialised as its one-letter code (`"P"`/`"C"`/`"B"`/`"U"`). `None` for
+    /// a KWP2000 VAG fault number, which has no SAE system letter.
+    #[serde(
+        with = "system_serde",
+        default,
+        skip_serializing_if = "Option::is_none"
+    )]
+    pub system: Option<System>,
+    /// ISO 14229-1 `DTCStatusMask` byte for a UDS record, or the KWP2000
+    /// status byte for a VAG code; `None` for an OBD mode-03 code, which
+    /// carries no status.
     pub status: Option<u8>,
+    /// For a KWP2000 (VAG) module: the 2-byte fault as the 5-digit decimal
+    /// **fault number** scan tools print. `None` for a UDS/OBD SAE code (whose
+    /// text is in [`code`](Self::code)). OpenTune ships no public table turning
+    /// a VAG fault number into SAE text, so a KWP code keeps its number and
+    /// status and leaves [`system`](Self::system) `None` rather than guess.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub vag_number: Option<u32>,
 }
 
 /// One `DID -> value` reading taken while identifying a module.
@@ -227,8 +261,36 @@ pub struct ModuleResult {
     /// Stored diagnostic trouble codes read from the module.
     pub dtcs: Vec<Dtc>,
     /// A non-fatal error encountered while reading a *present* module's identity
-    /// or DTCs. The module still appears in the report; the scan continues.
+    /// or DTCs, **or** the reason a module could not be reached at all (its
+    /// per-module transport / VW TP2.0 channel failed to open). The module
+    /// still appears in the report; the scan continues.
     pub error: Option<String>,
+}
+
+impl ModuleResult {
+    /// A module that could **not be reached**: its per-module transport or VW
+    /// TP2.0 channel failed to open (setup timed out, adapter I/O error, or the
+    /// module entry was misconfigured). Recorded `present = false` with the
+    /// reason in [`error`](Self::error) — distinct from a module that *was*
+    /// reached but did not answer the presence probe (`present = false`, no
+    /// error).
+    ///
+    /// A per-module open failure is **not** fatal to a whole-vehicle scan: the
+    /// driver loop records this and continues to the next module instead of
+    /// aborting. On the first on-car run, probing an absent module (a cluster
+    /// at `0x17`, a gearbox at `0x02` on a manual car) made the whole autoscan
+    /// hard-abort with `open openport2: protocol error: ... TP2.0 channel
+    /// setup ... did not answer`; this is how that is caught at the per-module
+    /// boundary. See [`scan_each`].
+    pub fn unreachable(name: impl Into<String>, reason: impl Into<String>) -> Self {
+        ModuleResult {
+            name: name.into(),
+            present: false,
+            identity: None,
+            dtcs: Vec::new(),
+            error: Some(reason.into()),
+        }
+    }
 }
 
 /// The outcome of a whole-vehicle scan: one [`ModuleResult`] per module probed,
@@ -277,6 +339,60 @@ const OBD_MODE_CURRENT_DATA: u8 = 0x01;
 const OBD_MODE_READ_DTC: u8 = 0x03;
 const OBD_MODE_CLEAR_DTC: u8 = 0x04;
 const OBD_PID_SUPPORTED: u8 = 0x00;
+
+// --- KWP2000 over VW TP2.0 (PQ-era VAG modules) ---
+/// `startDiagnosticSession`; also the KWP presence probe (a module that
+/// answers has the session open for the identity / DTC reads).
+const KWP_SID_START_SESSION: u8 = 0x10;
+/// `readEcuIdentification`.
+const KWP_SID_READ_ECU_ID: u8 = 0x1A;
+/// `readDiagnosticTroubleCodesByStatus`.
+const KWP_SID_READ_DTC_BY_STATUS: u8 = 0x18;
+/// `clearDiagnosticInformation`.
+const KWP_SID_CLEAR_DTC: u8 = 0x14;
+/// The diagnostic session VAG scan tools open on a PQ module (seen in public
+/// PQ TP2.0 captures; the one opentune-dsg / -haldex use).
+const KWP_DIAG_SESSION: u8 = 0x89;
+/// `0x1A` option: the VAG identification record (part number, SW version,
+/// component text).
+const KWP_ID_VAG_RECORD: u8 = 0x9B;
+/// `0x1A` option: ISO 14230-3 vehicleManufacturerECUHardwareNumber.
+const KWP_ID_HW_NUMBER: u8 = 0x91;
+/// `0x1A` option: ISO 14230-3 system name.
+const KWP_ID_SYSTEM_NAME: u8 = 0x97;
+/// Identification options read from a KWP module, in order.
+const KWP_ID_OPTIONS: &[u8] = &[KWP_ID_VAG_RECORD, KWP_ID_HW_NUMBER, KWP_ID_SYSTEM_NAME];
+/// `readDTCByStatus` request forms tried, in order, for a KWP/TP2.0 module —
+/// each the whole `0x18` application payload. A VAG EDC16 that refuses one with
+/// a format/subfunction NRC (`0x12`/`0x11`/`0x31`, see
+/// [`is_dtc_format_rejection`]) is retried with the next form before DTC read is
+/// reported unsupported; a non-format failure on any form stops the chain and
+/// is surfaced as-is.
+///
+/// 1. `18 02 FF 00` — the documented VAG "identified"/stored form, group
+///    `0xFF00` (all groups); what a PQ-era VAG module expects.
+/// 2. `18 00 FF 00` — the alternate all-codes form (statusMask `0x00`); some
+///    EDC16 units reject the `0x02` selector and want this.
+/// 3. `18 02 FF FF` — stored codes, group `0xFFFF`. `TBK/vag-tool` (MIT) sends
+///    exactly these four bytes for its VW TP2.0 fault-memory read; the on-car
+///    `03G906021PL` refused forms 1 and 2 with NRC `0x12` (which ISO/DIS
+///    14230-3 defines as *subfunction unsupported OR invalid format*), so the
+///    group bytes, not SID `0x18`, may be what it rejects.
+/// 4. `18 02` — the short VW form with no group bytes. A first-hand hardware
+///    report has this two-byte request reading faults from VW TP2.0 modules
+///    `08`/`09`/`19`/`61`.
+///
+/// Both new forms are *unverified* on this exact Bosch ECU (no public wire
+/// trace of an accepted `0x18` on engine `0x01`); they are candidates tried
+/// before giving up, not a confirmed default. Sources: `TBK/vag-tool`
+/// `src/kwp2000.rs` (MIT); the VW TP2.0 hardware report on goingelectric.de;
+/// ISO/DIS 14230-3 NRC table. See golf-edc16-research.md §2.
+const KWP_DTC_FORMS: &[&[u8]] = &[
+    &[KWP_SID_READ_DTC_BY_STATUS, 0x02, 0xFF, 0x00],
+    &[KWP_SID_READ_DTC_BY_STATUS, 0x00, 0xFF, 0x00],
+    &[KWP_SID_READ_DTC_BY_STATUS, 0x02, 0xFF, 0xFF],
+    &[KWP_SID_READ_DTC_BY_STATUS, 0x02],
+];
 
 /// DID `0xF190` — VIN (ISO 14229-1 identification DID).
 const DID_VIN: u16 = 0xF190;
@@ -351,6 +467,12 @@ fn ping(diag: &mut dyn RawDiag, module: &ModuleAddr) -> bool {
         Protocol::Obd => (
             vec![OBD_MODE_CURRENT_DATA, OBD_PID_SUPPORTED],
             OBD_MODE_CURRENT_DATA,
+        ),
+        // KWP over TP2.0: startDiagnosticSession both proves presence and
+        // opens the session the identity / DTC reads need.
+        Protocol::Kwp => (
+            vec![KWP_SID_START_SESSION, KWP_DIAG_SESSION],
+            KWP_SID_START_SESSION,
         ),
     };
     match diag.request(&req) {
@@ -437,6 +559,7 @@ fn read_dtcs(diag: &mut dyn RawDiag, module: &ModuleAddr) -> Result<Vec<Dtc>, St
     match module.protocol {
         Protocol::Uds => read_dtcs_uds(diag),
         Protocol::Obd => read_dtcs_obd(diag),
+        Protocol::Kwp => read_dtcs_kwp(diag),
     }
 }
 
@@ -467,8 +590,9 @@ fn read_dtcs_uds(diag: &mut dyn RawDiag) -> Result<Vec<Dtc>, String> {
         .map(|rec| Dtc {
             code: rec.dtc.code,
             description: rec.dtc.description,
-            system: rec.dtc.system,
+            system: Some(rec.dtc.system),
             status: Some(rec.status),
+            vag_number: None,
         })
         .collect())
 }
@@ -506,11 +630,184 @@ fn read_dtcs_obd(diag: &mut dyn RawDiag) -> Result<Vec<Dtc>, String> {
         out.push(Dtc {
             code: dtc.code,
             description: dtc.description,
-            system: dtc.system,
+            system: Some(dtc.system),
             status: None,
+            vag_number: None,
         });
     }
     Ok(out)
+}
+
+// ---------------------------------------------------------------------------
+// KWP2000-over-VW-TP2.0 reads (PQ-era VAG modules: DSG, Haldex, ABS, …)
+// ---------------------------------------------------------------------------
+
+/// Read one `readEcuIdentification` option (`0x1A <option>`): the positive
+/// response is `5A <option> <record…>`. The echoed option is verified and the
+/// record (the bytes after it) returned.
+fn read_ecu_id_kwp(diag: &mut dyn RawDiag, option: u8) -> Result<Vec<u8>, String> {
+    let resp = diag.request(&[KWP_SID_READ_ECU_ID, option])?;
+    check(KWP_SID_READ_ECU_ID, &resp)?;
+    if resp.len() < 2 || resp[1] != option {
+        return Err(format!(
+            "0x1A response did not echo identification option 0x{option:02X}"
+        ));
+    }
+    Ok(resp[2..].to_vec())
+}
+
+/// Decode a byte run as VAG-record ASCII: every non-printable byte becomes a
+/// space, then the ends are trimmed (the binary middle bytes of a `0x9B`
+/// record never pretend to be text).
+fn kwp_ascii(raw: &[u8]) -> String {
+    raw.iter()
+        .map(|&b| {
+            if (0x20..0x7F).contains(&b) {
+                b as char
+            } else {
+                ' '
+            }
+        })
+        .collect::<String>()
+        .trim()
+        .to_string()
+}
+
+/// Lift a `readEcuIdentification` option into [`Identity::dids`]: the VAG
+/// `0x9B` record's part number / software version / component text, or the
+/// ISO 14230-3 hardware number (`0x91`) / system name (`0x97`). Each
+/// [`DidValue`] carries the option byte as its `did` and the raw bytes it was
+/// taken from. "Decode where you can": the record's binary middle bytes have
+/// no public layout, so they are left out rather than guessed.
+fn push_kwp_identity(id: &mut Identity, option: u8, rec: &[u8]) {
+    let mut push = |label: &str, bytes: &[u8]| {
+        let text = kwp_ascii(bytes);
+        if !text.is_empty() {
+            id.dids.push(DidValue {
+                did: u16::from(option),
+                label: label.to_string(),
+                raw: bytes.to_vec(),
+                text: Some(text),
+            });
+        }
+    };
+    match option {
+        // VAG 0x9B layout (opentune-dsg / -haldex, from a public PQ capture):
+        // 12 ASCII part number, 4 ASCII software version, 10 binary bytes,
+        // then component text.
+        KWP_ID_VAG_RECORD => {
+            push(
+                "part_number",
+                rec.get(..12.min(rec.len())).unwrap_or_default(),
+            );
+            if rec.len() > 12 {
+                push(
+                    "sw_version",
+                    rec.get(12..16.min(rec.len())).unwrap_or_default(),
+                );
+            }
+            if rec.len() > 26 {
+                push("component", rec.get(26..).unwrap_or_default());
+            }
+        }
+        KWP_ID_HW_NUMBER => push("hw_number", rec),
+        KWP_ID_SYSTEM_NAME => push("system_name", rec),
+        _ => push("id_record", rec),
+    }
+}
+
+/// Read a KWP2000 (VAG) module's identity: the identification options in
+/// [`KWP_ID_OPTIONS`]. An option the module refuses with a negative response is
+/// skipped (it simply does not offer it); only an unexpected protocol error
+/// (mis-correlated / truncated) stops the identity read. A KWP module reports
+/// no VIN through `0x1A`, so [`Identity::vin`] stays `None`.
+fn read_identity_kwp(diag: &mut dyn RawDiag) -> Result<Identity, String> {
+    let mut identity = Identity::default();
+    for &option in KWP_ID_OPTIONS {
+        match read_ecu_id_kwp(diag, option) {
+            Ok(rec) => push_kwp_identity(&mut identity, option, &rec),
+            Err(e) if is_unsupported(&e) => {}
+            Err(e) => return Err(e),
+        }
+    }
+    Ok(identity)
+}
+
+/// KWP2000 path: `readDTCByStatus` (`0x18`), response
+/// `58 <count> (dtc_hi dtc_lo status)*`. Unlike a UDS/OBD code, a VAG module's
+/// code is a 2-byte **fault number** (the 5-digit value scan tools print) with
+/// a KWP status byte — OpenTune ships no public table turning it into SAE text,
+/// so it is stored as its number ([`Dtc::vag_number`]) and status, with no SAE
+/// [`System`]. `0x0000` records (padding) are skipped.
+///
+/// The forms are tried in [`KWP_DTC_FORMS`] order — the documented VAG form
+/// `18 02 FF 00`, the alternate all-codes form `18 00 FF 00`, then the two
+/// untried-on-this-ECU candidates `18 02 FF FF` (TBK/vag-tool) and the short
+/// `18 02`. A VAG EDC16 that rejects a form with a format/subfunction NRC
+/// (`0x12` subFunctionNotSupported/invalidFormat, `0x11` serviceNotSupported,
+/// or `0x31` requestOutOfRange) is retried with the next form. If every form is
+/// refused that way, DTC read is reported *unsupported in this format* rather
+/// than erroring the module out: the module still appears in the report
+/// (present, with its identity), and the scan continues. A non-format failure
+/// (mis-correlated or truncated reply, transport error) on any form stops the
+/// chain and is surfaced as-is. This matches the on-car EDC16 (`03G906021PL`,
+/// 1.9 TDI), which answered KWP identity but returned `negative response 0x12
+/// to service 0x18` for the stored-codes selector.
+fn read_dtcs_kwp(diag: &mut dyn RawDiag) -> Result<Vec<Dtc>, String> {
+    for form in KWP_DTC_FORMS {
+        match read_dtcs_kwp_form(diag, form) {
+            Ok(dtcs) => return Ok(dtcs),
+            // This form was refused with a format/subfunction NRC: try the next.
+            Err(e) if is_dtc_format_rejection(&e) => continue,
+            // A different failure (mis-correlated/truncated reply, transport
+            // error) is surfaced as-is rather than masked by the next form.
+            Err(e) => return Err(e),
+        }
+    }
+    Err(
+        "DTC read unsupported in this format (readDTCByStatus 18 02 FF 00, \
+         18 00 FF 00, 18 02 FF FF and 18 02 all refused)"
+            .into(),
+    )
+}
+
+/// Issue one `readDTCByStatus` form (the whole `0x18` application payload) and
+/// decode the `58 <count> (dtc_hi dtc_lo status)*` response into [`Dtc`]s (see
+/// [`read_dtcs_kwp`] for the fallback chain that chooses the form).
+fn read_dtcs_kwp_form(diag: &mut dyn RawDiag, req: &[u8]) -> Result<Vec<Dtc>, String> {
+    let resp = diag.request(req)?;
+    check(KWP_SID_READ_DTC_BY_STATUS, &resp)?;
+    // resp[0] = 0x58, resp[1] = count; the records are the 3-byte run after it.
+    if resp.len() < 2 {
+        return Err("0x18 response missing the DTC count byte".into());
+    }
+    let mut out = Vec::new();
+    for rec in resp[2..].chunks_exact(3) {
+        let code = u16::from_be_bytes([rec[0], rec[1]]);
+        if code == 0 {
+            continue; // no code / padding
+        }
+        out.push(Dtc {
+            code: code.to_string(),
+            description: format!(
+                "VAG fault number {code} (KWP2000; no public fault-number-to-text table)"
+            ),
+            system: None,
+            status: Some(rec[2]),
+            vag_number: Some(u32::from(code)),
+        });
+    }
+    Ok(out)
+}
+
+/// Whether a KWP error is a `readDTCByStatus` format/subfunction rejection
+/// worth retrying with the alternate `0x18` form: subFunctionNotSupported
+/// (`0x12`), serviceNotSupported (`0x11`) or requestOutOfRange (`0x31`). These
+/// are produced by [`check`] as `"negative response 0xNN to service 0x18"`.
+fn is_dtc_format_rejection(err: &str) -> bool {
+    err.starts_with("negative response 0x12")
+        || err.starts_with("negative response 0x11")
+        || err.starts_with("negative response 0x31")
 }
 
 // ---------------------------------------------------------------------------
@@ -531,6 +828,42 @@ pub fn scan(diag: &mut dyn RawDiag, modules: &VehicleModules) -> VehicleScan {
             .modules
             .iter()
             .map(|module| scan_module(diag, module))
+            .collect(),
+    }
+}
+
+/// Scan a whole vehicle where **each module is reached over its own
+/// transport**, opened on demand — the shape an application needs when the
+/// adapter is re-bound per module (an ELM327's fixed request/receive headers)
+/// or when a KWP module needs its own VW TP2.0 channel set up to its logical
+/// address.
+///
+/// For each module in order, `open_and_scan` is called to open that module's
+/// transport and scan it (typically: open a channel / re-bind the adapter,
+/// build a [`RawDiag`], then return [`scan_module`]'s result). The crucial
+/// property this adds over a bare loop: if `open_and_scan` returns `Err` — a
+/// **TP2.0 channel that never set up**, an adapter I/O error, a misconfigured
+/// module entry — that one module is recorded [`ModuleResult::unreachable`]
+/// with the reason and the scan **continues** to the next module, instead of a
+/// single non-answering module aborting the whole scan. The report still lists
+/// every module.
+///
+/// This is the non-fatal per-module boundary: a closure that opens a transport
+/// and propagates its open error with `?` is enough, and the failure is
+/// contained here. Modules that *do* open are scanned exactly as [`scan`] would
+/// scan them.
+pub fn scan_each<F>(modules: &VehicleModules, mut open_and_scan: F) -> VehicleScan
+where
+    F: FnMut(&ModuleAddr) -> Result<ModuleResult, String>,
+{
+    VehicleScan {
+        modules: modules
+            .modules
+            .iter()
+            .map(|module| {
+                open_and_scan(module)
+                    .unwrap_or_else(|reason| ModuleResult::unreachable(&module.name, reason))
+            })
             .collect(),
     }
 }
@@ -568,6 +901,13 @@ pub fn scan_module(diag: &mut dyn RawDiag, module: &ModuleAddr) -> ModuleResult 
         // Generic OBD modules are not identified by DID; mode 09 is out of
         // scope for this engine.
         Protocol::Obd => None,
+        Protocol::Kwp => match read_identity_kwp(diag) {
+            Ok(id) => Some(id),
+            Err(e) => {
+                errors.push(format!("identity: {e}"));
+                None
+            }
+        },
     };
 
     let dtcs = match read_dtcs(diag, module) {
@@ -639,6 +979,10 @@ pub fn clear_module(diag: &mut dyn RawDiag, module: &ModuleAddr) -> ClearResult 
                 ))
             }
         }),
+        // KWP2000 clearDiagnosticInformation, all groups (0xFF00).
+        Protocol::Kwp => diag
+            .request(&[KWP_SID_CLEAR_DTC, 0xFF, 0x00])
+            .and_then(|resp| check(KWP_SID_CLEAR_DTC, &resp)),
     };
 
     match result {
@@ -690,7 +1034,9 @@ mod tests {
         fn is_ping(req: &[u8]) -> bool {
             matches!(
                 req,
-                [SID_TESTER_PRESENT, 0x00] | [OBD_MODE_CURRENT_DATA, OBD_PID_SUPPORTED]
+                [SID_TESTER_PRESENT, 0x00]
+                    | [OBD_MODE_CURRENT_DATA, OBD_PID_SUPPORTED]
+                    | [KWP_SID_START_SESSION, KWP_DIAG_SESSION]
             )
         }
     }
@@ -706,9 +1052,10 @@ mod tests {
                     .get(next)
                     .ok_or_else(|| "ping past end of vehicle".to_string())?;
                 return if script.present {
-                    // A positive TesterPresent / supported-PID reply.
+                    // A positive TesterPresent / session / supported-PID reply.
                     match req {
                         [SID_TESTER_PRESENT, 0x00] => Ok(vec![0x7E, 0x00]),
+                        [KWP_SID_START_SESSION, s] => Ok(vec![0x50, *s]),
                         _ => Ok(vec![0x41, 0x00, 0x00, 0x00, 0x00]),
                     }
                 } else {
@@ -735,6 +1082,7 @@ mod tests {
             req_id: 0x700 + addr as u32,
             resp_id: 0x708 + addr as u32,
             protocol: Protocol::Uds,
+            tp20_addr: None,
         }
     }
 
@@ -745,6 +1093,20 @@ mod tests {
             req_id: 0x7DF,
             resp_id: 0x7E8,
             protocol: Protocol::Obd,
+            tp20_addr: None,
+        }
+    }
+
+    fn kwp(name: &str, tp20_addr: u8) -> ModuleAddr {
+        ModuleAddr {
+            name: name.into(),
+            addr: tp20_addr,
+            // TP2.0 setup is on the 0x200 broadcast; these ids are informational
+            // for a KWP module (the channel is opened by tp20_addr).
+            req_id: 0x200,
+            resp_id: 0x200 + tp20_addr as u32,
+            protocol: Protocol::Kwp,
+            tp20_addr: Some(tp20_addr),
         }
     }
 
@@ -824,10 +1186,10 @@ mod tests {
         assert_eq!(eng.dtcs.len(), 2);
         assert_eq!(eng.dtcs[0].code, "P0101");
         assert_eq!(eng.dtcs[0].status, Some(0x24));
-        assert_eq!(eng.dtcs[0].system, System::Powertrain);
+        assert_eq!(eng.dtcs[0].system, Some(System::Powertrain));
         assert_eq!(eng.dtcs[1].code, "U0100");
         assert_eq!(eng.dtcs[1].status, Some(0x2F));
-        assert_eq!(eng.dtcs[1].system, System::Network);
+        assert_eq!(eng.dtcs[1].system, Some(System::Network));
         // The DTC description came from the bundled table (reused, not invented).
         assert_eq!(
             eng.dtcs[0].description,
@@ -962,21 +1324,90 @@ mod tests {
 
     #[test]
     fn vehicle_modules_json_round_trip() {
+        // A mixed vehicle: a UDS engine, a generic OBD module, and a PQ-era
+        // DSG spoken to with KWP2000 over VW TP2.0 (protocol "kwp" + a logical
+        // tp20_addr). UDS/OBD modules omit tp20_addr entirely.
         let json = r#"{
             "vehicle": "VW Passat B7",
             "modules": [
                 {"name": "Engine", "addr": 1, "req_id": 2016, "resp_id": 2024, "protocol": "uds"},
-                {"name": "OBD", "addr": 0, "req_id": 2015, "resp_id": 2024, "protocol": "obd"}
+                {"name": "OBD", "addr": 0, "req_id": 2015, "resp_id": 2024, "protocol": "obd"},
+                {"name": "DSG", "addr": 2, "req_id": 512, "resp_id": 514, "protocol": "kwp", "tp20_addr": 2}
             ]
         }"#;
         let vm = VehicleModules::from_json(json).expect("parse");
         assert_eq!(vm.vehicle, "VW Passat B7");
-        assert_eq!(vm.modules.len(), 2);
+        assert_eq!(vm.modules.len(), 3);
         assert_eq!(vm.modules[0].protocol, Protocol::Uds);
+        assert_eq!(vm.modules[0].tp20_addr, None);
         assert_eq!(vm.modules[1].protocol, Protocol::Obd);
-        // Round-trips through serialisation.
-        let round = VehicleModules::from_json(&vm.to_json().unwrap()).unwrap();
+        assert_eq!(vm.modules[2].protocol, Protocol::Kwp);
+        assert_eq!(vm.modules[2].tp20_addr, Some(0x02));
+        // Round-trips through serialisation (a UDS module stays tp20_addr-less).
+        let text = vm.to_json().unwrap();
+        assert!(!text.contains("\"tp20_addr\": 0"), "UDS/OBD omit tp20_addr");
+        let round = VehicleModules::from_json(&text).unwrap();
         assert_eq!(round, vm);
+    }
+
+    #[test]
+    fn scans_a_kwp_module_over_a_scripted_transport() {
+        // A present KWP (VW TP2.0) module: it opens the 0x89 session on the
+        // ping, answers 0x1A 0x9B with a VAG record, and reports two VAG fault
+        // numbers with KWP status bytes via 0x18 02 FF 00.
+        let mut m = HashMap::new();
+        // 0x9B VAG record: 12 ASCII part, 4 ASCII sw, 10 binary, component text.
+        let mut rec = b"02E300040H  1234".to_vec();
+        rec.extend_from_slice(&[0, 1, 2, 3, 4, 5, 6, 7, 8, 9]);
+        rec.extend_from_slice(b"SIMULATED DSG");
+        let mut id = vec![0x5A, 0x9B];
+        id.extend_from_slice(&rec);
+        m.insert(vec![0x1A, 0x9B], id);
+        // 0x91 hardware number answers; 0x97 system name is refused (not fatal).
+        m.insert(vec![0x1A, 0x91], {
+            let mut v = vec![0x5A, 0x91];
+            v.extend_from_slice(b"02E300040H");
+            v
+        });
+        m.insert(vec![0x1A, 0x97], vec![0x7F, 0x1A, 0x12]);
+        // Two codes: fault 18034 (status 0xE3) and 544 (status 0x23), plus a
+        // 0x0000 padding record that must be skipped.
+        m.insert(
+            vec![0x18, 0x02, 0xFF, 0x00],
+            vec![
+                0x58, 0x02, 0x46, 0x72, 0xE3, 0x02, 0x20, 0x23, 0x00, 0x00, 0x00,
+            ],
+        );
+        let script = ModuleScript {
+            present: true,
+            responses: m,
+        };
+        let mut diag = ScriptDiag::new(vec![script]);
+        let modules = VehicleModules {
+            vehicle: "pq".into(),
+            modules: vec![kwp("DSG", 0x02)],
+        };
+        let report = scan(&mut diag, &modules);
+        let dsg = &report.modules[0];
+        assert!(dsg.present);
+        assert!(dsg.error.is_none(), "unexpected error: {:?}", dsg.error);
+        let id = dsg.identity.as_ref().expect("kwp identity");
+        assert!(id.vin.is_none(), "KWP 0x1A reports no VIN");
+        // part_number + sw_version + component (from 0x9B) + hw_number (0x91).
+        assert_eq!(id.dids.len(), 4);
+        assert_eq!(id.dids[0].label, "part_number");
+        assert_eq!(id.dids[0].text.as_deref(), Some("02E300040H"));
+        assert_eq!(id.dids[2].label, "component");
+        assert_eq!(id.dids[2].text.as_deref(), Some("SIMULATED DSG"));
+        // DTCs: VAG fault numbers + KWP status, no SAE system, padding skipped.
+        assert_eq!(dsg.dtcs.len(), 2);
+        assert_eq!(dsg.dtcs[0].vag_number, Some(18034));
+        assert_eq!(dsg.dtcs[0].code, "18034");
+        assert_eq!(dsg.dtcs[0].status, Some(0xE3));
+        assert_eq!(dsg.dtcs[0].system, None);
+        assert_eq!(dsg.dtcs[1].vag_number, Some(544));
+        assert_eq!(dsg.dtcs[1].status, Some(0x23));
+        assert_eq!(report.dtc_count(), 2);
     }
 
     #[test]
@@ -1009,5 +1440,188 @@ mod tests {
         let c = clear_module(&mut absent, &m);
         assert!(!c.cleared && c.error.is_none());
         assert!(!scan_module(&mut absent, &m).present);
+    }
+
+    #[test]
+    fn kwp_dtc_falls_back_to_plain_form_on_subfunction_not_supported() {
+        // An EDC16-style engine on KWP/TP2.0: identity ok, but the documented
+        // VAG DTC form `18 02 FF 00` is refused with NRC 0x12
+        // (subFunctionNotSupported) — the on-car `03G906021PL` symptom. The
+        // engine answers the alternate all-codes form `18 00 FF 00`, so the
+        // fallback must read its codes rather than erroring the module out.
+        let mut m = HashMap::new();
+        m.insert(vec![0x1A, 0x9B], vec![0x7F, 0x1A, 0x12]); // VAG record refused
+        m.insert(vec![0x1A, 0x91], {
+            let mut v = vec![0x5A, 0x91];
+            v.extend_from_slice(b"03G906021PL");
+            v
+        });
+        m.insert(vec![0x1A, 0x97], vec![0x7F, 0x1A, 0x12]); // system name refused
+                                                            // Primary stored-codes form refused; alternate all-codes form answers
+                                                            // one fault (0x3FE0 = 16352, status 0x21).
+        m.insert(vec![0x18, 0x02, 0xFF, 0x00], vec![0x7F, 0x18, 0x12]);
+        m.insert(
+            vec![0x18, 0x00, 0xFF, 0x00],
+            vec![0x58, 0x01, 0x3F, 0xE0, 0x21],
+        );
+        let script = ModuleScript {
+            present: true,
+            responses: m,
+        };
+        let mut diag = ScriptDiag::new(vec![script]);
+        let modules = VehicleModules {
+            vehicle: "edc16".into(),
+            modules: vec![kwp("Engine", 0x01)],
+        };
+        let report = scan(&mut diag, &modules);
+        let eng = &report.modules[0];
+        assert!(eng.present);
+        assert!(
+            eng.error.is_none(),
+            "fallback should read codes cleanly: {:?}",
+            eng.error
+        );
+        assert_eq!(eng.dtcs.len(), 1);
+        assert_eq!(eng.dtcs[0].vag_number, Some(16352));
+        assert_eq!(eng.dtcs[0].code, "16352");
+        assert_eq!(eng.dtcs[0].status, Some(0x21));
+        assert_eq!(eng.dtcs[0].system, None);
+    }
+
+    #[test]
+    fn kwp_dtc_falls_through_to_the_ff_ff_form_when_the_first_two_are_refused() {
+        // The on-car EDC16 symptom extended: both documented forms
+        // (`18 02 FF 00`, `18 00 FF 00`) are refused with NRC 0x12, but the
+        // TBK/vag-tool form `18 02 FF FF` answers. The chain must walk past the
+        // first two format rejections and read the codes from the third form
+        // rather than giving up — and must not need the short `18 02` form.
+        let mut m = HashMap::new();
+        m.insert(vec![0x1A, 0x9B], vec![0x7F, 0x1A, 0x12]); // VAG record refused
+        m.insert(vec![0x1A, 0x91], {
+            let mut v = vec![0x5A, 0x91];
+            v.extend_from_slice(b"03G906021PL");
+            v
+        });
+        m.insert(vec![0x1A, 0x97], vec![0x7F, 0x1A, 0x12]); // system name refused
+        m.insert(vec![0x18, 0x02, 0xFF, 0x00], vec![0x7F, 0x18, 0x12]);
+        m.insert(vec![0x18, 0x00, 0xFF, 0x00], vec![0x7F, 0x18, 0x12]);
+        // Third form answers one fault (0x3FE0 = 16352, status 0x21).
+        m.insert(
+            vec![0x18, 0x02, 0xFF, 0xFF],
+            vec![0x58, 0x01, 0x3F, 0xE0, 0x21],
+        );
+        let script = ModuleScript {
+            present: true,
+            responses: m,
+        };
+        let mut diag = ScriptDiag::new(vec![script]);
+        let modules = VehicleModules {
+            vehicle: "edc16".into(),
+            modules: vec![kwp("Engine", 0x01)],
+        };
+        let report = scan(&mut diag, &modules);
+        let eng = &report.modules[0];
+        assert!(eng.present);
+        assert!(
+            eng.error.is_none(),
+            "18 02 FF FF should read codes cleanly: {:?}",
+            eng.error
+        );
+        assert_eq!(eng.dtcs.len(), 1);
+        assert_eq!(eng.dtcs[0].vag_number, Some(16352));
+        assert_eq!(eng.dtcs[0].code, "16352");
+        assert_eq!(eng.dtcs[0].status, Some(0x21));
+        assert_eq!(eng.dtcs[0].system, None);
+    }
+
+    #[test]
+    fn kwp_dtc_all_forms_refused_is_reported_gently_without_dropping_module() {
+        // Every DTC form in the chain refused (0x12/0x11/0x31): the module stays
+        // present with its identity, and the error is the gentle "unsupported in
+        // this format" note — not the raw NRC, and never a dropped module.
+        let mut m = HashMap::new();
+        m.insert(vec![0x1A, 0x9B], vec![0x7F, 0x1A, 0x12]);
+        m.insert(vec![0x1A, 0x91], {
+            let mut v = vec![0x5A, 0x91];
+            v.extend_from_slice(b"03G906021PL");
+            v
+        });
+        m.insert(vec![0x1A, 0x97], vec![0x7F, 0x1A, 0x12]);
+        // Every form in the chain is refused with a format/subfunction NRC.
+        m.insert(vec![0x18, 0x02, 0xFF, 0x00], vec![0x7F, 0x18, 0x12]);
+        m.insert(vec![0x18, 0x00, 0xFF, 0x00], vec![0x7F, 0x18, 0x11]);
+        m.insert(vec![0x18, 0x02, 0xFF, 0xFF], vec![0x7F, 0x18, 0x12]);
+        m.insert(vec![0x18, 0x02], vec![0x7F, 0x18, 0x31]);
+        let script = ModuleScript {
+            present: true,
+            responses: m,
+        };
+        let mut diag = ScriptDiag::new(vec![script]);
+        let modules = VehicleModules {
+            vehicle: "edc16".into(),
+            modules: vec![kwp("Engine", 0x01)],
+        };
+        let report = scan(&mut diag, &modules);
+        let eng = &report.modules[0];
+        assert!(
+            eng.present,
+            "module still present despite unsupported DTC read"
+        );
+        assert!(eng.dtcs.is_empty());
+        let err = eng.error.as_ref().expect("gentle dtc error recorded");
+        assert!(
+            err.contains("dtc:") && err.contains("unsupported in this format"),
+            "{err}"
+        );
+        assert!(!err.contains("0x12"), "raw NRC should not leak: {err}");
+        assert!(
+            eng.identity
+                .as_ref()
+                .unwrap()
+                .dids
+                .iter()
+                .any(|d| d.label == "hw_number"),
+            "identity still read"
+        );
+    }
+
+    #[test]
+    fn scan_each_marks_an_unopenable_module_unreachable_and_continues() {
+        // Three modules; the middle one's transport refuses to open (a TP2.0
+        // channel that never set up). scan_each must record it unreachable
+        // (present=false, with the reason) and still scan the others — no hard
+        // abort of the whole scan.
+        let modules = VehicleModules {
+            vehicle: "mixed".into(),
+            modules: vec![uds("Engine", 0x01), kwp("Gearbox", 0x02), uds("ABS", 0x03)],
+        };
+        let report = scan_each(&modules, |m| -> Result<ModuleResult, String> {
+            if m.name == "Gearbox" {
+                return Err("open openport2: protocol error: TP2.0 channel setup to \
+                            logical address 0x02 did not answer within 1000 ms"
+                    .to_string());
+            }
+            // A present module that answers the probe and refuses everything
+            // else with a negative response (no identity, no codes).
+            let mut bound = |req: &[u8]| -> Result<Vec<u8>, String> {
+                match req {
+                    [0x3E, 0x00] => Ok(vec![0x7E, 0x00]),
+                    [0x19, 0x02, _] => Ok(vec![0x59, 0x02, 0xFF]),
+                    _ => Ok(vec![0x7F, req[0], 0x31]),
+                }
+            };
+            Ok(scan_module(&mut bound, m))
+        });
+        assert_eq!(report.modules.len(), 3);
+        assert!(report.modules[0].present, "engine scanned");
+        let gb = &report.modules[1];
+        assert!(!gb.present, "unopenable module is not present");
+        let err = gb.error.as_ref().expect("unreachable reason recorded");
+        assert!(err.contains("did not answer"), "reason carried: {err}");
+        assert!(
+            report.modules[2].present,
+            "ABS still scanned after the middle module failed to open"
+        );
+        assert_eq!(report.present().count(), 2);
     }
 }

@@ -392,10 +392,14 @@ fn print_group(g: &Group) {
         return;
     }
     println!("group {:3}: {}", g.group, g.raw_hex);
+    if let Some(t) = g.text() {
+        println!("           text: \"{t}\"");
+    }
     for c in &g.cells {
         let val = c
             .value
             .map(|x| format!("{x:.3} {}", c.unit))
+            .or_else(|| c.text.as_ref().map(|t| format!("\"{t}\"")))
             .unwrap_or_else(|| "raw".into());
         let what = match (&c.meaning, c.state) {
             (Some(m), MeaningState::FromDefinition) => format!("{} ({})", m.name, m.source),

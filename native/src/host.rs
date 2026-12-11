@@ -851,6 +851,10 @@ pub struct LinkInfo {
 pub type DiagJob =
     Box<dyn FnOnce(&mut dyn RawDiag) -> Result<Box<dyn Any + Send>, String> + Send + 'static>;
 
+/// Progress callback for a full image read ([`AdapterAccess::read_image`]):
+/// the driver reports each [`opentune_core::Progress`] as the read advances.
+pub type ImageProgress = Box<dyn FnMut(opentune_core::Progress) + Send>;
+
 /// Diagnostics through the app's adapter. Implementations serialize access
 /// (one operation at a time) and never let a view open a driver itself.
 ///
@@ -884,6 +888,32 @@ pub trait AdapterAccess: Send + Sync {
     /// What the connected adapter can do (its last probe), if known.
     fn capabilities(&self) -> Option<Capabilities> {
         None
+    }
+
+    /// A full READ-ONLY memory read of `region` on `target`, through the
+    /// driver's own [`read_memory`](opentune_core::Interface::read_memory):
+    /// the UDS upload path, a boot loader, or the mock driver's file read —
+    /// whatever the driver implements. It returns the ECU identity (for the
+    /// vault label, best effort) and the bytes read. Read-only; `progress`
+    /// gets every [`opentune_core::Progress`] the driver reports. This is the
+    /// native equivalent of the CLI's `dump` read.
+    ///
+    /// HONESTY: the read only works where the adapter/ECU supports it (the
+    /// `mock` driver, a loader, a boot-capable ECU). An ECU that refuses a
+    /// full read over OBD (EDC16/EDC17 refuse UDS requestUpload 0x35), or a
+    /// driver with no flash memory (the virtual car), returns the driver's
+    /// own error here — it is surfaced, never faked.
+    ///
+    /// Blocking: call it from a job.
+    fn read_image_job(
+        &self,
+        op: &str,
+        target: DiagTarget,
+        region: opentune_core::MemoryRegion,
+        progress: ImageProgress,
+    ) -> Result<(opentune_core::EcuId, Vec<u8>), String> {
+        let _ = (op, target, region, progress);
+        Err(UNSUPPORTED.into())
     }
 
     /// A NON-persistent action on the module the user confirmed
@@ -1178,6 +1208,22 @@ impl dyn AdapterAccess {
         // an ECU change needs confirm_ecu + mutate / actuate.
         let f = move |d: &mut dyn RawDiag| f(&mut ReadOnlyDiag(d));
         unbox(self.read_job(op, target, boxed(f)))
+    }
+
+    /// Read `region` on `target` through the driver's own `read_memory` (the
+    /// native equivalent of the CLI's `dump` read). Returns `(ecu id, bytes)`;
+    /// `progress` gets every [`opentune_core::Progress`] the driver reports.
+    /// The driver's error surfaces unchanged — see [`read_image_job`].
+    ///
+    /// [`read_image_job`]: AdapterAccess::read_image_job
+    pub fn read_image(
+        &self,
+        op: &str,
+        target: DiagTarget,
+        region: opentune_core::MemoryRegion,
+        progress: impl FnMut(opentune_core::Progress) + Send + 'static,
+    ) -> Result<(opentune_core::EcuId, Vec<u8>), String> {
+        self.read_image_job(op, target, region, Box::new(progress))
     }
 
     /// Run `f`, which changes the ECU, on the module the user confirmed.
@@ -2895,6 +2941,10 @@ mod tests {
         assert_eq!(e, UNSUPPORTED);
         assert_eq!(a.scan("x", |_m| Ok(())).unwrap_err(), UNSUPPORTED);
         let e = a.raw("x", RawBinding::new(TCU), |_i| Ok(())).unwrap_err();
+        assert_eq!(e, UNSUPPORTED);
+        let e = a
+            .read_image("x", TCU, opentune_core::MemoryRegion::new(0, 4), |_p| {})
+            .unwrap_err();
         assert_eq!(e, UNSUPPORTED);
         assert!(mock.targets.lock().unwrap().is_empty(), "nothing ran");
     }

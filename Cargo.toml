@@ -22,6 +22,7 @@ members = [
     "crates/drivers/isotp-ble-bridge",
     "crates/drivers/doip",
     "crates/opentune-dtc",
+    "crates/opentune-cvnref",
     "crates/opentune-definitions",
     "crates/opentune-vin",
     "crates/opentune-ffi",

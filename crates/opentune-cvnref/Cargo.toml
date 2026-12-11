@@ -1,0 +1,14 @@
+[package]
+name = "opentune-cvnref"
+version = "0.1.0"
+edition = "2021"
+license = "GPL-3.0-or-later"
+repository = "https://github.com/ebjerk01/opentune"
+authors = ["OpenTune contributors"]
+rust-version = "1.75"
+description = "Community CALID -> known-stock CVN reference for OpenTune (stock vs. modified calibration)"
+publish = false
+
+# No dependencies: the reference table is embedded with include_str! and parsed
+# once. The data is community/user-populated (see README.md), never fabricated.
+[dependencies]

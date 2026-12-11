@@ -438,33 +438,68 @@ pub fn run_autoscan(
     let modules = VehicleModules::from_json(&text)
         .map_err(|e| anyhow!("parse module map {}: {e}", modules_path.display()))?;
 
-    // Bind the adapter to each module's own request/response ids before
-    // probing it (as the desktop does): one binding would send every module's
-    // requests to the one ECU it is bound to.
-    let mut results = Vec::with_capacity(modules.modules.len());
-    for m in &modules.modules {
-        let mut drv = reg
-            .make(driver)
-            .ok_or_else(|| anyhow!("unknown driver '{driver}'"))?;
-        let mut cfg = ConnectConfig {
-            tx_id: m.req_id,
-            rx_id: m.resp_id,
-            ..ConnectConfig::default()
-        };
-        if let Some(store) = store {
-            cfg.options
-                .insert("coding_store".into(), store.to_string_lossy().into_owned());
-        }
-        apply_serial_env(&mut cfg);
-        drv.open(&cfg).map_err(|e| anyhow!("open {driver}: {e}"))?;
-        let transport = drv
-            .diag()
-            .ok_or_else(|| anyhow!("driver '{driver}' does not expose a diagnostic transport"))?;
-        let mut diag = CoreDiag::new(transport, timeout_ms);
-        results.push(opentune_diag::autoscan::scan_module(&mut diag, m));
-        let _ = drv.close();
-    }
-    let scan = opentune_diag::autoscan::VehicleScan { modules: results };
+    // Bind the adapter to each module's own addressing before probing it (as
+    // the desktop does): one binding would send every module's requests to the
+    // one ECU it is bound to. A UDS/OBD module binds the adapter to its
+    // request/response CAN ids; a KWP (VW TP2.0) module instead opens a TP2.0
+    // channel to its logical address (the driver builds it on `open`), over
+    // which the scan speaks KWP2000 — the same config shape opentune-dsg uses.
+    // A module that cannot be reached (its TP2.0 channel never sets up, the
+    // adapter errors on open) must be recorded absent/unreachable and the scan
+    // must continue to the next module — a non-answering module (an absent
+    // cluster, a gearbox on a manual car) must never hard-abort the whole scan.
+    // `scan_each` contains a per-module open failure at that boundary: the
+    // closure opens the module's transport, propagating any failure with `?`,
+    // and that module is reported unreachable with the reason.
+    let scan = opentune_diag::autoscan::scan_each(
+        &modules,
+        |m| -> std::result::Result<opentune_diag::autoscan::ModuleResult, String> {
+            let mut drv = reg
+                .make(driver)
+                .ok_or_else(|| format!("unknown driver '{driver}'"))?;
+            let mut cfg = match m.protocol {
+                opentune_diag::autoscan::Protocol::Kwp => {
+                    let addr = m.tp20_addr.ok_or_else(|| {
+                        format!(
+                            "module '{}' is protocol kwp but declares no tp20_addr",
+                            m.name
+                        )
+                    })?;
+                    let mut c = ConnectConfig {
+                        protocol: opentune_core::Protocol::Vwtp20,
+                        diag_layer: opentune_core::DiagLayer::Kwp2000,
+                        tx_id: u32::from(addr),
+                        rx_id: 0x300,
+                        ..ConnectConfig::default()
+                    };
+                    c.options.insert("transport".into(), "tp20".into());
+                    c.options
+                        .insert("tp20_addr".into(), format!("0x{addr:02X}"));
+                    c
+                }
+                _ => ConnectConfig {
+                    tx_id: m.req_id,
+                    rx_id: m.resp_id,
+                    ..ConnectConfig::default()
+                },
+            };
+            if let Some(store) = store {
+                cfg.options
+                    .insert("coding_store".into(), store.to_string_lossy().into_owned());
+            }
+            apply_serial_env(&mut cfg);
+            drv.open(&cfg).map_err(|e| format!("open {driver}: {e}"))?;
+            let transport = drv.diag().ok_or_else(|| {
+                format!("driver '{driver}' does not expose a diagnostic transport")
+            })?;
+            let result = {
+                let mut diag = CoreDiag::new(transport, timeout_ms);
+                opentune_diag::autoscan::scan_module(&mut diag, m)
+            };
+            let _ = drv.close();
+            Ok(result)
+        },
+    );
 
     // `--json`: the whole VehicleScan (codes, status, descriptions, identity
     // DIDs) as pretty JSON on stdout, nothing else, so it can be piped.

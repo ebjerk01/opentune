@@ -1,0 +1,35 @@
+# OpenTune stock CALID -> CVN reference (community / user data).
+#
+# Format: one entry per line, TAB-separated:
+#     CALID <TAB> CVN <TAB> PROVENANCE
+#
+#   CALID       calibration ID exactly as read over OBD mode 09 infotype 04
+#               (ASCII, e.g. 03L906018BN or 03L906018BNQ9977).
+#   CVN         a KNOWN-STOCK calibration verification number for that CALID,
+#               8 hex digits as read over mode 09 infotype 06 (case/spacing is
+#               normalised; 0x prefix optional). One CALID may have several
+#               stock CVNs -> add one line each.
+#   PROVENANCE  where this stock pair was verified (free text). REQUIRED in
+#               spirit: never add a line you cannot vouch for.
+#
+# Lines beginning with '#' and blank lines are ignored.
+#
+# HONESTY CONTRACT
+# ----------------
+# This file holds ONLY genuinely-verified stock pairs. Do NOT invent a "stock"
+# CVN to make a car read clean. If a CALID is not listed, OpenTune reports
+# "no stock reference" (unknown) for it -- it never guesses "stock". A CVN is
+# only ever called "matches stock" against a pair recorded here.
+#
+# It ships EMPTY of real-vehicle data by default. Populate it from your own
+# verified stock reads (keep a record of the car / source in PROVENANCE) or
+# from community submissions whose provenance you trust, the same way the VCDS
+# label files are community-populated.
+#
+# The two entries below are the OpenTune OFFLINE SIMULATOR fixtures only
+# (opentune-core obd::sim / `opentune obd info --driver obdsim`). They are NOT
+# claims about any real vehicle; they exist so the stock-vs-modified path has
+# something to resolve in tests and the demo.
+
+OT-DEMO-CAL-0001	1A2B3C4D	example: OpenTune offline simulator fixture (not a real vehicle)
+OT-DEMO-DPF-0001	0000BEEF	example: OpenTune offline simulator fixture (not a real vehicle)

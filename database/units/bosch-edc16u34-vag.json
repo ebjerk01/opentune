@@ -221,17 +221,27 @@
     {
       "title": "Microtronik Volkswagen EDC16U34 support list: OBD read/write and open-case access",
       "url": "https://www.microtronik.com/support/hexprogeculist/Volkswagen/EDC16U34"
+    },
+    {
+      "title": "TBK/vag-tool (MIT), src/kwp2000.rs: VW TP2.0 fault-memory read sends 18 02 FF FF",
+      "url": "https://github.com/TBK/vag-tool/blob/main/src/kwp2000.rs"
+    },
+    {
+      "title": "OpenTune engine-over-TP2.0/KWP read path (crates/opentune-core engine_tp20): identify + live measuring blocks hardware-validated on a Golf 1.9 TDI BKC (03G906021PL / HW 03G906021AN / SW 1129) at TP2.0 logical 0x01, 2026-12-01",
+      "url": "https://github.com/ebjerk01/opentune/blob/main/crates/opentune-core/src/protocol/engine_tp20.rs"
     }
   ],
   "access": {
     "obd": {
       "mode": "read+write",
-      "protocol": "OpenTune configures KWP2000 over ISO-TP on CAN and lists UDS as vehicle-dependent.",
-      "notes": "Microtronik lists OBD reading and writing. OpenTune defines a full OBD read of the 2 MiB flash and a writable calibration region. The support list does not specify read length or confirm the protocol for each vehicle.",
+      "protocol": "Diagnostics over KWP2000. On the hardware-captured Golf BKC the engine answered KWP2000 over a VW TP2.0 channel at logical address 0x01 (not UDS/ISO-TP, which timed out); other cars in this family answer KWP2000 over ISO-TP on CAN, and some UDS.",
+      "notes": "Hardware-confirmed on a Golf 1.9 TDI BKC (03G906021PL), 2026-12-01: identify (0x1A 9B/91) and live measuring blocks (0x21 groups) read cleanly over TP2.0/KWP at 0x01 with no security. Stored DTCs (0x18) are not yet confirmed on this unit - the documented 18 02 FF 00 and 18 00 FF 00 were refused with NRC 0x12; OpenTune now also tries 18 02 FF FF (the form TBK/vag-tool sends) and the short 18 02, both still to validate on this ECU. A complete calibration/flash read is NOT confirmed over OBD here: Microtronik's support list claims OBD read+write (community, tool holds the key), but a 0x23 readMemoryByAddress is refused without SecurityAccess, so a full original read in OpenTune is bench/boot only (see security). The support list does not specify read length or per-vehicle protocol.",
       "confidence": "community",
       "sources": [
         5,
-        6
+        6,
+        7,
+        8
       ]
     },
     "bench": {
@@ -257,13 +267,13 @@
       ]
     },
     "security": {
-      "diag_read": "unknown",
-      "flash_write": "unknown",
-      "notes": "Neither the unit definition nor the support list states the access requirement for a complete diagnostic read or for programming. OpenTune ships no OEM key.",
-      "confidence": "unverified",
+      "diag_read": "required",
+      "flash_write": "required",
+      "notes": "Live diagnostics are open: on the hardware-captured BKC, identify, measuring blocks and session all answered with no SecurityAccess. A complete read, though, is gated - a 0x23 readMemoryByAddress is refused without SecurityAccess (NRC 0x33), so a full calibration/memory read and programming both need a seed/key (bench/boot path). OpenTune ships no OEM key, so it cannot perform a complete read or write over the diagnostic bus. Microtronik's support list claims OBD read+write with its own tooling.",
+      "confidence": "community",
       "sources": [
-        5,
-        6
+        6,
+        8
       ]
     }
   }
