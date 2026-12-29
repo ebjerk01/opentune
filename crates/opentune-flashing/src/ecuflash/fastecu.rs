@@ -13,6 +13,7 @@
 //! | FastECU behaviour | Import |
 //! |---|---|
 //! | `startpos` / `interval` table attributes (hex): cell *i* lives at `address + (i·interval + startpos−1)·size` | `startpos` > 1 with `interval` 1 is a plain address shift → applied, clean. `interval` > 1 is interleaved storage → **refused** (`stride-noncontiguous`). |
+//! | `swapxy="true"` on a 3D table: cells stored top to bottom first | imported with the X and Y axes exchanged, noted. |
 //! | `Switch` / `Selectable` / `MultiSelectable` tables, `bloblist` storage | enumerated byte patterns, not numeric maps → **refused** (out of scope, `ObjectKind::Switch`). |
 //! | `uint24` / `int24` storage | no exact OpenTune type → **refused**. |
 //! | floats are always read big-endian, whatever `endian` says | the def's `endian="little"` on a float is overridden to big-endian → **warned** (`float-endian`). |
@@ -24,7 +25,7 @@
 //! ends in a clean / warned / refused [`ObjectReport`]; non-linear equations
 //! are imported pre-scaled with a warning; nothing is guessed silently.
 
-use crate::ecuflash::{storage_to_type, Error, Result, RomId};
+use crate::ecuflash::{is_true, storage_to_type, swap_xy, Error, Result, RomId};
 use opentune_core::ecudef::{AxisDef, DataType, Endian, MapDef, Scaling};
 use opentune_definitions::xdf::math::{linear_from_equation, LinearFit};
 use opentune_definitions::xdf::report::{self, kinds, ObjectKind, ObjectReport, Summary, Tracker};
@@ -1020,6 +1021,11 @@ fn build_table(name: &str, l: &Layers, env: &Env) -> (Option<MapDef>, ObjectRepo
         min: res.min,
         max: res.max,
     };
+    let map = if kind == 3 && is_true(l.attr("swapxy")) {
+        swap_xy(map)
+    } else {
+        map
+    };
     (Some(map), tr.finish(name, ObjectKind::Table))
 }
 
@@ -1476,6 +1482,32 @@ mod tests {
             ),
             Err(Error::RomNotFound(_))
         ));
+    }
+
+    /// `swapxy` on the base table applies to the calibration's table as well.
+    #[test]
+    fn swapxy_exchanges_the_axes_and_is_inherited() {
+        let src = EF.replace(
+            r#"<table name="Fuel" type="3D""#,
+            r#"<table name="Fuel" type="3D" swapxy="true""#,
+        );
+        let imp = parse_fastecu(&src, &Options::default(), none).unwrap();
+        let m = imp.maps.iter().find(|m| m.name == "Fuel").unwrap();
+        assert_eq!((m.rows, m.cols, m.address), (4, 3, 0x1000));
+        assert_eq!(m.x_axis.as_ref().unwrap().name, "Load");
+        assert_eq!(m.y_axis.as_ref().unwrap().address, Some(0x2000));
+        assert!(m.notes.contains("swapxy"), "{}", m.notes);
+
+        let base = r#"<rom><romid><xmlid>B</xmlid></romid>
+            <scaling name="S" toexpr="x" storagetype="uint8"/>
+            <table name="T" type="3D" scaling="S" swapxy="true">
+              <table name="R" type="X Axis" elements="4" scaling="S"/>
+              <table name="L" type="Y Axis" elements="2" scaling="S"/>
+            </table></rom>"#;
+        let child = r#"<rom><romid><xmlid>C</xmlid></romid><include>B</include>
+            <table name="T" address="1000"/></rom>"#;
+        let imp = parse_fastecu(child, &Options::default(), |_| Some(base.into())).unwrap();
+        assert_eq!((imp.maps[0].rows, imp.maps[0].cols), (4, 2));
     }
 
     #[test]

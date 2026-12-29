@@ -276,9 +276,8 @@ pub mod typeflags {
     /// (row = y, col = x, column-fastest) convention OpenTune reads with — i.e.
     /// the rows and columns are swapped in storage order. RomRaider's XDF
     /// converter honours this bit by setting `swapxy=true` on the table. OpenTune
-    /// does not yet model a per-map storage orientation, so this crate *detects*
-    /// and *flags* the bit (orientation unverified) but never silently
-    /// transposes a map. See the README and the swap-flag test.
+    /// has no per-map storage orientation, so such a table is imported with its
+    /// X and Y axes exchanged and a note that says so.
     pub const SWAP_XY: u32 = 0x04;
 }
 

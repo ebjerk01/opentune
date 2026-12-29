@@ -20,7 +20,7 @@ ASAP2_VERSION 1 71
     /end MOD_COMMON
 
     /begin RECORD_LAYOUT RL_MAP
-      FNC_VALUES 1 SWORD COLUMN_DIR DIRECT
+      FNC_VALUES 1 SWORD ROW_DIR DIRECT
     /end RECORD_LAYOUT
 
     /begin RECORD_LAYOUT RL_AXIS
@@ -207,8 +207,8 @@ fn msb_first_vs_msb_last() {
 fn record_layout_byte_order_overrides_module_default() {
     // Give RL_MAP its own MSB_LAST while the module default stays MSB_FIRST.
     let src = SAMPLE.replace(
-        "FNC_VALUES 1 SWORD COLUMN_DIR DIRECT",
-        "FNC_VALUES 1 SWORD COLUMN_DIR DIRECT\n      BYTE_ORDER MSB_LAST",
+        "FNC_VALUES 1 SWORD ROW_DIR DIRECT",
+        "FNC_VALUES 1 SWORD ROW_DIR DIRECT\n      BYTE_ORDER MSB_LAST",
     );
     let imp = parse_a2l(&src).expect("parse");
     let m = imp.maps.iter().find(|m| m.name == "map0001").unwrap();
@@ -237,7 +237,7 @@ fn comment_and_whitespace_torture() {
 /begin PROJECT P /* inline */ \"p\"\r\n\
 \t/begin MODULE M \"\" // trailing comment\r\n\
 \t\t/begin MOD_COMMON \"\" BYTE_ORDER MSB_FIRST /end MOD_COMMON\r\n\
-\t\t/begin RECORD_LAYOUT R FNC_VALUES 1 UBYTE COLUMN_DIR DIRECT /end RECORD_LAYOUT\r\n\
+\t\t/begin RECORD_LAYOUT R FNC_VALUES 1 UBYTE ROW_DIR DIRECT /end RECORD_LAYOUT\r\n\
 \t\t/begin COMPU_METHOD C \"say \"\"hi\"\"\" IDENTITY \"%.0\" \"deg\" /end COMPU_METHOD\r\n\
 \t\t/begin CHARACTERISTIC v /* name */ \"desc\" VALUE 0x40 R 0 C 0 255 /end CHARACTERISTIC\r\n\
 \t/end MODULE\r\n\
@@ -273,7 +273,7 @@ fn val_blk_matrix_dim() {
 /begin PROJECT P ""
   /begin MODULE M ""
     /begin MOD_COMMON "" BYTE_ORDER MSB_LAST /end MOD_COMMON
-    /begin RECORD_LAYOUT R FNC_VALUES 1 UWORD COLUMN_DIR DIRECT /end RECORD_LAYOUT
+    /begin RECORD_LAYOUT R FNC_VALUES 1 UWORD ROW_DIR DIRECT /end RECORD_LAYOUT
     /begin COMPU_METHOD C "" IDENTITY "%.0" "" /end COMPU_METHOD
     /begin CHARACTERISTIC blk "block" VAL_BLK 0x100 R 0 C 0 100
       MATRIX_DIM 4 3 1
@@ -299,7 +299,7 @@ fn std_axis_address_computed_from_record_layout() {
     /begin MOD_COMMON "" BYTE_ORDER MSB_FIRST /end MOD_COMMON
     /begin RECORD_LAYOUT RL_STD
       AXIS_PTS_X 1 UWORD INDEX_INCR DIRECT
-      FNC_VALUES 2 UBYTE COLUMN_DIR DIRECT
+      FNC_VALUES 2 UBYTE ROW_DIR DIRECT
     /end RECORD_LAYOUT
     /begin COMPU_METHOD C "" IDENTITY "%.0" "" /end COMPU_METHOD
     /begin CHARACTERISTIC crv "c" CURVE 0x1000 RL_STD 0 C 0 100
@@ -336,7 +336,7 @@ fn std_axis_address_declined_when_layout_unmodeled() {
     /begin RECORD_LAYOUT RL_STD
       AXIS_PTS_X 1 UWORD INDEX_INCR DIRECT
       ALIGNMENT_WORD 2
-      FNC_VALUES 2 UBYTE COLUMN_DIR DIRECT
+      FNC_VALUES 2 UBYTE ROW_DIR DIRECT
     /end RECORD_LAYOUT
     /begin COMPU_METHOD C "" IDENTITY "%.0" "" /end COMPU_METHOD
     /begin CHARACTERISTIC crv "c" CURVE 0x1000 RL_STD 0 C 0 100
@@ -365,7 +365,7 @@ fn cuboid_sliced_into_separate_maps() {
 /begin PROJECT P ""
   /begin MODULE M ""
     /begin MOD_COMMON "" BYTE_ORDER MSB_FIRST /end MOD_COMMON
-    /begin RECORD_LAYOUT R FNC_VALUES 1 UWORD COLUMN_DIR DIRECT /end RECORD_LAYOUT
+    /begin RECORD_LAYOUT R FNC_VALUES 1 UWORD ROW_DIR DIRECT /end RECORD_LAYOUT
     /begin COMPU_METHOD C "" IDENTITY "%.0" "deg" /end COMPU_METHOD
     /begin CHARACTERISTIC cube "3d table" CUBOID 0x5000 R 0 C 0 100
       /begin AXIS_DESCR STD_AXIS x_in C 4 0 100 /end AXIS_DESCR
@@ -398,7 +398,7 @@ fn cuboid_slice_cap_flags_overflow() {
 /begin PROJECT P ""
   /begin MODULE M ""
     /begin MOD_COMMON "" BYTE_ORDER MSB_FIRST /end MOD_COMMON
-    /begin RECORD_LAYOUT R FNC_VALUES 1 UBYTE COLUMN_DIR DIRECT /end RECORD_LAYOUT
+    /begin RECORD_LAYOUT R FNC_VALUES 1 UBYTE ROW_DIR DIRECT /end RECORD_LAYOUT
     /begin COMPU_METHOD C "" IDENTITY "%.0" "" /end COMPU_METHOD
     /begin CHARACTERISTIC cube "big" CUBOID 0x6000 R 0 C 0 100
       /begin AXIS_DESCR STD_AXIS x_in C 2 0 100 /end AXIS_DESCR
@@ -434,7 +434,7 @@ fn fix_axis_par_huge_count_is_capped() {
 /begin PROJECT P ""
   /begin MODULE M ""
     /begin MOD_COMMON "" BYTE_ORDER MSB_FIRST /end MOD_COMMON
-    /begin RECORD_LAYOUT R FNC_VALUES 1 UBYTE COLUMN_DIR DIRECT /end RECORD_LAYOUT
+    /begin RECORD_LAYOUT R FNC_VALUES 1 UBYTE ROW_DIR DIRECT /end RECORD_LAYOUT
     /begin COMPU_METHOD C "" IDENTITY "%.0" "" /end COMPU_METHOD
     /begin CHARACTERISTIC crv "c" CURVE 0x1000 R 0 C 0 100
       /begin AXIS_DESCR
@@ -496,7 +496,7 @@ fn unresolved_com_axis_is_flagged() {
 /begin PROJECT P ""
   /begin MODULE M ""
     /begin MOD_COMMON "" BYTE_ORDER MSB_FIRST /end MOD_COMMON
-    /begin RECORD_LAYOUT R FNC_VALUES 1 SWORD COLUMN_DIR DIRECT /end RECORD_LAYOUT
+    /begin RECORD_LAYOUT R FNC_VALUES 1 SWORD ROW_DIR DIRECT /end RECORD_LAYOUT
     /begin COMPU_METHOD C "" IDENTITY "%.0" "" /end COMPU_METHOD
     /begin CHARACTERISTIC crv "c" CURVE 0x200 R 0 C 0 100
       /begin AXIS_DESCR
@@ -512,4 +512,131 @@ fn unresolved_com_axis_is_flagged() {
     let x = m.x_axis.as_ref().expect("x axis");
     assert_eq!(x.axis_ref.as_deref(), Some("MISSING_AXIS"));
     assert!(m.notes.contains("unresolved"), "notes: {}", m.notes);
+}
+
+/// One MAP of 3 X points by 2 Y points, both axes inline, with the given
+/// `FNC_VALUES` index mode and extra characteristic text.
+fn inline_map(mode: &str, extra: &str) -> MapDef {
+    let src = format!(
+        r#"
+/begin PROJECT P "" /begin MODULE M ""
+  /begin MOD_COMMON "" BYTE_ORDER MSB_LAST /end MOD_COMMON
+  /begin RECORD_LAYOUT RL
+    AXIS_PTS_X 1 UWORD INDEX_INCR DIRECT
+    AXIS_PTS_Y 2 UBYTE INDEX_INCR DIRECT
+    FNC_VALUES 3 UBYTE {mode} DIRECT
+  /end RECORD_LAYOUT
+  /begin CHARACTERISTIC m "" MAP 0x100 RL 0 NO_COMPU_METHOD 0 255
+    /begin AXIS_DESCR STD_AXIS rpm NO_COMPU_METHOD 3 0 9000 /end AXIS_DESCR
+    /begin AXIS_DESCR STD_AXIS load NO_COMPU_METHOD 2 0 100 /end AXIS_DESCR
+    {extra}
+  /end CHARACTERISTIC
+/end MODULE /end PROJECT"#
+    );
+    parse_a2l(&src).expect("parse").maps.remove(0)
+}
+
+/// ASAP2 appendix B: "in columns" is W(x1,y1), W(x1,y2), …, so the second cell
+/// in memory belongs to the *second Y* point. "In rows" it is the second X.
+#[test]
+fn column_dir_maps_are_imported_with_the_axes_exchanged() {
+    let col = inline_map("COLUMN_DIR", "");
+    assert_eq!((col.rows, col.cols), (3, 2));
+    let (x, y) = (col.x_axis.unwrap(), col.y_axis.unwrap());
+    assert_eq!(
+        (x.name.as_str(), x.count, x.address),
+        ("load", 2, Some(0x106))
+    );
+    assert_eq!(
+        (y.name.as_str(), y.count, y.address),
+        ("rpm", 3, Some(0x100))
+    );
+    assert_eq!((x.data_type, y.data_type), (DataType::U8, DataType::U16));
+    // 3 UWORD + 2 UBYTE breakpoints come first, however the cells are ordered.
+    assert_eq!(col.address, 0x108);
+    assert!(col.notes.contains("COLUMN_DIR"), "{}", col.notes);
+
+    let row = inline_map("ROW_DIR", "");
+    assert_eq!((row.rows, row.cols), (2, 3));
+    assert_eq!(row.x_axis.unwrap().name, "rpm");
+    assert_eq!(row.address, 0x108);
+    assert!(!row.notes.contains("exchanged"), "{}", row.notes);
+}
+
+#[test]
+fn interleaved_values_are_flagged() {
+    let m = inline_map("ALTERNATE_WITH_X", "");
+    assert!(m.notes.contains("not the table values"), "{}", m.notes);
+}
+
+#[test]
+fn column_dir_cuboid_faces_are_exchanged_too() {
+    let src = r#"
+/begin PROJECT P "" /begin MODULE M ""
+  /begin RECORD_LAYOUT R FNC_VALUES 1 UWORD COLUMN_DIR DIRECT /end RECORD_LAYOUT
+  /begin CHARACTERISTIC cube "" CUBOID 0x5000 R 0 NO_COMPU_METHOD 0 100
+    /begin AXIS_DESCR FIX_AXIS x_in NO_COMPU_METHOD 4 0 100 FIX_AXIS_PAR_DIST 0 1 4 /end AXIS_DESCR
+    /begin AXIS_DESCR FIX_AXIS y_in NO_COMPU_METHOD 3 0 100 FIX_AXIS_PAR_DIST 0 1 3 /end AXIS_DESCR
+    /begin AXIS_DESCR FIX_AXIS z_in NO_COMPU_METHOD 2 0 100 FIX_AXIS_PAR_DIST 0 1 2 /end AXIS_DESCR
+  /end CHARACTERISTIC
+/end MODULE /end PROJECT"#;
+    let imp = parse_a2l(src).expect("parse");
+    assert_eq!(imp.maps.len(), 2);
+    let s = &imp.maps[1];
+    assert_eq!((s.rows, s.cols, s.address), (4, 3, 0x5000 + 24));
+    assert_eq!(s.x_axis.as_ref().unwrap().name, "y_in");
+}
+
+/// `BYTE_ORDER` on the object itself wins over the module default, and covers
+/// the axes stored inside its record.
+#[test]
+fn a_characteristics_own_byte_order_wins() {
+    let m = inline_map("ROW_DIR", "BYTE_ORDER MSB_FIRST");
+    assert_eq!(m.endian, Endian::Big);
+    assert_eq!(m.x_axis.unwrap().endian, Endian::Big);
+    assert_eq!(inline_map("ROW_DIR", "").endian, Endian::Little);
+}
+
+/// A shared axis with the given record layout and extra `AXIS_PTS` text.
+fn shared_axis(layout: &str, extra: &str) -> (AxisDef, String) {
+    let src = format!(
+        r#"
+/begin PROJECT P "" /begin MODULE M ""
+  /begin MOD_COMMON "" BYTE_ORDER MSB_LAST /end MOD_COMMON
+  /begin RECORD_LAYOUT R FNC_VALUES 1 UBYTE ROW_DIR DIRECT /end RECORD_LAYOUT
+  /begin RECORD_LAYOUT AX {layout} /end RECORD_LAYOUT
+  /begin AXIS_PTS A "" 0x8000 no_input AX 0 NO_COMPU_METHOD 8 0 100 {extra} /end AXIS_PTS
+  /begin CHARACTERISTIC c "" CURVE 0x100 R 0 NO_COMPU_METHOD 0 255
+    /begin AXIS_DESCR COM_AXIS in NO_COMPU_METHOD 8 0 100 AXIS_PTS_REF A /end AXIS_DESCR
+  /end CHARACTERISTIC
+/end MODULE /end PROJECT"#
+    );
+    let m = parse_a2l(&src).expect("parse").maps.remove(0);
+    (m.x_axis.expect("x axis"), m.notes)
+}
+
+/// The breakpoints of a shared axis start after the point count stored with it.
+#[test]
+fn shared_axis_breakpoints_start_after_the_stored_count() {
+    let pts = |pos: u32| format!("AXIS_PTS_X {pos} UWORD INDEX_INCR DIRECT");
+    let (x, notes) = shared_axis(&format!("NO_AXIS_PTS_X 1 UWORD {}", pts(2)), "");
+    assert_eq!(x.address, Some(0x8002), "{notes}");
+    assert!(notes.contains("+ 0x2"), "{notes}");
+    // Breakpoints first: the block's own address, whatever follows them.
+    assert_eq!(shared_axis(&pts(1), "").0.address, Some(0x8000));
+    let (x, _) = shared_axis(&format!("{} RESERVED 2 WORD", pts(1)), "");
+    assert_eq!(x.address, Some(0x8000));
+    // Something of unknown size, or an unknown pad byte, before them: no guess.
+    for before in ["SRC_ADDR_X 1 UWORD", "NO_AXIS_PTS_X 1 UBYTE"] {
+        let (x, notes) = shared_axis(&format!("{before} {}", pts(2)), "");
+        assert_eq!(x.address, None, "{before}");
+        assert!(notes.contains("not computed"), "{notes}");
+    }
+}
+
+#[test]
+fn a_shared_axis_keeps_its_own_byte_order() {
+    let l = "AXIS_PTS_X 1 UWORD INDEX_INCR DIRECT";
+    assert_eq!(shared_axis(l, "").0.endian, Endian::Little);
+    assert_eq!(shared_axis(l, "BYTE_ORDER MSB_FIRST").0.endian, Endian::Big);
 }

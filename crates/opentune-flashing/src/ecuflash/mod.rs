@@ -617,7 +617,55 @@ fn parse_table(
         ));
         return None;
     }
-    build_plain_map(dialect, table, scalings, warnings)
+    let map = build_plain_map(dialect, table, scalings, warnings)?;
+    Some(if is_true(table.attribute("swapxy")) {
+        swap_xy(map)
+    } else {
+        map
+    })
+}
+
+/// An XML boolean attribute that is set.
+fn is_true(v: Option<&str>) -> bool {
+    v.is_some_and(|v| matches!(v.trim().to_ascii_lowercase().as_str(), "true" | "1" | "yes"))
+}
+
+/// A 3D table with `swapxy="true"`: its cells are stored top to bottom first,
+/// then left to right (all Y values of the first X point, then of the next). A
+/// [`MapDef`] is read left to right first, so the same bytes are described with
+/// the two axes exchanged and every cell keeps its own breakpoints. Curves and
+/// scalars are the same either way.
+fn swap_xy(mut m: MapDef) -> MapDef {
+    if m.rows <= 1 || m.cols <= 1 {
+        return m;
+    }
+    let note = format!(
+        "swapxy: stored column by column; imported as {}x{} with the X and Y axes exchanged",
+        m.cols, m.rows
+    );
+    std::mem::swap(&mut m.rows, &mut m.cols);
+    std::mem::swap(&mut m.x_axis, &mut m.y_axis);
+    if !m.notes.is_empty() {
+        m.notes.push_str("; ");
+    }
+    m.notes.push_str(&note);
+    m
+}
+
+/// `swapxy` of a table in the merged path: its own attribute, else the nearest
+/// base table's.
+fn inherited_swapxy(node: Node, scope: &HashMap<String, Node>) -> bool {
+    let mut node = node;
+    for _ in 0..=scope.len() {
+        if let Some(v) = node.attribute("swapxy") {
+            return is_true(Some(v));
+        }
+        match node.attribute("base").and_then(|b| scope.get(b)) {
+            Some(base) => node = *base,
+            None => return false,
+        }
+    }
+    false // a base-table cycle, reported by `build_merged_map`
 }
 
 /// Flag little-endian floats on a big-endian CPU. Subaru RomRaider defs
@@ -1113,7 +1161,12 @@ where
                 &mut warnings,
                 &mut visiting_tables,
             ) {
-                maps.push(m);
+                // Only now: inheritance works in the file's own orientation.
+                maps.push(if inherited_swapxy(*node, &table_node) {
+                    swap_xy(m)
+                } else {
+                    m
+                });
             }
         }
     }
@@ -1434,6 +1487,36 @@ mod tests {
         assert_eq!(y.data_type, DataType::F32);
         assert!((y.scaling.factor - 1.0).abs() < 1e-12);
         assert_eq!(y.unit, "RPM");
+    }
+
+    /// `swapxy="true"`: the same table read with the axes exchanged, also when
+    /// the attribute comes from a base table. A curve is not affected.
+    #[test]
+    fn swapxy_tables_are_imported_with_the_axes_exchanged() {
+        let src = RR.replace(
+            r#"<table type="3D" name="Target Boost""#,
+            r#"<table type="3D" swapxy="true" name="Target Boost""#,
+        );
+        let plain = parse_ecuflash(&src).unwrap();
+        let merged = parse_ecuflash_with_bases(&src, |_| None).unwrap();
+        let find = |i: &EcuflashImport, n: &str| i.maps.iter().find(|m| m.name == n).cloned();
+        for m in [
+            find(&plain, "Target Boost").unwrap(),
+            find(&merged, "Target Boost").unwrap(),
+            find(&merged, "Target Boost B").unwrap(),
+        ] {
+            assert_eq!((m.cols, m.rows), (2, 3), "{}", m.name);
+            let (x, y) = (m.x_axis.unwrap(), m.y_axis.unwrap());
+            assert_eq!((x.name.as_str(), x.count), ("Engine Speed", 2));
+            assert_eq!(y.name, "Throttle Plate Opening Angle");
+            assert_eq!((y.count, y.address), (3, Some(0xC1184)));
+            assert!(m.notes.contains("swapxy"), "{}", m.notes);
+        }
+        let other = find(&plain, "Initial Wastegate Duty").unwrap();
+        assert_eq!(other.x_axis.unwrap().name, "Throttle");
+        let curve = RR.replace(r#"type="2D" name"#, r#"type="2D" swapxy="true" name"#);
+        let m = find(&parse_ecuflash(&curve).unwrap(), "Rev Limit").unwrap();
+        assert!(!m.notes.contains("swapxy"));
     }
 
     #[test]

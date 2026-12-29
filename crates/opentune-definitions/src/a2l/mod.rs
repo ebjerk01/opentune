@@ -22,6 +22,14 @@
 //!   assumed endianness, an unresolved axis reference, a dropped higher
 //!   dimension — is flagged in the map's `notes`.
 //!
+//! # Orientation
+//!
+//! `FNC_VALUES … ROW_DIR` stores a map row by row (X fastest), the layout of a
+//! [`MapDef`]. `COLUMN_DIR` stores it column by column (all Y values of the first
+//! X point, then of the second …; ASAP2 appendix B, "in columns"). Such a map is
+//! imported with its two axes exchanged, so every cell still carries its own
+//! breakpoints, and the `notes` say so.
+//!
 //! # Address spaces
 //!
 //! An A2L `ECU_ADDRESS` is a **CPU/logical address**, not necessarily a file
@@ -178,6 +186,25 @@ struct RecordLayout {
     /// words, a Z/4/5 axis …). The inline-offset computation then refuses to
     /// guess rather than return a wrong address.
     has_unmodeled: bool,
+    /// The lowest position of any component, modeled or not: whatever has it
+    /// starts at the record's own address.
+    first_pos: Option<u32>,
+    /// How `FNC_VALUES` orders the cells.
+    order: CellOrder,
+}
+
+/// The `FNC_VALUES` index mode.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+enum CellOrder {
+    /// `ROW_DIR`: row by row, X fastest (a [`MapDef`]'s own order).
+    Rows,
+    /// `COLUMN_DIR`: column by column, Y fastest.
+    Columns,
+    /// `ALTERNATE_…`: values interleaved with other curves or axis points.
+    Interleaved,
+    /// Missing or not known.
+    #[default]
+    Unknown,
 }
 
 /// Positioned `RECORD_LAYOUT` components whose byte footprint this crate does
@@ -254,7 +281,28 @@ fn parse_record_layout(block: &Block) -> RecordLayout {
             .unwrap_or(DataType::U8);
         Some((pos, dt))
     };
+    let order = match block.after_keyword("FNC_VALUES", 3) {
+        Some("ROW_DIR") => CellOrder::Rows,
+        Some("COLUMN_DIR") => CellOrder::Columns,
+        Some(m) if m.starts_with("ALTERNATE_") => CellOrder::Interleaved,
+        _ => CellOrder::Unknown,
+    };
+    let first_pos = [
+        "FNC_VALUES",
+        "AXIS_PTS_X",
+        "AXIS_PTS_Y",
+        "NO_AXIS_PTS_X",
+        "NO_AXIS_PTS_Y",
+    ]
+    .iter()
+    .chain(UNMODELED_LAYOUT)
+    // An ALIGNMENT_… entry carries a border, not a position.
+    .filter(|kw| !kw.starts_with("ALIGNMENT_"))
+    .filter_map(|kw| pos_after(kw))
+    .min();
     RecordLayout {
+        order,
+        first_pos,
         fnc: dt_after("FNC_VALUES"),
         axis_x: dt_after("AXIS_PTS_X"),
         axis_y: dt_after("AXIS_PTS_Y"),
@@ -360,6 +408,44 @@ fn adjust_fnc_address(base: u32, embedded: Option<&Embedded>, notes: &mut Vec<St
     base
 }
 
+/// Byte offset of the breakpoints inside a shared axis (`AXIS_PTS`) record: zero
+/// when they come first, else past the stored point count. `None` when what
+/// precedes them cannot be sized.
+fn shared_axis_offset(rl: &RecordLayout, count: u32) -> Option<u32> {
+    let (pos, (dt, _)) = rl
+        .axis_x_pos
+        .zip(rl.axis_x)
+        .or_else(|| rl.axis_y_pos.zip(rl.axis_y))?;
+    if rl.first_pos == Some(pos) {
+        return Some(0);
+    }
+    let e = compute_embedded(rl, count, count);
+    // A one-byte count before two-byte breakpoints: whether a pad byte follows
+    // depends on the compiler's alignment, so that offset is not known either.
+    e.axis_x
+        .or(e.axis_y)
+        .filter(|off| off % dt.byte_len().max(1) == 0)
+}
+
+/// The note for a two-dimensional value table whose cells are not stored row by
+/// row, if any.
+fn order_note(order: CellOrder) -> Option<&'static str> {
+    match order {
+        CellOrder::Rows => None,
+        CellOrder::Columns => Some(
+            "stored column by column (COLUMN_DIR): imported with the X and Y axes exchanged; \
+             x-axis/y-axis in the notes are the A2L's own names",
+        ),
+        CellOrder::Interleaved => Some(INTERLEAVED),
+        CellOrder::Unknown => {
+            Some("FNC_VALUES gives no known index mode; assumed row by row (ROW_DIR)")
+        }
+    }
+}
+
+const INTERLEAVED: &str = "WARNING: the values are interleaved with axis points or other curves \
+     (FNC_VALUES ALTERNATE_…), which is not supported: the cells shown are not the table values";
+
 /// An `AXIS_PTS` block: a shared (`COM_AXIS`) breakpoint table.
 #[derive(Debug, Clone, Default)]
 struct AxisPts {
@@ -368,6 +454,8 @@ struct AxisPts {
     deposit: String,
     /// `MaxAxisPoints` (point count).
     count: u32,
+    /// The block's own `BYTE_ORDER`.
+    byte_order: Option<Endian>,
 }
 
 /// Parse an `AXIS_PTS` block. Positional: `Name "Long" Address InputQuantity
@@ -377,6 +465,7 @@ fn parse_axis_pts(block: &Block) -> AxisPts {
         address: block.word(2).and_then(parse_u32),
         deposit: block.word(4).unwrap_or_default().to_string(),
         count: block.word(7).and_then(parse_u32).unwrap_or(0),
+        byte_order: byte_order_of(block),
     }
 }
 
@@ -451,9 +540,11 @@ fn map_characteristic(ch: &Block, ctx: &Ctx) -> Vec<MapDef> {
         notes.push(long_id.to_string());
     }
 
-    // Element data type + endianness from the referenced RECORD_LAYOUT.
+    // Element data type + endianness from the referenced RECORD_LAYOUT; the
+    // characteristic's own BYTE_ORDER wins.
+    let own_order = byte_order_of(ch);
     let rl = ctx.record_layouts.get(rl_ref);
-    let (data_type, endian) = resolve_value_type(rl, rl_ref, ctx, &mut notes);
+    let (data_type, endian) = resolve_value_type(rl, rl_ref, own_order, ctx, &mut notes);
 
     // Scaling + unit from the referenced COMPU_METHOD.
     let (scaling, unit) = resolve_conversion(cm_ref, ctx, &mut notes);
@@ -473,6 +564,7 @@ fn map_characteristic(ch: &Block, ctx: &Ctx) -> Vec<MapDef> {
             kind: &kind,
             char_addr,
             rl,
+            own_order,
             axes: &axis_descrs,
             rows,
             cols,
@@ -497,14 +589,21 @@ fn map_characteristic(ch: &Block, ctx: &Ctx) -> Vec<MapDef> {
         base: char_addr,
         emb,
     });
+    let order = rl.map(|r| r.order).unwrap_or_default();
+    if rows > 1 && cols > 1 {
+        notes.extend(order_note(order).map(str::to_string));
+    } else if order == CellOrder::Interleaved && rows.max(cols) > 1 {
+        notes.push(INTERLEAVED.into());
+    }
 
     // Build axis definitions where we can.
     let x_axis = axis_descrs
         .first()
-        .and_then(|a| build_axis(a, rl, true, layout.as_ref(), ctx, &mut notes));
+        .and_then(|a| build_axis(a, rl, own_order, true, layout.as_ref(), ctx, &mut notes));
     let y_axis = axis_descrs
         .get(1)
-        .and_then(|a| build_axis(a, rl, false, layout.as_ref(), ctx, &mut notes));
+        .and_then(|a| build_axis(a, rl, own_order, false, layout.as_ref(), ctx, &mut notes));
+    let (rows, cols, x_axis, y_axis) = as_rows(order, rows, cols, x_axis, y_axis);
 
     vec![MapDef {
         name,
@@ -523,12 +622,29 @@ fn map_characteristic(ch: &Block, ctx: &Ctx) -> Vec<MapDef> {
     }]
 }
 
+/// The shape and axes of a table read row by row: exchanged when it is stored
+/// column by column.
+fn as_rows(
+    order: CellOrder,
+    rows: u32,
+    cols: u32,
+    x: Option<AxisDef>,
+    y: Option<AxisDef>,
+) -> (u32, u32, Option<AxisDef>, Option<AxisDef>) {
+    if order == CellOrder::Columns && rows > 1 && cols > 1 {
+        (cols, rows, y, x)
+    } else {
+        (rows, cols, x, y)
+    }
+}
+
 /// Inputs to [`cuboid_slices`], grouped to keep the signature readable.
 struct CuboidArgs<'a> {
     name: &'a str,
     kind: &'a str,
     char_addr: u32,
     rl: Option<&'a RecordLayout>,
+    own_order: Option<Endian>,
     axes: &'a [&'a Block],
     rows: u32,
     cols: u32,
@@ -549,11 +665,11 @@ const CUBOID_SLICE_CAP: u32 = 64;
 
 /// Flatten a >2-D `CUBOID`/`CUBE_4`/`CUBE_5` into one 2-D `MapDef` per X×Y face.
 ///
-/// The ASAM storage order is X innermost (fastest), then Y, then the higher
-/// axes, so face *f* lives at `base + f · (rows·cols·elementsize)` and the higher
-/// axes advance with the lower one varying fastest. This contiguous-storage
-/// assumption is stated in every slice's `notes`; the scaling stays strictly
-/// linear and is never guessed.
+/// The table is taken as one X×Y face after another, so face *f* lives at
+/// `base + f · (rows·cols·elementsize)` and the higher axes advance with the lower
+/// one varying fastest; inside a face the cells follow the `FNC_VALUES` index
+/// mode (see [`CellOrder`]). This contiguous-storage assumption is stated in every
+/// slice's `notes`; the scaling stays strictly linear and is never guessed.
 fn cuboid_slices(a: CuboidArgs) -> Vec<MapDef> {
     let mut notes = a.notes;
 
@@ -596,10 +712,15 @@ fn cuboid_slices(a: CuboidArgs) -> Vec<MapDef> {
     notes.push(format!(
         "{kind} {ndim}-D table [{dims_desc}] flattened to {total_faces} X*Y face(s); \
          each imported as a separate 2-D map at base + slice*{face_bytes}B \
-         (assumes contiguous storage, X fastest)",
+         (assumes the faces are stored one after another)",
         kind = a.kind,
         ndim = 2 + outer.len(),
     ));
+
+    let order = a.rl.map(|r| r.order).unwrap_or_default();
+    if a.rows > 1 && a.cols > 1 {
+        notes.extend(order_note(order).map(str::to_string));
+    }
 
     let emit = total_faces.min(CUBOID_SLICE_CAP as u64) as u32;
     if total_faces > emit as u64 {
@@ -610,14 +731,29 @@ fn cuboid_slices(a: CuboidArgs) -> Vec<MapDef> {
     }
 
     // The X and Y face axes (shared by every slice).
-    let x_axis = a
-        .axes
-        .first()
-        .and_then(|ax| build_axis(ax, a.rl, true, layout.as_ref(), a.ctx, &mut notes));
-    let y_axis = a
-        .axes
-        .get(1)
-        .and_then(|ax| build_axis(ax, a.rl, false, layout.as_ref(), a.ctx, &mut notes));
+    let x_axis = a.axes.first().and_then(|ax| {
+        build_axis(
+            ax,
+            a.rl,
+            a.own_order,
+            true,
+            layout.as_ref(),
+            a.ctx,
+            &mut notes,
+        )
+    });
+    let y_axis = a.axes.get(1).and_then(|ax| {
+        build_axis(
+            ax,
+            a.rl,
+            a.own_order,
+            false,
+            layout.as_ref(),
+            a.ctx,
+            &mut notes,
+        )
+    });
+    let (rows, cols, x_axis, y_axis) = as_rows(order, a.rows, a.cols, x_axis, y_axis);
 
     let base_notes = notes.join("; ");
     (0..emit)
@@ -629,8 +765,8 @@ fn cuboid_slices(a: CuboidArgs) -> Vec<MapDef> {
                 address: data_address.wrapping_add(f.saturating_mul(face_bytes)),
                 data_type: a.data_type,
                 endian: a.endian,
-                rows: a.rows,
-                cols: a.cols,
+                rows,
+                cols,
                 scaling: a.scaling,
                 unit: a.unit.to_string(),
                 x_axis: x_axis.clone(),
@@ -659,6 +795,7 @@ fn slice_label(f: u32, outer: &[(u32, String)]) -> String {
 fn resolve_value_type(
     rl: Option<&RecordLayout>,
     rl_ref: &str,
+    own_order: Option<Endian>,
     ctx: &Ctx,
     notes: &mut Vec<String>,
 ) -> (DataType, Endian) {
@@ -681,14 +818,14 @@ fn resolve_value_type(
             DataType::default()
         }
     };
-    let endian = resolve_endian(rl.and_then(|r| r.byte_order), ctx, notes);
+    let endian = resolve_endian(own_order.or(rl.and_then(|r| r.byte_order)), ctx, notes);
     (data_type, endian)
 }
 
-/// Resolve byte order: a record-layout override, else the MOD_COMMON default,
-/// else big-endian with a note.
-fn resolve_endian(rl_order: Option<Endian>, ctx: &Ctx, notes: &mut Vec<String>) -> Endian {
-    rl_order.or(ctx.default_endian).unwrap_or_else(|| {
+/// Resolve byte order: the object's own (or its record layout's) `BYTE_ORDER`,
+/// else the MOD_COMMON default, else big-endian with a note.
+fn resolve_endian(own: Option<Endian>, ctx: &Ctx, notes: &mut Vec<String>) -> Endian {
+    own.or(ctx.default_endian).unwrap_or_else(|| {
         notes.push("no BYTE_ORDER in RECORD_LAYOUT or MOD_COMMON; assumed big-endian".into());
         Endian::Big
     })
@@ -803,9 +940,13 @@ fn axis_count(ax: Option<&&Block>, ctx: &Ctx) -> u32 {
 }
 
 /// Build an [`AxisDef`] for the first (`is_x`) or second axis of a characteristic.
+///
+/// `char_order` is the characteristic's own `BYTE_ORDER`, which also covers axes
+/// stored inside its record.
 fn build_axis(
     ax: &Block,
     char_rl: Option<&RecordLayout>,
+    char_order: Option<Endian>,
     is_x: bool,
     layout: Option<&Layout>,
     ctx: &Ctx,
@@ -838,12 +979,37 @@ fn build_axis(
             match r.and_then(|r| ctx.axis_pts.get(r).map(|ap| (r, ap))) {
                 Some((_r, ap)) => {
                     let dep = ctx.record_layouts.get(ap.deposit.as_str());
-                    let (dt, endian) = axis_stored_type(dep, true, ctx, is_x);
+                    let own = ap.byte_order.or(byte_order_of(ax));
+                    let (dt, endian) = axis_stored_type(dep, own, true, ctx, is_x);
+                    let count = if ap.count > 0 { ap.count } else { count };
+                    let axis = if is_x { "x" } else { "y" };
+                    let off = match dep {
+                        Some(d) => shared_axis_offset(d, count),
+                        None => {
+                            notes.push(format!(
+                                "{axis}-axis AXIS_PTS layout '{}' not found; breakpoints assumed \
+                                 to be u8 at its address",
+                                ap.deposit
+                            ));
+                            Some(0)
+                        }
+                    };
+                    match off {
+                        Some(0) => {}
+                        Some(o) => notes.push(format!(
+                            "{axis}-axis breakpoints at AXIS_PTS address + 0x{o:X} (point count \
+                             stored first)"
+                        )),
+                        None => notes.push(format!(
+                            "{axis}-axis breakpoint address not computed (the AXIS_PTS layout \
+                             has parts of unknown size before them)"
+                        )),
+                    }
                     Some(AxisDef {
                         name,
                         unit,
-                        count: if ap.count > 0 { ap.count } else { count },
-                        address: ap.address,
+                        count,
+                        address: ap.address.zip(off).map(|(a, o)| a.wrapping_add(o)),
                         data_type: dt,
                         endian,
                         scaling,
@@ -877,7 +1043,8 @@ fn build_axis(
             // layout actually declares an AXIS_PTS_X/_Y entry and every preceding
             // component is sizeable, the breakpoint address is computed from the
             // record layout; otherwise it is left unresolved (never guessed).
-            let (dt, endian) = axis_stored_type(char_rl, false, ctx, is_x);
+            let own = byte_order_of(ax).or(char_order);
+            let (dt, endian) = axis_stored_type(char_rl, own, false, ctx, is_x);
             let axis = if is_x { "x" } else { "y" };
             let off = layout.and_then(|l| if is_x { l.emb.axis_x } else { l.emb.axis_y });
             match (off, layout) {
@@ -955,8 +1122,10 @@ fn build_axis(
 /// Stored breakpoint element type for an axis, from a record layout's
 /// `AXIS_PTS_X`/`AXIS_PTS_Y` entry. `com` selects X (true) for a COM_AXIS's own
 /// deposit layout; otherwise X or Y is chosen by `is_x` for an inline STD axis.
+/// `own` is a `BYTE_ORDER` given for the axis itself, which wins.
 fn axis_stored_type(
     rl: Option<&RecordLayout>,
+    own: Option<Endian>,
     com: bool,
     ctx: &Ctx,
     is_x: bool,
@@ -969,8 +1138,8 @@ fn axis_stored_type(
     let dt = entry.map(|(dt, _)| dt).unwrap_or_default();
     // Axis-level endian notes are suppressed to avoid noise; the map-level note
     // already records a defaulted module endianness when one had to be assumed.
-    let endian = rl
-        .and_then(|r| r.byte_order)
+    let endian = own
+        .or(rl.and_then(|r| r.byte_order))
         .or(ctx.default_endian)
         .unwrap_or(Endian::Big);
     (dt, endian)

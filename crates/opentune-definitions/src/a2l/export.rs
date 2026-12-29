@@ -192,7 +192,7 @@ fn emit_map(
 
     // Value record layout + compu method.
     record_layouts.push_str(&format!(
-        "    /begin RECORD_LAYOUT {rl}\n      FNC_VALUES 1 {dt} COLUMN_DIR DIRECT\n      BYTE_ORDER {bo}\n    /end RECORD_LAYOUT\n",
+        "    /begin RECORD_LAYOUT {rl}\n      FNC_VALUES 1 {dt} ROW_DIR DIRECT\n      BYTE_ORDER {bo}\n    /end RECORD_LAYOUT\n",
         dt = datatype_keyword(m.data_type),
         bo = byte_order_keyword(m.endian),
     ));
