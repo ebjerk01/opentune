@@ -142,49 +142,14 @@ impl HubAdapter {
         self.hub.current()
     }
 
+    fn cable(&self) -> Result<LinkCfg, String> {
+        self.link_cfg().ok_or_else(|| {
+            "no adapter connected: pick a cable and connect it in the top bar".to_string()
+        })
+    }
+
     fn key(&self, target: DiagTarget) -> Result<ConnKey, String> {
-        let cfg = self
-            .link_cfg()
-            .ok_or("no adapter connected: pick a cable and connect it in the top bar")?;
-        let baud = (cfg.baud != 0).then(|| cfg.baud.to_string());
-        let key = ConnKey::new(
-            &cfg.driver,
-            Some(&cfg.port),
-            baud.as_deref(),
-            Some(&cfg.bus),
-            Addr {
-                tx_id: target.tx,
-                rx_id: target.rx,
-            },
-        );
-        // The transport is part of the confirmed target: a cable that cannot
-        // carry it is refused here, before anything opens.
-        use opentune_diag::adaptation::kwp::{KLINE_DRIVERS, TP20_DRIVERS};
-        match target.transport {
-            Transport::IsoTp => Ok(key),
-            Transport::Tp20 { addr } => {
-                if !TP20_DRIVERS.contains(&cfg.driver.as_str()) {
-                    return Err(format!(
-                        "{target} needs a raw-CAN cable ({}); '{}' cannot carry TP2.0",
-                        TP20_DRIVERS.join(", "),
-                        cfg.driver
-                    ));
-                }
-                Ok(key
-                    .with_option("transport", "tp20")
-                    .with_option("tp20_addr", &format!("0x{addr:02X}")))
-            }
-            Transport::KLine { .. } => {
-                if !KLINE_DRIVERS.contains(&cfg.driver.as_str()) {
-                    return Err(format!(
-                        "{target} needs a K-line cable ({}); '{}' is not one",
-                        KLINE_DRIVERS.join(", "),
-                        cfg.driver
-                    ));
-                }
-                Ok(key)
-            }
-        }
+        cable_key(&self.cable()?, target)
     }
 
     /// Open (or reuse) the driver for the current target and read the
@@ -277,23 +242,65 @@ impl HubAdapter {
     }
 }
 
+/// The connection to `target` over the cable `cfg`. The transport is part of
+/// it: a cable that cannot carry the target's transport is an error, so no
+/// request can go out over another one.
+fn cable_key(cfg: &LinkCfg, target: DiagTarget) -> Result<ConnKey, String> {
+    let baud = (cfg.baud != 0).then(|| cfg.baud.to_string());
+    let key = ConnKey::new(
+        &cfg.driver,
+        Some(&cfg.port),
+        baud.as_deref(),
+        Some(&cfg.bus),
+        Addr {
+            tx_id: target.tx,
+            rx_id: target.rx,
+        },
+    );
+    // The transport is part of the confirmed target: a cable that cannot
+    // carry it is refused here, before anything opens.
+    use opentune_diag::adaptation::kwp::{KLINE_DRIVERS, TP20_DRIVERS};
+    match target.transport {
+        Transport::IsoTp => Ok(key),
+        Transport::Tp20 { addr } => {
+            if !TP20_DRIVERS.contains(&cfg.driver.as_str()) {
+                return Err(format!(
+                    "{target} needs a raw-CAN cable ({}); '{}' cannot carry TP2.0",
+                    TP20_DRIVERS.join(", "),
+                    cfg.driver
+                ));
+            }
+            Ok(key
+                .with_option("transport", "tp20")
+                .with_option("tp20_addr", &format!("0x{addr:02X}")))
+        }
+        Transport::KLine { .. } => {
+            if !KLINE_DRIVERS.contains(&cfg.driver.as_str()) {
+                return Err(format!(
+                    "{target} needs a K-line cable ({}); '{}' is not one",
+                    KLINE_DRIVERS.join(", "),
+                    cfg.driver
+                ));
+            }
+            Ok(key)
+        }
+    }
+}
+
 /// The link a [`ModuleSession`] hands out: requests go to the bound module
 /// through the hub's session (re-opened on a rebind), ECU-changing ones are
 /// refused unsent.
 struct HubModules<'s> {
     s: &'s mut Session,
-    base: ConnKey,
+    cable: LinkCfg,
     timeout_ms: u64,
     bound: Option<(DiagTarget, ConnKey)>,
 }
 
 impl ModuleSession for HubModules<'_> {
     fn bind(&mut self, target: DiagTarget) -> Result<&mut dyn RawDiag, String> {
-        let key = self.base.with_addr(Addr {
-            tx_id: target.tx,
-            rx_id: target.rx,
-        });
         self.bound = None;
+        let key = cable_key(&self.cable, target)?;
         let r = self.s.interface(&key).and_then(|d| {
             d.diag()
                 .map(|_| ())
@@ -618,12 +625,13 @@ impl AdapterAccess for HubAdapter {
     }
 
     fn scan_job(&self, op: &str, job: ScanJob) -> Result<Box<dyn Any + Send>, String> {
-        // The cable and bus of the link; `bind` sets the module per step.
-        let base = self.key(*lock(&self.target))?;
+        // The cable and bus of the link; `bind` sets the module and its
+        // transport per step.
+        let cable = self.cable()?;
         self.run_on_hub(op, job, move |s, job: ScanJob| {
             let mut m = HubModules {
                 s,
-                base: base.clone(),
+                cable: cable.clone(),
                 timeout_ms: READ_TIMEOUT_MS,
                 bound: None,
             };
@@ -826,6 +834,53 @@ mod tests {
         a.set_link(Some(cable("kkl")));
         let k = a.key(DiagTarget::kline(0x01)).unwrap();
         assert_eq!((k.addr.tx_id, k.addr.rx_id), (0x01, 0));
+    }
+
+    /// A scan binds each module over its own transport: a TP2.0 module opens
+    /// with the TP2.0 options, and on a cable that cannot carry TP2.0 it is
+    /// refused with nothing opened, instead of going out over ISO-TP.
+    #[test]
+    fn a_scan_binds_tp20_modules_over_tp20() {
+        let opens = Arc::new(Mutex::new(Vec::new()));
+        let log = opens.clone();
+        let a = Arc::new(HubAdapter::new(AdapterHub::spawn(move || {
+            let bus = SimBus::default();
+            bus.add(0x7E0, 0x7E8, UdsServer::new());
+            bus.add(0x02, 0x300, UdsServer::new());
+            let mut inner = bus.opener();
+            Box::new(move |k: &ConnKey| {
+                lock(&log).push((k.addr.tx_id, k.options.clone()));
+                inner(k)
+            })
+        })));
+        let scan = |a: &Arc<HubAdapter>| {
+            let d: Arc<dyn AdapterAccess> = a.clone();
+            d.scan("auto-scan", |s| {
+                Ok([DiagTarget::ENGINE, DiagTarget::tp20(0x02)]
+                    .map(|t| s.bind(t).map(|_| ()).err()))
+            })
+            .unwrap()
+        };
+        let link = |driver: &str| {
+            Some(LinkCfg {
+                driver: driver.into(),
+                port: "can0".into(),
+                baud: 0,
+                bus: String::new(),
+            })
+        };
+        a.set_link(link("socketcan"));
+        assert_eq!(scan(&a), [None, None]);
+        let seen = std::mem::take(&mut *lock(&opens));
+        assert_eq!(seen[0], (0x7E0, vec![]));
+        assert_eq!(seen[1].0, 0x02);
+        assert!(seen[1].1.contains(&("tp20_addr".into(), "0x02".into())));
+        a.set_link(link("elm327obd"));
+        let [engine, dsg] = scan(&a);
+        assert_eq!(engine, None);
+        assert!(dsg.unwrap().contains("cannot carry TP2.0"));
+        let ids: Vec<u32> = lock(&opens).iter().map(|(t, _)| *t).collect();
+        assert_eq!(ids, [0x7E0]);
     }
 
     /// `read` and `start` (typed or direct) only send read services: a write
