@@ -119,6 +119,16 @@ fn muted(ui: &mut Ui, t: &Tokens, s: &str) {
     ui.add(egui::Label::new(RichText::new(s).size(12.0).color(t.fg_faint)).wrap());
 }
 
+/// Why the app must not restart now: installing ends the process, so it
+/// would lose unsaved edits and cut off a running operation.
+fn restart_blocker(host: &Host<'_>) -> Option<String> {
+    if host.image_edited() {
+        return Some("The opened dump has unsaved edits: save or revert them first.".into());
+    }
+    host.running()
+        .map(|op| format!("'{op}' is still running: let it finish or stop it first."))
+}
+
 impl UpdatesView {
     /// Collect finished background jobs into the view's state.
     fn poll(&mut self) {
@@ -168,8 +178,7 @@ impl UpdatesView {
             title: "Install update and restart?".to_string(),
             body: format!(
                 "OpenTune will replace the running AppImage with v{version} and restart now. \
-                 Your opened files and projects are not touched. Make sure no flash or \
-                 write-back is in progress."
+                 Saved files are not touched. An unsaved project or panel setting is lost."
             ),
             typed: None,
             confirm_label: "Install and restart".to_string(),
@@ -179,6 +188,11 @@ impl UpdatesView {
             crate::host::ConfirmResult::Declined => self.installing = false,
             crate::host::ConfirmResult::Accepted(_ack) => {
                 self.installing = false;
+                // Checked again: an operation may have started meanwhile.
+                if let Some(why) = restart_blocker(host) {
+                    self.msg = Some((Tone::Warn, format!("Not installed. {why}")));
+                    return;
+                }
                 let bytes = self
                     .ready
                     .as_ref()
@@ -378,7 +392,10 @@ impl UpdatesView {
                 if theme::primary_button(ui, t, Some(icons::ROCKET), "Install and restart")
                     .clicked()
                 {
-                    self.installing = true;
+                    match restart_blocker(host) {
+                        Some(why) => self.msg = Some((Tone::Warn, format!("Not installed. {why}"))),
+                        None => self.installing = true,
+                    }
                 }
                 if theme::button(ui, t, None, "Discard download").clicked() {
                     self.ready = None;
@@ -404,6 +421,47 @@ mod tests {
         assert_eq!(fmt_bytes(512), "512 B");
         assert_eq!(fmt_bytes(1536), "1.5 KiB");
         assert_eq!(fmt_bytes(5 * 1024 * 1024), "5.0 MiB");
+    }
+
+    /// Restarting is refused while it would lose edits or cut off a job, also
+    /// when the job started after the question was asked.
+    #[test]
+    fn install_is_refused_while_edits_are_unsaved_or_a_job_runs() {
+        use crate::host::DiagTarget;
+        let mut fx = crate::views::coding::simkit::Fixture::new("updates");
+        let t = DiagTarget::ENGINE;
+        assert_eq!(fx.host(t, |h| restart_blocker(h)), None);
+        let why = fx.host(t, |h| {
+            h.image_edited = true;
+            restart_blocker(h)
+        });
+        assert!(why.unwrap().contains("unsaved edits"));
+
+        let info = UpdateInfo {
+            version: "9.9.9".into(),
+            notes: String::new(),
+            pub_date: String::new(),
+            url: String::new(),
+            signature: String::new(),
+        };
+        let mut v = UpdatesView {
+            ready: Some((info, vec![1])),
+            installing: true,
+            ..Default::default()
+        };
+        fx.host(t, |h| v.drive_install(h));
+        assert!(v.installing, "waiting for the answer");
+        let (stop, wait) = std::sync::mpsc::channel::<()>();
+        let _job = fx.jobs.spawn("ECU write", move |_| {
+            let _ = wait.recv();
+            Ok(())
+        });
+        fx.confirms.answer(CONFIRM_KEY, true);
+        fx.host(t, |h| v.drive_install(h));
+        let (_, msg) = v.msg.clone().unwrap();
+        assert!(msg.contains("'ECU write' is still running"), "{msg}");
+        assert!(!v.installing && v.ready.is_some());
+        drop(stop);
     }
 
     #[test]

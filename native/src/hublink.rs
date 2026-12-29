@@ -533,6 +533,10 @@ impl AdapterAccess for HubAdapter {
         self.run_job(MUTATE_TIMEOUT_MS, op, target, job)
     }
 
+    fn busy(&self) -> Option<String> {
+        HubAdapter::busy(self).filter(|op| op != LINK_POLL)
+    }
+
     fn capabilities(&self) -> Option<Capabilities> {
         *lock(&self.caps)
     }

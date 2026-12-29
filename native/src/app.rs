@@ -49,7 +49,7 @@ pub struct App {
     confirms: Confirms,
     host_status: Option<String>,
     /// Closing with unsaved edits: asking, or the user already agreed.
-    quit_ask: bool,
+    quit_ask: Option<String>,
     quit_ok: bool,
     /// Scripted runs (bench / screenshot) never save settings.
     scripted: bool,
@@ -249,7 +249,7 @@ impl App {
             seedkeys: opentune_hub::seedkeys::SeedKeys::new(config.seedkeys).with_loader(loader),
             jobs: Jobs::new(cc.egui_ctx.clone()),
             confirms: Confirms::default(),
-            quit_ask: false,
+            quit_ask: None,
             quit_ok: false,
             host_status: None,
             scripted,
@@ -368,6 +368,22 @@ impl App {
     }
 }
 
+/// What closing the window now would lose or cut off, or `None` to just close.
+fn quit_question(unsaved: bool, running: Option<&str>) -> Option<String> {
+    let mut s = String::new();
+    if unsaved {
+        s.push_str("The opened dump has unsaved map edits. Quitting discards them.");
+    }
+    if let Some(op) = running {
+        let gap = if unsaved { " " } else { "" };
+        s.push_str(&format!(
+            "{gap}'{op}' is still running. Quitting stops it halfway; a write to an ECU \
+             must finish first."
+        ));
+    }
+    (!s.is_empty()).then_some(s)
+}
+
 /// Dropped / opened files with these extensions go to the Log viewer;
 /// everything else is opened as a flash dump.
 fn is_log_file(p: &std::path::Path) -> bool {
@@ -433,23 +449,25 @@ impl eframe::App for App {
             self.hub.set_target(*t);
         }
 
-        // Closing the window with unsaved map edits asks first.
-        if ctx.input(|i| i.viewport().close_requested()) && self.flash.is_dirty() && !self.quit_ok {
+        // Closing the window with unsaved map edits or a running job asks first.
+        let job = self.jobs.active().into_iter().next().map(|j| j.0);
+        let question = quit_question(self.flash.is_dirty(), job.as_deref());
+        if ctx.input(|i| i.viewport().close_requested()) && question.is_some() && !self.quit_ok {
             ctx.send_viewport_cmd(egui::ViewportCommand::CancelClose);
-            self.quit_ask = true;
+            self.quit_ask = question;
         }
-        if self.quit_ask {
+        if let Some(body) = self.quit_ask.clone() {
             match self.confirms.ask(crate::host::ConfirmRequest {
                 key: "quit-unsaved".into(),
-                title: "Quit without saving?".into(),
-                body: "The opened dump has unsaved map edits. Quitting discards them.".into(),
+                title: "Quit now?".into(),
+                body,
                 typed: None,
-                confirm_label: "Discard & quit".into(),
+                confirm_label: "Quit anyway".into(),
             }) {
                 crate::host::ConfirmResult::Pending => {}
-                crate::host::ConfirmResult::Declined => self.quit_ask = false,
+                crate::host::ConfirmResult::Declined => self.quit_ask = None,
                 crate::host::ConfirmResult::Accepted(_) => {
-                    self.quit_ask = false;
+                    self.quit_ask = None;
                     self.quit_ok = true;
                     ctx.send_viewport_cmd(egui::ViewportCommand::Close);
                 }
@@ -714,6 +732,17 @@ impl eframe::App for App {
 #[cfg(test)]
 mod show_view_tests {
     use super::*;
+
+    #[test]
+    fn quitting_asks_about_edits_and_running_jobs() {
+        assert_eq!(quit_question(false, None), None);
+        assert!(quit_question(true, None).unwrap().contains("unsaved"));
+        let q = quit_question(true, Some("dump read")).unwrap();
+        assert!(
+            q.contains("unsaved") && q.contains("'dump read' is still running"),
+            "{q}"
+        );
+    }
 
     #[test]
     fn show_view_resolves_core_builtin_and_plugin_ids() {

@@ -890,6 +890,12 @@ pub trait AdapterAccess: Send + Sync {
         None
     }
 
+    /// The operation the adapter is running now, if any (the top bar's own
+    /// battery poll does not count).
+    fn busy(&self) -> Option<String> {
+        None
+    }
+
     /// A full READ-ONLY memory read of `region` on `target`, through the
     /// driver's own [`read_memory`](opentune_core::Interface::read_memory):
     /// the UDS upload path, a boot loader, or the mock driver's file read —
@@ -1514,6 +1520,11 @@ impl<'a> Host<'a> {
     /// Does the working image hold unsaved edits? ([`Host::image`] shows them.)
     pub fn image_edited(&self) -> bool {
         self.image_edited
+    }
+    /// The name of a running background job or adapter operation, if any.
+    pub fn running(&self) -> Option<String> {
+        let job = self.jobs.active().into_iter().next().map(|j| j.0);
+        job.or_else(|| self.adapter.and_then(|a| a.busy()))
     }
     pub fn definitions(&self) -> &[EcuDef] {
         self.defs
