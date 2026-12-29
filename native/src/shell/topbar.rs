@@ -83,6 +83,23 @@ fn is_device_port(p: &str) -> bool {
         || (p.contains(':') && !p.contains('/') && !p.contains('\\'))
 }
 
+/// The port a connection with these settings uses. `vcar` reads the Port field
+/// as a profile path, so a hardware port left from another cable (COM3) means
+/// its demo car rather than a profile file that does not exist.
+fn link_port<'a>(driver: &str, port: &'a str) -> &'a str {
+    let port = port.trim();
+    if driver == "vcar" && is_device_port(port) {
+        ""
+    } else {
+        port
+    }
+}
+
+/// Do the settings name another cable than the link was opened with?
+fn cable_changed(a: &crate::settings::AdapterSettings, driver: &str, port: &str) -> bool {
+    a.driver != driver || link_port(&a.driver, &a.port) != port
+}
+
 const BSL_BAUDS: [u32; 5] = [9600, 19200, 38400, 57600, 115200];
 
 struct Toast {
@@ -179,7 +196,7 @@ impl TopBar {
         // Any change of driver / port (select, auto-detect, settings window)
         // drops a live link that no longer matches it.
         if link.status != LinkStatus::Idle
-            && (settings.adapter.driver != link.driver || settings.adapter.port.trim() != link.port)
+            && cable_changed(&settings.adapter, &link.driver, &link.port)
         {
             self.link.disconnect();
             self.last_status = LinkStatus::Idle;
@@ -414,17 +431,9 @@ impl TopBar {
                 Tone::Warn,
             );
         } else {
-            // vcar reads the Port field as a profile path; a stale hardware port
-            // (e.g. COM3 left from the OpenPort) would be loaded as a profile and
-            // fail to parse, so drop it and fall back to the demo car.
-            let link_port = if driver == "vcar" && is_device_port(port) {
-                ""
-            } else {
-                port
-            };
             let cfg = LinkCfg {
                 driver: driver.to_string(),
-                port: link_port.to_string(),
+                port: link_port(driver, port).to_string(),
                 baud: settings.adapter.baud,
                 bus: settings.adapter.can_bus.clone(),
             };
@@ -1381,6 +1390,26 @@ fn switch(ui: &Ui, t: &Tokens, id: egui::Id, on: bool, right: egui::Pos2) {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// A hardware port left over from another cable connects the virtual car
+    /// as its demo, and the link then matches the settings: it used to be
+    /// dropped again on the next frame.
+    #[test]
+    fn a_leftover_device_port_does_not_drop_the_virtual_car() {
+        assert_eq!(link_port("vcar", " COM3 "), "");
+        assert_eq!(link_port("vcar", "/dev/ttyACM0"), "");
+        assert_eq!(link_port("vcar", "profiles/my.json"), "profiles/my.json");
+        assert_eq!(link_port("elm327", " COM3 "), "COM3");
+        let cfg = |driver: &str, port: &str| crate::settings::AdapterSettings {
+            driver: driver.into(),
+            port: port.into(),
+            ..Default::default()
+        };
+        assert!(!cable_changed(&cfg("vcar", "COM3"), "vcar", ""));
+        assert!(cable_changed(&cfg("vcar", "my.json"), "vcar", ""));
+        assert!(cable_changed(&cfg("elm327", "COM3"), "vcar", ""));
+        assert!(!cable_changed(&cfg("elm327", "COM3 "), "elm327", "COM3"));
+    }
 
     #[test]
     fn bsl_baud_cycles_and_labels() {
