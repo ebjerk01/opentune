@@ -21,6 +21,9 @@ section (alpha/bench builds) until they are vehicle-tested.
   real faults. The ELM327 driver's `read_dtcs` returns the same split.
 - **`opentune autoscan` takes `--port`, `--baud`, `--bus` and `--opt`**, which
   win over `OPENTUNE_PORT` / `OPENTUNE_BAUD`.
+- **Native map editor keys:** `-` starts a negative number; it stepped the cell
+  down before. Ctrl+Up / Ctrl+Down step by one raw value (Shift: 10); `+` still
+  steps up.
 
 ### Fixed
 - **A late reply no longer shifts every following request by one** (ISO-TP,
@@ -38,6 +41,23 @@ section (alpha/bench builds) until they are vehicle-tested.
 - Native app: an auto-scan or clear of a KWP2000 module now goes over a VW
   TP2.0 channel to its logical address. It was sent as ISO-TP to the entry's
   informational CAN ids. A cable that cannot carry TP2.0 is refused per module.
+- Native map editor: **opening a cell and pressing Enter, or copying and pasting
+  cells, no longer rounds finely scaled values to two decimals**. The editor,
+  the clipboard and the hover text show a value that is stored as the same raw
+  number again, the grid shows as many decimals as the scaling needs, and Enter
+  on an unchanged value is not an edit.
+- Native projects: saving keeps the map edits made through every definition, not
+  only the selected one, and drops the record of a map that was put back.
+- Native app: opening a dump no definition matches no longer keeps the previous
+  dump's definition and checksum algorithm.
+- Native updater: "Install and restart" is refused while the dump has unsaved
+  edits or a job runs; it restarted and lost them. Quitting asks when a job is
+  running.
+- Native dump: all reads, the comparison and the archiving run as one job that
+  goes on when another view is opened and can be cancelled. A single read is no
+  longer called verified.
+- Native top bar: the virtual car no longer disconnects at once when a hardware
+  port (e.g. `COM3`) is left in the settings.
 
 ### Added
 - **Auto-scan list for PQ35 / PQ46 cars** (`vag-modules`, KWP2000 over VW

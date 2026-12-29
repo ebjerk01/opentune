@@ -394,7 +394,60 @@ pub fn axis_values(img: &[u8], axis: Option<&AxisDef>, n: usize) -> Vec<f64> {
     v
 }
 
-/// Compact cell text: integers without decimals, others with up to 2.
+/// The text to edit or copy a stored value of `m` as: the fewest decimals
+/// that are stored as the same raw value again and are off by at most a
+/// thousandth of a raw step. [`fmt_val`] rounds to two decimals, which would
+/// change a finely scaled cell that is only opened and confirmed.
+pub fn edit_text(v: f64, m: &MapDef) -> String {
+    let raw =
+        |v: f64| to_raw(&m.scaling, v).and_then(|r| encode_elem(r, m.data_type, m.endian).ok());
+    let stored = raw(v);
+    let tol = if m.data_type == DataType::F32 {
+        f64::INFINITY
+    } else {
+        m.scaling.factor.abs() * 1e-3
+    };
+    if stored.is_some() {
+        for d in 0..=17 {
+            let s = format!("{v:.d$}");
+            let back = s.parse::<f64>().unwrap_or(f64::NAN);
+            if (back - v).abs() <= tol && raw(back) == stored {
+                return if back == 0.0 { "0".into() } else { s };
+            }
+        }
+    }
+    // Rust prints the shortest text that parses to exactly `v`.
+    format!("{v}")
+}
+
+/// Decimals that keep neighbouring values of `m` apart in the grid: from the
+/// scaling step, or from the largest value for a floating-point map (2 to 5).
+pub fn cell_decimals(m: &MapDef, vals: &[f64]) -> usize {
+    let digits = if m.data_type == DataType::F32 {
+        let top = vals.iter().fold(0.0f64, |a, v| a.max(v.abs()));
+        3.0 - top.log10().floor()
+    } else {
+        // The slack keeps a step of 0.001 at three decimals.
+        (-m.scaling.factor.abs().log10() - 1e-9).ceil()
+    };
+    if digits.is_finite() {
+        digits.clamp(2.0, 5.0) as usize
+    } else {
+        2
+    }
+}
+
+/// Cell text with `dp` decimals (integers without).
+pub fn fmt_cell(v: f64, dp: usize) -> String {
+    if v.fract() == 0.0 {
+        fmt_val(v)
+    } else {
+        format!("{v:.dp$}")
+    }
+}
+
+/// Compact text to read: integers without decimals, others with 2. Not for
+/// text that is stored again (see [`edit_text`]).
 pub fn fmt_val(v: f64) -> String {
     if v.fract() == 0.0 && v.abs() < 1e9 {
         format!("{}", v as i64)
@@ -464,6 +517,59 @@ mod tests {
             },
             ..Default::default()
         }
+    }
+
+    /// The editor and the clipboard must give back the stored value, for any
+    /// scaling. Two decimals did not (0.001 per bit: 1.234 became 1.23).
+    #[test]
+    fn edit_text_is_stored_as_the_same_value() {
+        let map = |factor: f64, offset: f64, dt| MapDef {
+            data_type: dt,
+            scaling: Scaling { factor, offset },
+            ..Default::default()
+        };
+        for (f, o) in [
+            (0.001, 0.0),
+            (0.0054931640625, -273.15),
+            (1.0 / 3.0, 0.0),
+            (-0.0078125, 100.0),
+            (1.0, 0.0),
+            (1e-6, 0.0),
+        ] {
+            let m = map(f, o, DataType::U16);
+            for raw in (0..=65535u32).step_by(7) {
+                let text = edit_text(m.scaling.to_physical(raw as f64), &m);
+                let back = to_raw(&m.scaling, text.parse().unwrap()).unwrap();
+                assert_eq!(back.round() as u32, raw, "{f} {o}: {text}");
+            }
+        }
+        let m = map(1.0, 0.0, DataType::F32);
+        for v in [0.1f32, -1.0e-7, 3.4e38, 14.7] {
+            assert_eq!(edit_text(v as f64, &m).parse::<f64>().unwrap() as f32, v);
+        }
+        // Short where short is exact.
+        assert_eq!(edit_text(1.234, &map(0.001, 0.0, DataType::U16)), "1.234");
+        assert_eq!(edit_text(42.0, &map(1.0, 0.0, DataType::U8)), "42");
+        assert_eq!(edit_text(0.1f32 as f64, &m), "0.1");
+    }
+
+    #[test]
+    fn grid_decimals_follow_the_scaling() {
+        let map = |factor: f64| MapDef {
+            data_type: DataType::U16,
+            scaling: Scaling {
+                factor,
+                offset: 0.0,
+            },
+            ..Default::default()
+        };
+        assert_eq!(cell_decimals(&map(0.001), &[]), 3);
+        assert_eq!(cell_decimals(&map(0.0234), &[]), 2);
+        assert_eq!(cell_decimals(&map(1.0), &[]), 2);
+        assert_eq!(cell_decimals(&map(1e-9), &[]), 5);
+        assert_eq!(cell_decimals(&map(0.0), &[]), 2);
+        assert_eq!(fmt_cell(1.234, 3), "1.234");
+        assert_eq!(fmt_cell(12.0, 3), "12");
     }
 
     #[test]

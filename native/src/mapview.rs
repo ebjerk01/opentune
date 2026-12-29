@@ -10,7 +10,7 @@
 #[path = "mapops.rs"]
 pub mod mapops;
 
-use crate::image::{axis_values, fmt_val, map_values};
+use crate::image::{axis_values, cell_decimals, edit_text, fmt_cell, fmt_val, map_values};
 use crate::theme::{font, Tokens, MONO_MEDIUM};
 use eframe::egui::{
     self, Align2, Color32, CornerRadius, FontId, Margin, Pos2, Rect, RichText, Sense, Stroke, Vec2,
@@ -52,12 +52,12 @@ pub fn text_on(t: f32) -> Color32 {
     }
 }
 
-/// Cell width that fits the widest value of the map.
-fn cell_w(vals: &[f64], xs: &[f64]) -> f32 {
+/// Cell width that fits the widest value of the map (`dp` decimals).
+fn cell_w(vals: &[f64], xs: &[f64], dp: usize) -> f32 {
     let chars = vals
         .iter()
-        .chain(xs)
-        .map(|v| fmt_val(*v).len())
+        .map(|v| fmt_cell(*v, dp).len())
+        .chain(xs.iter().map(|v| fmt_val(*v).len()))
         .max()
         .unwrap_or(3);
     (chars as f32 * 6.6 + 12.0).max(34.0)
@@ -116,6 +116,9 @@ pub struct CellCursor {
     pub anchor: Option<(usize, usize)>,
     /// Text being typed into the selected cell.
     pub text: Option<String>,
+    /// What `text` held when it opened on the cell's own value: confirming it
+    /// unchanged is not an edit.
+    opened_as: Option<String>,
     focus_text: bool,
     /// On focus: select the whole text (else the caret goes to the end).
     select_all: bool,
@@ -123,6 +126,15 @@ pub struct CellCursor {
 }
 
 impl CellCursor {
+    /// Open the text box on the cell's value, all of it selected.
+    fn edit_value(&mut self, v: f64, m: &MapDef) {
+        let s = edit_text(v, m);
+        self.opened_as = Some(s.clone());
+        self.text = Some(s);
+        self.focus_text = true;
+        self.select_all = true;
+    }
+
     /// Forget the selection when `m` is another map.
     pub fn follow(&mut self, m: &MapDef) {
         if self.map_addr != Some(m.address) {
@@ -168,7 +180,7 @@ impl CellCursor {
 pub enum CellCommand {
     /// Cell index (row-major) and the edit.
     Edit(usize, crate::image::CellEdit),
-    /// `+` / `-` on a range of more than one cell: raw steps for every cell.
+    /// A step key on a range of more than one cell: raw steps for every cell.
     Step(Sel, i32),
     /// Copy (or cut) the range.
     Copy(Sel),
@@ -182,6 +194,8 @@ pub enum CellCommand {
 pub struct MapOut {
     pub lo: f64,
     pub hi: f64,
+    /// Decimals the cells are shown with.
+    pub dp: usize,
     pub cmd: Option<CellCommand>,
 }
 
@@ -237,6 +251,16 @@ fn nav_keys(ui: &egui::Ui) -> NavKeys {
                     Key::Escape => k.cancel = true,
                     _ => {}
                 },
+                // Ctrl+Up / Ctrl+Down step; `-` starts a negative number.
+                Event::Key {
+                    key: key @ (Key::ArrowUp | Key::ArrowDown),
+                    pressed: true,
+                    modifiers,
+                    ..
+                } if modifiers.command => {
+                    let n = if modifiers.shift { 10 } else { 1 };
+                    k.step += if *key == Key::ArrowUp { n } else { -n };
+                }
                 Event::Key {
                     key: Key::A,
                     pressed: true,
@@ -247,11 +271,10 @@ fn nav_keys(ui: &egui::Ui) -> NavKeys {
                 Event::Paste(s) => k.paste = Some(s.clone()),
                 Event::Text(s) if !i.modifiers.command => match s.as_str() {
                     "+" | "=" => k.step += big,
-                    "-" => k.step -= big,
                     _ => {
                         k.ch = s
                             .chars()
-                            .find(|c| c.is_ascii_digit() || *c == '.' || *c == ',');
+                            .find(|c| c.is_ascii_digit() || matches!(c, '.' | ',' | '-'));
                     }
                 },
                 _ => {}
@@ -263,8 +286,8 @@ fn nav_keys(ui: &egui::Ui) -> NavKeys {
 }
 
 /// Paint one map; with a `cursor` it is editable: click selects, arrows move,
-/// Enter/F2 or typing a digit edits, `+`/`-` step one raw LSB (Shift: 10),
-/// Esc cancels. `changed(idx)` marks cells that differ from the saved file.
+/// Enter/F2 or typing a number (`-` included) edits, Ctrl+Up / Ctrl+Down step
+/// one raw LSB (Shift: 10; `+` also steps up), Esc cancels. `changed(idx)` marks cells that differ from the saved file.
 pub fn draw_map_ex(
     ui: &mut egui::Ui,
     t: &Tokens,
@@ -277,8 +300,8 @@ pub fn draw_map_ex(
 }
 
 /// [`draw_map_ex`] plus ranges: shift-click / drag / Shift+arrows select a
-/// rectangle, Ctrl+A all, Ctrl+C / Ctrl+V copy and paste it, `+`/`-` step
-/// every selected cell. `was(idx)` is a changed cell's value in the saved
+/// rectangle, Ctrl+A all, Ctrl+C / Ctrl+V copy and paste it, Ctrl+Up /
+/// Ctrl+Down step every selected cell. `was(idx)` is a changed cell's value in the saved
 /// file (shown with the difference when hovering it).
 pub fn draw_map_edit(
     ui: &mut egui::Ui,
@@ -300,7 +323,8 @@ pub fn draw_map_edit(
         .iter()
         .fold((f64::MAX, f64::MIN), |(a, b), &v| (a.min(v), b.max(v)));
     let span = if hi > lo { hi - lo } else { 1.0 };
-    let cw = cell_w(&vals, &xs);
+    let dp = cell_decimals(m, &vals);
+    let cw = cell_w(&vals, &xs, dp);
     let size = Vec2::new(
         AXIS_W + cols as f32 * (cw + GAP),
         (rows + 1) as f32 * (CELL_H + GAP),
@@ -392,9 +416,7 @@ pub fn draw_map_edit(
                 cur.sel = Some(p);
                 resp.request_focus();
                 if resp.double_clicked() {
-                    cur.text = Some(fmt_val(vals[p.1 * cols + p.0]));
-                    cur.focus_text = true;
-                    cur.select_all = true;
+                    cur.edit_value(vals[p.1 * cols + p.0], m);
                 }
             }
         }
@@ -447,11 +469,10 @@ pub fn draw_map_edit(
                 } else if k.step != 0 {
                     cmd = Some(CellCommand::Edit(i, crate::image::CellEdit::Step(k.step)));
                 } else if k.edit {
-                    cur.text = Some(fmt_val(vals[i]));
-                    cur.focus_text = true;
-                    cur.select_all = true;
+                    cur.edit_value(vals[i], m);
                 } else if let Some(ch) = k.ch {
                     cur.text = Some(ch.to_string());
+                    cur.opened_as = None;
                     cur.focus_text = true;
                     cur.select_all = false;
                 }
@@ -518,7 +539,7 @@ pub fn draw_map_edit(
             painter.text(
                 rr.center(),
                 Align2::CENTER_CENTER,
-                fmt_val(v),
+                fmt_cell(v, dp),
                 f_cell.clone(),
                 text_on(k),
             );
@@ -557,10 +578,12 @@ pub fn draw_map_edit(
                 let enter = ui.input(|i| i.key_pressed(egui::Key::Enter));
                 if enter {
                     let i = rw * cols + c;
-                    cmd = Some(match parse_value(text) {
-                        Some(v) => CellCommand::Edit(i, crate::image::CellEdit::Set(v)),
-                        None => CellCommand::Invalid(text.clone()),
-                    });
+                    if cur.opened_as.as_ref() != Some(text) {
+                        cmd = Some(match parse_value(text) {
+                            Some(v) => CellCommand::Edit(i, crate::image::CellEdit::Set(v)),
+                            None => CellCommand::Invalid(text.clone()),
+                        });
+                    }
                     // Excel-like: move down after Enter.
                     if rw + 1 < rows {
                         cur.sel = Some((c, rw + 1));
@@ -573,7 +596,7 @@ pub fn draw_map_edit(
             }
         }
     }
-    let range = Some(MapOut { lo, hi, cmd });
+    let range = Some(MapOut { lo, hi, dp, cmd });
     if let Some((c, rw)) = hover_cell {
         let i = rw * cols + c;
         let addr = m.address as usize + i * m.data_type.byte_len() as usize;
@@ -591,7 +614,7 @@ pub fn draw_map_edit(
             .unwrap_or("y");
         resp.on_hover_ui_at_pointer(|ui| {
             ui.label(
-                RichText::new(format!("{} {}", fmt_val(vals[i]), m.unit))
+                RichText::new(format!("{} {}", edit_text(vals[i], m), m.unit))
                     .font(font(crate::theme::DISPLAY, 15.0))
                     .color(t.accent),
             );
@@ -600,9 +623,9 @@ pub fn draw_map_edit(
                 ui.label(
                     RichText::new(format!(
                         "was {} · {}{}",
-                        fmt_val(w),
+                        edit_text(w, m),
                         if d > 0.0 { "+" } else { "−" },
-                        fmt_val(d.abs())
+                        fmt_cell(d.abs(), dp)
                     ))
                     .font(FontId::monospace(11.5))
                     .color(t.warn),
@@ -638,7 +661,7 @@ mod tests {
         assert_eq!(heat(-3.0), heat(0.0));
         assert_eq!(text_on(0.9), Color32::from_rgb(0x0c, 0x0f, 0x16));
         assert_eq!(text_on(0.1), Color32::from_rgb(0xee, 0xf1, 0xf7));
-        assert!(cell_w(&[1234.56], &[]) > cell_w(&[1.0], &[]));
+        assert!(cell_w(&[1234.56], &[], 2) > cell_w(&[1.0], &[], 2));
     }
 
     /// Drive the editable grid headless: click a cell, type, Enter, step.
@@ -708,6 +731,33 @@ mod tests {
         assert_eq!(cmd, Some(CellCommand::Edit(1, CellEdit::Set(42.0))));
         assert_eq!(cur.text, None);
         assert_eq!(cur.sel, Some((1, 1)), "Enter moves down");
+        // Opening a cell and confirming it unchanged is not an edit.
+        frame(vec![key(Key::F2)], &mut cur);
+        assert_eq!(cur.text.as_deref(), Some("4"));
+        frame(vec![], &mut cur);
+        assert_eq!(frame(vec![key(Key::Enter)], &mut cur), None);
+        assert_eq!(cur.text, None);
+        // `-` starts a negative number; Ctrl+Down steps.
+        assert_eq!(frame(vec![Event::Text("-".into())], &mut cur), None);
+        assert_eq!(cur.text.as_deref(), Some("-"));
+        frame(vec![], &mut cur);
+        frame(vec![Event::Text("5".into())], &mut cur);
+        assert_eq!(
+            frame(vec![key(Key::Enter)], &mut cur),
+            Some(CellCommand::Edit(3, CellEdit::Set(-5.0)))
+        );
+        let down = Event::Key {
+            key: Key::ArrowDown,
+            physical_key: None,
+            pressed: true,
+            repeat: false,
+            modifiers: Modifiers::COMMAND,
+        };
+        assert_eq!(
+            frame(vec![down], &mut cur),
+            Some(CellCommand::Edit(3, CellEdit::Step(-1)))
+        );
+        assert_eq!(cur.sel, Some((1, 1)), "a step does not move the cursor");
         // Esc in the text box cancels without an edit.
         frame(vec![key(Key::F2)], &mut cur);
         assert!(cur.text.is_some());

@@ -604,11 +604,9 @@ impl eframe::App for App {
                     if let Some(views::project::ProjectAction::Open { image, def_id }) =
                         self.project.ui(ui, &t, img.as_deref(), def_id.as_deref())
                     {
-                        self.flash.open(&self.defs, image, &mut self.settings);
-                        if let Some(id) = def_id {
-                            let idx = self.defs.iter().position(|d| d.id == id);
-                            self.flash.select_def(&self.defs, idx);
-                        }
+                        let def = def_id.and_then(|id| self.defs.iter().position(|d| d.id == id));
+                        self.flash
+                            .open_with(&self.defs, image, def, &mut self.settings);
                         self.view = View::Flash;
                     }
                 }

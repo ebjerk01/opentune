@@ -46,10 +46,10 @@ sources in [`packs/README.md`](../packs/README.md)): `generic-obd2`,
 `iso14229-identification`, `vag-modules`, `vcar-demo` (definitions for the
 `vcar` virtual car's demo profile), the first community pack
 `community-drivetrain` and the coding-label packs `vag-mib2-coding` and
-`vag-mqb-gateway-coding`. The desktop app bundles that folder
+`vag-mqb-gateway-coding`. The native app bundles that folder
 as a resource.
 
-In the desktop app, the Coding, Adaptation, Service fn, Auto-scan and Live log
+In the native app, the Coding, Adaptation, Service fn, Auto-scan and Live log
 panels choose their definition with one **pack picker**: a pack (only those
 that carry the panel's kind are offered), then the definition inside it. It
 shows the pack's id, version, licence and validation state — a pack whose

@@ -5,7 +5,7 @@ use crate::bench::{Bench, Scene};
 use crate::hex::{parse_addr, HexView, BYTES_PER_ROW};
 use crate::host::{ConfirmRequest, ConfirmResult, Confirms};
 use crate::icons;
-use crate::image::{data_len, fmt_val, map_values, read_elem, shape, CellEdit, Image, Refusal};
+use crate::image::{data_len, fmt_cell, map_values, read_elem, shape, CellEdit, Image, Refusal};
 use crate::mapview::mapops::{self, Op, Sel};
 use crate::mapview::{self, CellCommand, CellCursor};
 use crate::settings::Settings;
@@ -75,12 +75,16 @@ pub struct FlashView {
     pending: Option<Pending>,
     /// The map editor's typed operand (Set / + / − / ×%).
     op_value: String,
-    /// The last copied block (also put on the system clipboard as text).
-    clip: Option<mapops::Block>,
+    /// The last copied block and the text put on the system clipboard for it.
+    clip: Option<(mapops::Block, String)>,
     /// The egui context of the last frame (to publish edit snapshots).
     ctx: Option<egui::Context>,
     /// What the last published snapshot described: (image, generation, def).
     published: Option<(PathBuf, u64, Option<usize>)>,
+    /// Maps edited since the dump was opened or saved.
+    tracker: project::EditTracker,
+    /// The image generation `tracker` has seen.
+    tracked: u64,
 }
 
 /// Operations that need the user's OK first.
@@ -90,8 +94,9 @@ enum Pending {
     Save,
     /// Replace another, existing file.
     SaveAs(PathBuf),
-    /// Open another dump, discarding unsaved edits.
-    Open(PathBuf),
+    /// Open another dump (with this definition, if given), discarding unsaved
+    /// edits.
+    Open(PathBuf, Option<usize>),
     /// Drop every unsaved edit.
     Revert,
 }
@@ -137,14 +142,32 @@ impl FlashView {
 
     /// Open a dump; with unsaved edits the user is asked first.
     pub fn open(&mut self, defs: &[EcuDef], path: PathBuf, settings: &mut Settings) {
-        if self.is_dirty() {
-            self.pending = Some(Pending::Open(path));
-            return;
-        }
-        self.open_now(defs, path, settings);
+        self.open_with(defs, path, None, settings);
     }
 
-    fn open_now(&mut self, defs: &[EcuDef], path: PathBuf, settings: &mut Settings) {
+    /// [`FlashView::open`] with definition `def` instead of the scanner's
+    /// match (a project names its definition).
+    pub fn open_with(
+        &mut self,
+        defs: &[EcuDef],
+        path: PathBuf,
+        def: Option<usize>,
+        settings: &mut Settings,
+    ) {
+        if self.is_dirty() {
+            self.pending = Some(Pending::Open(path, def));
+            return;
+        }
+        self.open_now(defs, path, def, settings);
+    }
+
+    fn open_now(
+        &mut self,
+        defs: &[EcuDef],
+        path: PathBuf,
+        def: Option<usize>,
+        settings: &mut Settings,
+    ) {
         self.cursor = CellCursor::default();
         match Image::open(path) {
             Ok(img) => {
@@ -180,18 +203,32 @@ impl FlashView {
                     }),
                     took_ms: t.elapsed().as_secs_f64() * 1000.0,
                 });
-                if let Some(idx) = pick_def(
+                let file = img.path.display().to_string();
+                if settings.last_file.as_ref() != Some(&file) {
+                    // Another dump: the definition and checksum algorithm of
+                    // the last one say nothing about it.
+                    self.def_idx = None;
+                    self.map_idx = 0;
+                    self.algo.clear();
+                }
+                let found = pick_def(
                     defs,
                     rec.ecu_family,
                     rec.ecu_variant.as_deref(),
                     rec.ecudef_match.as_ref().map(|h| h.id.as_str()),
-                ) {
+                );
+                if let Some(idx) = def.or(found) {
                     self.select_def(defs, Some(idx));
                 }
-                settings.last_file = Some(img.path.display().to_string());
+                settings.last_file = Some(file);
+                settings.last_def = self.def_idx.and_then(|i| defs.get(i)).map(|d| d.id.clone());
                 self.checksum = None;
                 self.error = None;
-                self.note = None;
+                self.note = self.def_idx.is_none().then(|| {
+                    "No definition matches this dump. Pick one if you know the ECU.".into()
+                });
+                self.tracker = Default::default();
+                self.tracked = img.generation();
                 self.image = Some(img);
                 // Start the hex view at the selected map, not the boot area.
                 self.pending_jump_to_map = self.def_idx.is_some();
@@ -299,8 +336,30 @@ impl FlashView {
         Ok(cells.len())
     }
 
+    /// Remember which maps the last edit changed. Only when the bytes changed:
+    /// selecting another definition does not make its maps edited ones.
+    fn track(&mut self, defs: &[EcuDef]) {
+        let Some(img) = &self.image else { return };
+        if self.tracked != img.generation() {
+            self.tracked = img.generation();
+            if let Some(d) = self.def_idx.and_then(|i| defs.get(i)) {
+                self.tracker.note_def(img, d);
+            }
+        }
+    }
+
+    /// The working bytes are now what the file holds.
+    fn saved(&mut self, target: PathBuf, bytes: Vec<u8>) {
+        if let Some(img) = self.image.as_mut() {
+            img.mark_saved(target, bytes);
+            self.tracker = Default::default();
+            self.tracked = img.generation();
+        }
+    }
+
     /// Publish the unsaved edits for the Project view (when they changed).
     fn publish(&mut self, defs: &[EcuDef]) {
+        self.track(defs);
         let (Some(ctx), Some(img)) = (&self.ctx, &self.image) else {
             return;
         };
@@ -308,15 +367,14 @@ impl FlashView {
         if self.published.as_ref() == Some(&key) {
             return;
         }
-        let def = self.def_idx.and_then(|i| defs.get(i));
+        let (edits, reverted) = self.tracker.capture(img);
         project::publish_snapshot(
             ctx,
             project::EditSnapshot {
                 image: img.path.clone(),
                 algo: (!self.algo.is_empty()).then(|| self.algo.clone()),
-                edits: def
-                    .map(|d| project::capture_edits(img, d))
-                    .unwrap_or_default(),
+                edits,
+                reverted,
             },
         );
         self.published = Some(key);
@@ -360,6 +418,7 @@ impl FlashView {
                      Nothing is written until you save.",
                     maps.len()
                 ));
+                self.tracker.note_records(img, defs, &req.edits);
                 self.reverify();
             }
             Err(problems) => {
@@ -418,8 +477,9 @@ impl FlashView {
                     return;
                 };
                 let block = mapops::copy(&vals, shape(m).1, sel);
+                let text = mapops::to_tsv(&block, m);
                 if let Some(ctx) = &self.ctx {
-                    ctx.copy_text(mapops::to_tsv(&block));
+                    ctx.copy_text(text.clone());
                 }
                 self.note = Some(format!(
                     "Copied {} × {} cell(s).",
@@ -427,25 +487,35 @@ impl FlashView {
                     sel.height()
                 ));
                 self.error = None;
-                self.clip = Some(block);
+                self.clip = Some((block, text));
             }
             CellCommand::Paste(sel, text) => {
-                let block = match mapops::parse_block(&text) {
-                    Ok(b) => b,
-                    Err(e) => match &self.clip {
-                        Some(b) if text.trim().is_empty() => b.clone(),
-                        _ => {
+                // Our own copy comes back as text: use the values it was made
+                // from (another map can have a finer scaling than the source).
+                let same = |own: &str| {
+                    let t = text.trim();
+                    t.is_empty() || t.lines().eq(own.trim().lines())
+                };
+                let block = match &self.clip {
+                    Some((b, own)) if same(own) => b.clone(),
+                    _ => match mapops::parse_block(&text) {
+                        Ok(b) => b,
+                        Err(e) => {
                             self.error = Some(format!("Not pasted: {e}"));
                             return;
                         }
                     },
                 };
-                let (rows, cols) = shape(m);
-                match mapops::paste(&block, cols, rows, sel) {
-                    Ok(t) => self.apply_targets(m, "Paste", t),
-                    Err(e) => self.error = Some(format!("Not pasted: {e}")),
-                }
+                self.paste_block(m, sel, &block);
             }
+        }
+    }
+
+    fn paste_block(&mut self, m: &opentune_core::ecudef::MapDef, sel: Sel, block: &mapops::Block) {
+        let (rows, cols) = shape(m);
+        match mapops::paste(block, cols, rows, sel) {
+            Ok(t) => self.apply_targets(m, "Paste", t),
+            Err(e) => self.error = Some(format!("Not pasted: {e}")),
         }
     }
 
@@ -580,9 +650,7 @@ impl FlashView {
                     .unwrap_or_default();
                 self.note = Some(format!("Saved {} ({cks}){vault}.", target.display()));
                 self.error = None;
-                if let Some(img) = self.image.as_mut() {
-                    img.mark_saved(target, out);
-                }
+                self.saved(target, out);
                 self.reverify();
             }
             Err(e) => self.error = Some(format!("Not saved: {e}")),
@@ -621,9 +689,7 @@ impl FlashView {
                 Ok(()) => {
                     self.note = Some(format!("Saved {} ({cks}).", out.display()));
                     self.error = None;
-                    if let Some(img) = self.image.as_mut() {
-                        img.mark_saved(out, bytes);
-                    }
+                    self.saved(out, bytes);
                     self.reverify();
                 }
                 Err(e) => self.error = Some(format!("Not saved: {e}")),
@@ -676,7 +742,7 @@ impl FlashView {
                 typed: None,
                 confirm_label: "Back up & replace".into(),
             },
-            Pending::Open(p) => ConfirmRequest {
+            Pending::Open(p, _) => ConfirmRequest {
                 key: "flash-discard-open".into(),
                 title: "Discard unsaved edits?".into(),
                 body: format!(
@@ -707,7 +773,7 @@ impl FlashView {
                         }
                     }
                     Pending::SaveAs(p) => self.save_to(ack, p),
-                    Pending::Open(p) => self.open_now(defs, p, settings),
+                    Pending::Open(p, def) => self.open_now(defs, p, def, settings),
                     Pending::Revert => {
                         if let Some(i) = self.image.as_mut() {
                             i.revert();
@@ -1177,12 +1243,12 @@ impl FlashView {
                                             ui,
                                             t,
                                             160.0,
-                                            &fmt_val(o.lo),
-                                            &fmt_val(o.hi),
+                                            &fmt_cell(o.lo, o.dp),
+                                            &fmt_cell(o.hi, o.dp),
                                         );
                                         ui.label(
                                             RichText::new(if editable {
-                                                "click a cell, type a value + Enter · shift-click / drag to select · +/− step · Ctrl+C / Ctrl+V · Ctrl+Z undo, Ctrl+Y redo"
+                                                "click a cell, type a value + Enter · shift-click / drag to select · Ctrl+Up / Ctrl+Down step · Ctrl+C / Ctrl+V · Ctrl+Z undo, Ctrl+Y redo"
                                             } else {
                                                 "hover a cell for its value"
                                             })
@@ -1217,8 +1283,10 @@ impl FlashView {
                 }
             }
             Some(Tool::Paste) => match (self.cursor.range(), self.clip.clone()) {
-                (Some(r), Some(b)) => {
-                    self.run_cell_command(defs, CellCommand::Paste(r, mapops::to_tsv(&b)))
+                (Some(r), Some((b, _))) => {
+                    if let Some(m) = maps.get(self.map_idx) {
+                        self.paste_block(m, r, &b);
+                    }
                 }
                 _ => self.error = Some("Copy cells first (or paste text with Ctrl+V).".into()),
             },
@@ -1718,7 +1786,7 @@ mod tests {
 
         // Opening another file while dirty waits for the user too.
         fv.open(&defs, dir.join("other.bin"), &mut settings);
-        assert!(matches!(fv.pending, Some(Pending::Open(_))));
+        assert!(matches!(fv.pending, Some(Pending::Open(..))));
         fv.pending_ui(&defs, &mut settings, &mut confirms);
         confirms.answer("flash-discard-open", false);
         fv.pending_ui(&defs, &mut settings, &mut confirms);
@@ -1847,6 +1915,69 @@ mod tests {
         assert!(fv.note.as_deref().unwrap_or("").contains("one undo step"));
         img.undo();
         assert!(!img.is_dirty() && !img.can_undo());
+    }
+
+    /// Opening another dump that no definition matches must not keep the last
+    /// dump's definition and checksum; opening the same file again does.
+    #[test]
+    fn an_unmatched_dump_drops_the_previous_definition() {
+        let dir = std::env::temp_dir().join(format!("ot-native-def-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).unwrap();
+        let (a, b) = (dir.join("a.bin"), dir.join("b.bin"));
+        std::fs::write(&a, [0u8; 64]).unwrap();
+        std::fs::write(&b, [1u8; 64]).unwrap();
+        let defs = [def("t", "Test", "test"), def("u", "Other", "other")];
+        let mut settings = Settings::default();
+        let mut fv = FlashView::default();
+        fv.open(&defs, a.clone(), &mut settings);
+        fv.select_def(&defs, Some(0));
+        fv.algo = "edc16".into();
+        fv.open(&defs, a, &mut settings);
+        assert_eq!((fv.def_idx, fv.algo.as_str()), (Some(0), "edc16"));
+        fv.open(&defs, b.clone(), &mut settings);
+        assert_eq!((fv.def_idx, fv.algo.as_str()), (None, ""));
+        assert_eq!(settings.last_def, None, "nor after a restart");
+        assert!(fv.note.as_deref().unwrap_or("").contains("No definition"));
+        // A project's own definition is used, also after the "discard" question.
+        fv.open_with(&defs, b, Some(1), &mut settings);
+        assert_eq!(fv.def_idx, Some(1));
+        let _ = std::fs::remove_dir_all(&dir);
+    }
+
+    /// Copying cells and pasting them back stores the same bytes, by Ctrl+V
+    /// and by the toolbar, also for a finely scaled map.
+    #[test]
+    fn copy_and_paste_keep_the_stored_values() {
+        let mut d = def("t", "Test", "test");
+        d.maps.push(opentune_core::ecudef::MapDef {
+            name: "fine".into(),
+            data_type: opentune_core::ecudef::DataType::U16,
+            rows: 1,
+            cols: 4,
+            scaling: opentune_core::ecudef::Scaling {
+                factor: 0.0009765625,
+                offset: 0.0,
+            },
+            ..Default::default()
+        });
+        let defs = vec![d];
+        let bytes = vec![0x12, 0x34, 0x56, 0x78, 0x9A, 0xBC, 0xDE, 0xF1];
+        let mut fv = FlashView {
+            image: Some(Image::from_bytes("fine.bin".into(), bytes)),
+            def_idx: Some(0),
+            ..Default::default()
+        };
+        let all = Sel::all(4, 1);
+        fv.run_cell_command(&defs, CellCommand::Copy(all));
+        let (block, text) = fv.clip.clone().unwrap();
+        fv.run_cell_command(&defs, CellCommand::Paste(all, text.clone()));
+        assert!(!fv.is_dirty(), "own copy");
+        fv.clip = None;
+        fv.run_cell_command(&defs, CellCommand::Paste(all, text));
+        assert!(!fv.is_dirty(), "the same text from a spreadsheet");
+        fv.paste_block(&defs[0].maps[0], all, &block);
+        assert!(!fv.is_dirty());
+        assert_eq!(fv.error, None);
     }
 
     fn def(id: &str, name: &str, family: &str) -> EcuDef {

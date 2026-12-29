@@ -10,9 +10,10 @@
 //!
 //! Map edits use the Tauri `MapEdit` record (`kind`, `def_id`, `map_name`,
 //! `mapdef`, `cells` = the edited physical grid, `baseline` = the file's
-//! grid, `notes`). Saving captures every map of the selected definition whose
-//! bytes differ from the file on disk ([`capture_edits`]); records of other
-//! maps (and unknown fields) are kept verbatim. Maps of a session definition
+//! grid, `notes`). Saving captures every map edited since the dump was opened,
+//! whichever definition it was edited through ([`EditTracker`]), and drops the
+//! records of maps that were edited and put back; records of other maps (and
+//! unknown fields) are kept verbatim. Maps of a session definition
 //! (an imported XDF / A2L, a promoted region) are stored as `adhoc` records
 //! with their `mapdef`, as the webview app does, so they reopen without it.
 //!
@@ -393,33 +394,90 @@ pub(crate) fn parse_edit(v: &Value) -> Option<MapEdit> {
         .flatten()
 }
 
-/// Every map of `def` whose bytes in the working image differ from the file
-/// on disk, as edit records (edited grid + the file's grid).
-pub(crate) fn capture_edits(img: &Image, def: &EcuDef) -> Vec<MapEdit> {
-    let adhoc = def.id.starts_with(SESSION_DEF_PREFIX);
-    let grid = |b: &[u8], m: &MapDef| opentune_hub::maps::decode_cells(b, m);
-    def.maps
-        .iter()
-        .filter(|m| img.map_changed(m))
-        .filter_map(|m| {
-            Some(MapEdit {
-                kind: if adhoc { "adhoc" } else { "def" }.into(),
-                def_id: (!adhoc).then(|| def.id.clone()),
+/// The maps edited since the dump was opened or saved, of every definition
+/// they were edited through, so a project holds them all whichever definition
+/// is selected when it is saved.
+#[derive(Debug, Default)]
+pub(crate) struct EditTracker {
+    /// `(definition id, map)`; no id for a map of a session definition.
+    maps: Vec<(Option<String>, MapDef)>,
+}
+
+impl EditTracker {
+    /// Remember every map of `def` that `img` holds changed.
+    pub fn note_def(&mut self, img: &Image, def: &EcuDef) {
+        for m in def.maps.iter().filter(|m| img.map_changed(m)) {
+            self.note(img, &def.id, m);
+        }
+    }
+
+    /// Remember the maps a project's records changed in `img`. A record that
+    /// changed nothing (the file already holds its values) is not an edit of
+    /// this session.
+    pub fn note_records(&mut self, img: &Image, defs: &[EcuDef], records: &[Value]) {
+        for e in records.iter().filter_map(parse_edit) {
+            if let Ok(m) = resolve(&e, defs) {
+                self.note(img, e.def_id.as_deref().unwrap_or(SESSION_DEF_PREFIX), m);
+            }
+        }
+    }
+
+    fn note(&mut self, img: &Image, def_id: &str, m: &MapDef) {
+        let id = (!def_id.starts_with(SESSION_DEF_PREFIX)).then(|| def_id.to_string());
+        let known = |(i, k): &(Option<String>, MapDef)| {
+            *i == id && k.name == m.name && k.address == m.address
+        };
+        if img.map_changed(m) && !self.maps.iter().any(known) {
+            self.maps.push((id, m.clone()));
+        }
+    }
+
+    /// The edit records of the tracked maps (edited grid + the file's grid),
+    /// and the keys of those that are back at the file's values.
+    pub fn capture(&self, img: &Image) -> (Vec<MapEdit>, Vec<String>) {
+        let grid =
+            |b: &[u8], m: &MapDef| opentune_hub::maps::decode_cells(b, m).unwrap_or_default();
+        let (mut edits, mut reverted) = (Vec::new(), Vec::new());
+        for (id, m) in &self.maps {
+            let e = MapEdit {
+                kind: if id.is_some() { "def" } else { "adhoc" }.into(),
+                def_id: id.clone(),
                 map_name: m.name.clone(),
-                mapdef: adhoc.then(|| m.clone()),
-                cells: grid(&img.bytes, m)?,
-                baseline: grid(img.saved_bytes(), m)?,
+                mapdef: id.is_none().then(|| m.clone()),
+                cells: grid(&img.bytes, m),
+                baseline: grid(img.saved_bytes(), m),
                 notes: String::new(),
-            })
-        })
-        .collect()
+            };
+            if img.map_changed(m) {
+                edits.push(e);
+            } else {
+                reverted.push(e.key());
+            }
+        }
+        (edits, reverted)
+    }
+}
+
+/// Every map of `def` whose bytes in the working image differ from the file
+/// on disk, as edit records.
+#[cfg(test)]
+pub(crate) fn capture_edits(img: &Image, def: &EcuDef) -> Vec<MapEdit> {
+    let mut t = EditTracker::default();
+    t.note_def(img, def);
+    t.capture(img).0
 }
 
 /// The project's records with `captured` folded in: a captured map replaces
 /// the record with the same key (keeping its notes), new ones are appended,
+/// the records of maps the user edited and put back (`reverted` keys) go, and
 /// every other record (and anything that is not a map edit) stays verbatim.
-pub(crate) fn merge_edits(existing: &[Value], captured: &[MapEdit]) -> Vec<Value> {
+pub(crate) fn merge_edits(
+    existing: &[Value],
+    captured: &[MapEdit],
+    reverted: &[String],
+) -> Vec<Value> {
     let mut out: Vec<Value> = existing.to_vec();
+    out.retain(|v| !parse_edit(v).is_some_and(|e| reverted.contains(&e.key())));
     for e in captured {
         let mut e = e.clone();
         let at = out
@@ -539,6 +597,8 @@ pub(crate) struct EditSnapshot {
     pub image: PathBuf,
     pub algo: Option<String>,
     pub edits: Vec<MapEdit>,
+    /// Keys of maps edited in this session and back at the file's values.
+    pub reverted: Vec<String>,
 }
 
 /// A project's edits to lay onto `image` once it is open in the Flash view.
@@ -737,8 +797,11 @@ impl ProjectView {
     fn save(&mut self, image: &Path, def_id: Option<&str>, snap: Option<&EditSnapshot>) {
         let (mut p, dropped) = build_for_save(&self.draft, image, def_id, now_iso());
         let captured = snap.map_or(0, |s| s.edits.len());
+        let mut removed = 0;
         if let Some(s) = snap {
-            p.edits = merge_edits(&p.edits, &s.edits);
+            let before = p.edits.len();
+            removed = before - merge_edits(&p.edits, &[], &s.reverted).len();
+            p.edits = merge_edits(&p.edits, &s.edits, &s.reverted);
             if s.algo.is_some() {
                 p.checksum_algo.clone_from(&s.algo);
             }
@@ -781,6 +844,9 @@ impl ProjectView {
                     s.push_str(&format!(
                         " {captured} edited map(s) captured from Flash dump."
                     ));
+                }
+                if removed > 0 {
+                    s.push_str(&format!(" {removed} reverted map edit(s) removed."));
                 }
                 if !fingerprinted {
                     s.push_str(" The dump could not be read, so no fingerprint was recorded.");
@@ -1605,7 +1671,7 @@ mod tests {
         let other = serde_json::json!({"kind": "def", "def_id": "x", "map_name": "y",
             "cells": [[1.0]], "baseline": [[1.0]], "notes": "", "future": 1});
         let existing = vec![other.clone(), serde_json::to_value(&old).unwrap()];
-        let merged = merge_edits(&existing, &cap);
+        let merged = merge_edits(&existing, &cap, &[]);
         assert_eq!(merged.len(), 2);
         assert_eq!(merged[0], other, "untouched records stay verbatim");
         let m = parse_edit(&merged[1]).unwrap();
@@ -1619,6 +1685,59 @@ mod tests {
         assert_eq!(a[0].kind, "adhoc");
         assert_eq!(a[0].def_id, None);
         assert_eq!(a[0].mapdef.as_ref().map(|m| m.address), Some(8));
+    }
+
+    /// A project keeps the edits made through every definition, and forgets a
+    /// map that was put back, but never a record this session did not touch.
+    #[test]
+    fn tracker_spans_definitions_and_drops_reverted_maps() {
+        let a = edit_def();
+        let mut b = edit_def();
+        b.id = "other".into();
+        b.maps.remove(0);
+        let mut a_only = a.clone();
+        a_only.maps.truncate(1);
+        let mut im = img();
+        let mut t = EditTracker::default();
+        im.edit_cell(&a_only.maps[0], 1, CellEdit::Set(30.0))
+            .unwrap();
+        t.note_def(&im, &a_only);
+        im.edit_cell(&b.maps[0], 2, CellEdit::Set(40.0)).unwrap();
+        t.note_def(&im, &b);
+        let (edits, reverted) = t.capture(&im);
+        let keys: Vec<String> = edits.iter().map(MapEdit::key).collect();
+        assert_eq!(keys, ["def:demo:injection limiter", "def:other:boost"]);
+        assert!(reverted.is_empty());
+
+        // `boost` goes back to the file's value: its record goes, the others
+        // stay (one of them was never applied here).
+        let untouched = serde_json::json!({"kind": "def", "def_id": "x", "map_name": "y"});
+        let mut existing: Vec<Value> = edits
+            .iter()
+            .map(|e| serde_json::to_value(e).unwrap())
+            .collect();
+        existing.push(untouched.clone());
+        im.undo();
+        let (edits, reverted) = t.capture(&im);
+        assert_eq!(reverted, ["def:other:boost"]);
+        let merged = merge_edits(&existing, &edits, &reverted);
+        assert_eq!(merged.len(), 2);
+        assert_eq!(
+            parse_edit(&merged[0]).unwrap().map_name,
+            "injection limiter"
+        );
+        assert_eq!(merged[1], untouched);
+
+        // A project whose values the file already holds changes nothing, so
+        // none of its records counts as reverted.
+        let mut same = img();
+        let records = vec![serde_json::json!({"kind": "def", "def_id": "demo",
+            "map_name": "boost", "cells": [[10.0, 10.0], [10.0, 10.0]]})];
+        let defs = [a];
+        apply_project_edits(&mut same, &defs, &records).unwrap();
+        let mut t = EditTracker::default();
+        t.note_records(&same, &defs, &records);
+        assert!(t.capture(&same).1.is_empty());
     }
 
     /// The pinned apply contract: all or nothing, one undo step, refusals

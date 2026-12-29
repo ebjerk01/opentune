@@ -13,6 +13,8 @@
 //! interpolation along rows or columns only, and copy / paste of a block.
 //! Declared inside `mapview.rs` (`mapview::mapops`) because `lib.rs` is shared.
 
+use opentune_core::ecudef::MapDef;
+
 /// A rectangle of cells, inclusive, normalised (`c0 <= c1`, `r0 <= r1`).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct Sel {
@@ -198,12 +200,13 @@ pub fn copy(vals: &[f64], cols: usize, sel: Sel) -> Block {
         .collect()
 }
 
-/// Tab-separated text (rows on lines), as spreadsheets copy and paste.
-pub fn to_tsv(b: &Block) -> String {
+/// Tab-separated text (rows on lines), as spreadsheets copy and paste. The
+/// values are cells of `m`, written so that pasting them back stores the same.
+pub fn to_tsv(b: &Block, m: &MapDef) -> String {
     b.iter()
         .map(|row| {
             row.iter()
-                .map(|v| crate::image::fmt_val(*v))
+                .map(|v| crate::image::edit_text(*v, m))
                 .collect::<Vec<_>>()
                 .join("\t")
         })
@@ -378,7 +381,7 @@ mod tests {
         let g = grid();
         let b = copy(&g, 4, Sel::span((1, 0), (2, 1)));
         assert_eq!(b, vec![vec![1.0, 2.0], vec![11.0, 12.0]]);
-        let t = to_tsv(&b);
+        let t = to_tsv(&b, &MapDef::default());
         assert_eq!(t, "1\t2\n11\t12");
         assert_eq!(parse_block(&t).unwrap(), b);
         // Spreadsheet text, `;` / spaces, comma decimals, a trailing newline.
