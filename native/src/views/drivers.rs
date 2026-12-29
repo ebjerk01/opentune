@@ -288,6 +288,19 @@ const NOTES: &[Driver] = &[
         caps: &["CAN", "read", "write", "battery V"],
     },
     Driver {
+        id: "replay",
+        crate_dir: "drivers/replay",
+        name: "Session recording",
+        icon: icons::RECORD,
+        summary: "Plays back a recorded car session as if the car were connected. Read-only: a \
+                  request that was not recorded fails, and anything that could change a car is \
+                  refused.",
+        transports: &[Simulator],
+        platforms: None,
+        status: None,
+        caps: &["CAN", "K-line"],
+    },
+    Driver {
         id: "mock",
         crate_dir: "drivers/mock",
         name: "Mock / file driver",

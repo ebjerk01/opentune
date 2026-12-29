@@ -109,7 +109,7 @@ pub(crate) fn confirm_key(op: &str, t: DiagTarget) -> String {
 /// on a K-line cable; any other cable is refused.
 pub(crate) fn kwp_target(driver: &str, addr: u8) -> Result<DiagTarget, String> {
     use opentune_diag::adaptation::kwp::{KLINE_DRIVERS, TP20_DRIVERS};
-    if TP20_DRIVERS.contains(&driver) {
+    if TP20_DRIVERS.contains(&driver) || driver == opentune_core::REPLAY_DRIVER {
         Ok(DiagTarget::tp20(addr))
     } else if KLINE_DRIVERS.contains(&driver) {
         Ok(DiagTarget::kline(addr))

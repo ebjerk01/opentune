@@ -1010,7 +1010,7 @@ fn events_ui(ui: &mut Ui, t: &Tokens, b: &Board) {
 }
 
 /// `YYYYMMDD-HHMMSS` (UTC) of a Unix ms time, for file names.
-fn utc_stamp(ms: u64) -> String {
+pub(crate) fn utc_stamp(ms: u64) -> String {
     let secs = ms / 1000;
     let (days, rem) = (secs / 86_400, secs % 86_400);
     // Civil date from days since 1970-01-01 (H. Hinnant's algorithm).

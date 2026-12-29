@@ -725,6 +725,11 @@ impl eframe::App for App {
             eframe::set_value(storage, STORAGE_KEY, &self.settings);
         }
     }
+
+    fn on_exit(&mut self) {
+        // Finishes the file of a running session recording.
+        opentune_hub::recording::stop();
+    }
 }
 
 #[cfg(test)]

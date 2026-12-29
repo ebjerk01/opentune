@@ -260,10 +260,12 @@ fn cable_key(cfg: &LinkCfg, target: DiagTarget) -> Result<ConnKey, String> {
     // The transport is part of the confirmed target: a cable that cannot
     // carry it is refused here, before anything opens.
     use opentune_diag::adaptation::kwp::{KLINE_DRIVERS, TP20_DRIVERS};
+    // A recording answers on the transports it was made with.
+    let replay = cfg.driver == opentune_core::REPLAY_DRIVER;
     match target.transport {
         Transport::IsoTp => Ok(key),
         Transport::Tp20 { addr } => {
-            if !TP20_DRIVERS.contains(&cfg.driver.as_str()) {
+            if !TP20_DRIVERS.contains(&cfg.driver.as_str()) && !replay {
                 return Err(format!(
                     "{target} needs a raw-CAN cable ({}); '{}' cannot carry TP2.0",
                     TP20_DRIVERS.join(", "),
@@ -275,7 +277,7 @@ fn cable_key(cfg: &LinkCfg, target: DiagTarget) -> Result<ConnKey, String> {
                 .with_option("tp20_addr", &format!("0x{addr:02X}")))
         }
         Transport::KLine { .. } => {
-            if !KLINE_DRIVERS.contains(&cfg.driver.as_str()) {
+            if !KLINE_DRIVERS.contains(&cfg.driver.as_str()) && !replay {
                 return Err(format!(
                     "{target} needs a K-line cable ({}); '{}' is not one",
                     KLINE_DRIVERS.join(", "),
@@ -998,6 +1000,33 @@ mod tests {
 
     /// End to end through the real driver registry with the offline virtual
     /// car: the link poll opens it, a view's read reuses the session.
+    /// A recording serves as the cable for a TP2.0 module too, and gives the
+    /// bytes a real engine sent.
+    #[test]
+    fn a_recording_is_a_cable() {
+        let a = Arc::new(HubAdapter::with_registry());
+        let file = concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../crates/drivers/replay/tests/fixtures/golf-edc16u34-idle.otrec"
+        );
+        a.set_link(Some(LinkCfg {
+            driver: opentune_core::REPLAY_DRIVER.into(),
+            port: file.into(),
+            baud: 38400,
+            bus: "hs".into(),
+        }));
+        let (ident, _) = a.poll_link().expect("the file opens");
+        assert!(ident.contains("golf-edc16u34-idle.otrec"), "{ident}");
+        let a: Arc<dyn AdapterAccess> = a;
+        let ask = |target, req: &'static [u8]| a.read("test", target, move |d| d.request(req));
+        let id = ask(DiagTarget::tp20(1), &[0x1A, 0x9B]).unwrap();
+        assert_eq!(id[2..13], *b"03G906021PL");
+        for target in [DiagTarget::tp20(2), DiagTarget::ENGINE] {
+            let e = ask(target, &[0x1A, 0x9B]).unwrap_err();
+            assert!(e.contains("not in this recording"), "{e}");
+        }
+    }
+
     #[test]
     fn registry_vcar_link_and_read() {
         let a = Arc::new(HubAdapter::with_registry());

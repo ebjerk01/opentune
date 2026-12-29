@@ -2619,6 +2619,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "opentune-driver-replay"
+version = "0.8.0"
+dependencies = [
+ "opentune-core",
+ "opentune-vin",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "opentune-driver-slcan"
 version = "0.8.0"
 dependencies = [
@@ -2690,6 +2700,7 @@ dependencies = [
  "opentune-driver-kkl",
  "opentune-driver-mock",
  "opentune-driver-openport2",
+ "opentune-driver-replay",
  "opentune-driver-slcan",
  "opentune-driver-socketcan",
  "opentune-driver-vcar",

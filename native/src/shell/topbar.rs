@@ -14,6 +14,7 @@
 pub mod doip;
 pub mod help;
 pub mod opener;
+mod record;
 pub mod whatsnew;
 
 use crate::adapters::{self, BusyPort, Candidate, DetectReport, Link, LinkState, LinkStatus};
@@ -42,6 +43,7 @@ const SHORT_LABELS: &[(&str, &str)] = &[
     ("slcan", "slcan (serial CAN)"),
     ("gsusb", "gs_usb (candleLight)"),
     ("vcar", "Virtual car (simulator)"),
+    ("replay", "Session recording"),
 ];
 
 /// Every driver this build can open, `(id, label)`, in registry order: the
@@ -85,10 +87,17 @@ fn is_device_port(p: &str) -> bool {
 
 /// The port a connection with these settings uses. `vcar` reads the Port field
 /// as a profile path, so a hardware port left from another cable (COM3) means
-/// its demo car rather than a profile file that does not exist.
+/// its demo car rather than a profile file that does not exist. A recording
+/// belongs to `replay` alone, and `replay` opens nothing else.
 fn link_port<'a>(driver: &str, port: &'a str) -> &'a str {
     let port = port.trim();
-    if driver == "vcar" && is_device_port(port) {
+    let recording = record::is_recording(port);
+    let leftover = match driver {
+        "vcar" => is_device_port(port) || recording,
+        opentune_core::REPLAY_DRIVER => is_device_port(port) && !recording,
+        _ => recording,
+    };
+    if leftover {
         ""
     } else {
         port
@@ -136,6 +145,10 @@ pub struct TopBar {
     vehicles_tried: bool,
     /// Search text in the vehicle picker popup.
     vehicle_search: String,
+    /// The app's id, for its folder of recordings.
+    app_id: String,
+    /// Recordings answer at the speed of the car.
+    recorded_timing: bool,
 }
 
 /// DoIP discovery in Adapter settings.
@@ -170,6 +183,8 @@ impl TopBar {
             vehicles: None,
             vehicles_tried: false,
             vehicle_search: String::new(),
+            app_id: String::new(),
+            recorded_timing: true,
         }
     }
 
@@ -187,6 +202,10 @@ impl TopBar {
     ) {
         let ctx = ui.ctx().clone();
         self.whatsnew.startup(&branding.app_id);
+        if self.app_id != branding.app_id {
+            self.app_id.clone_from(&branding.app_id);
+            self.apply_timing();
+        }
         self.poll(settings);
         if !self.vehicles_tried {
             self.vehicles = crate::carsel::load_catalog();
@@ -229,6 +248,7 @@ impl TopBar {
                     self.cable_select(ui, t, settings, &link);
                     self.link_button(ui, t, settings, &link);
                     self.detect_button(ui, t, settings, &link);
+                    self.record_button(ui, t, &settings.adapter.driver);
                     theme::vsep(ui, t, 26.0);
                     self.vehicle_select(ui, t, settings);
                     theme::vsep(ui, t, 26.0);
@@ -301,6 +321,7 @@ impl TopBar {
                 Err(TryRecvError::Empty) => {}
             }
         }
+        self.report_missing();
         let st = self.link.snapshot();
         if st.status != self.last_status {
             match st.status {
@@ -309,10 +330,7 @@ impl TopBar {
                         settings.adapter.baud = st.baud;
                     }
                     let id = st.ident.clone().unwrap_or_else(|| "ELM327".into());
-                    self.notify(
-                        &format!("Connected: {id} on {} at {} baud", st.port, st.baud),
-                        Tone::Ok,
-                    );
+                    self.notify(&format!("Connected: {}", place(&id, &st)), Tone::Ok);
                 }
                 LinkStatus::Idle => {
                     if let Some(e) = &st.error {
@@ -395,7 +413,12 @@ impl TopBar {
     }
 
     fn notify(&mut self, text: &str, tone: Tone) {
-        let secs = if tone == Tone::Crit { 10 } else { 6 };
+        // A long message takes longer to read.
+        let secs = match tone {
+            _ if text.len() > 160 => 15,
+            Tone::Crit => 10,
+            _ => 6,
+        };
         self.toast = Some(Toast {
             text: text.to_string(),
             tone,
@@ -411,7 +434,7 @@ impl TopBar {
             return;
         }
         let driver = settings.adapter.driver.as_str();
-        let port = settings.adapter.port.trim();
+        let port = link_port(driver, &settings.adapter.port);
         // Serial / netdev cables need a port; USB and simulated ones do not.
         let needs_port = matches!(
             driver,
@@ -425,6 +448,11 @@ impl TopBar {
         );
         if driver.is_empty() {
             self.notify("Pick a cable first (or run Auto-detect)", Tone::Warn);
+        } else if driver == opentune_core::REPLAY_DRIVER && port.is_empty() {
+            self.notify(
+                "No recording chosen: open one from the cable list",
+                Tone::Warn,
+            );
         } else if needs_port && port.is_empty() {
             self.notify(
                 "No port set: run Auto-detect or pick a port in the cable list",
@@ -433,7 +461,7 @@ impl TopBar {
         } else {
             let cfg = LinkCfg {
                 driver: driver.to_string(),
-                port: link_port(driver, port).to_string(),
+                port: port.to_string(),
                 baud: settings.adapter.baud,
                 bus: settings.adapter.can_bus.clone(),
             };
@@ -473,7 +501,7 @@ impl TopBar {
             );
             if !driver.is_empty() && !port.is_empty() {
                 ui.label(
-                    RichText::new(short_port(&port))
+                    RichText::new(ellipsize(short_port(&port), 24))
                         .font(font(MONO_MEDIUM, 11.5))
                         .color(t.fg_faint),
                 );
@@ -510,10 +538,15 @@ impl TopBar {
             }
             menu_heading(ui, t, "Drivers");
             for (id, label) in drivers() {
+                // A recording is opened by its file, below.
+                if *id == opentune_core::REPLAY_DRIVER {
+                    continue;
+                }
                 if ui.selectable_label(driver == *id, *label).clicked() {
                     pick = Some((id.to_string(), None));
                 }
             }
+            self.recordings_menu(ui, t, settings);
             menu_heading(ui, t, "Detected");
             if self.scan.is_some() {
                 ui.label(RichText::new("Scanning…").color(t.fg_faint));
@@ -551,6 +584,9 @@ impl TopBar {
             }
         });
         if let Some((d, p)) = pick {
+            if record::is_recording(&settings.adapter.port) {
+                settings.adapter.port.clear();
+            }
             settings.adapter.driver = d;
             if let Some(p) = p {
                 settings.adapter.port = p;
@@ -721,10 +757,8 @@ impl TopBar {
         };
         let tip = match link.status {
             LinkStatus::Connected => format!(
-                "{} on {} at {} baud\nCan do: {}",
-                link.ident.as_deref().unwrap_or("ELM327"),
-                link.port,
-                link.baud,
+                "{}\nCan do: {}",
+                place(link.ident.as_deref().unwrap_or("ELM327"), link),
                 crate::widgets::caps::summary(self.hub.capabilities().as_ref()),
             ),
             LinkStatus::Connecting => format!("Opening {}…", link.port),
@@ -1206,9 +1240,22 @@ fn next_baud(b: u32) -> u32 {
     }
 }
 
-/// "/dev/ttyUSB0" -> "ttyUSB0"; other names unchanged.
+/// "/dev/ttyUSB0" -> "ttyUSB0", a recording's path -> its file name without
+/// the extension; other names unchanged.
 fn short_port(p: &str) -> &str {
+    if record::is_recording(p) {
+        let name = p.rsplit(['/', '\\']).next().unwrap_or(p);
+        return name.rsplit_once('.').map_or(name, |(stem, _)| stem);
+    }
     p.strip_prefix("/dev/").unwrap_or(p)
+}
+
+/// The adapter and where it is connected. A recording names itself.
+fn place(ident: &str, link: &LinkState) -> String {
+    if link.driver == opentune_core::REPLAY_DRIVER {
+        return ident.to_string();
+    }
+    format!("{ident} on {} at {} baud", link.port, link.baud)
 }
 
 /// The select's 8 px status dot with a 3 px halo.
@@ -1400,6 +1447,10 @@ mod tests {
         assert_eq!(link_port("vcar", "/dev/ttyACM0"), "");
         assert_eq!(link_port("vcar", "profiles/my.json"), "profiles/my.json");
         assert_eq!(link_port("elm327", " COM3 "), "COM3");
+        // The same between a cable and a recording.
+        assert_eq!(link_port("replay", "COM3"), "");
+        assert_eq!(link_port("replay", " /r/car.otrec "), "/r/car.otrec");
+        assert_eq!(link_port("slcan", "/r/car.otrec"), "");
         let cfg = |driver: &str, port: &str| crate::settings::AdapterSettings {
             driver: driver.into(),
             port: port.into(),
@@ -1418,6 +1469,7 @@ mod tests {
         assert_eq!(next_baud(1234), 38400);
         assert_eq!(short_port("/dev/ttyUSB0"), "ttyUSB0");
         assert_eq!(short_port("COM3"), "COM3");
+        assert_eq!(short_port(r"C:\rec\car.otrec"), "car");
         assert_eq!(driver_label("kkl"), "KKL (K-line)");
         assert_eq!(driver_label(""), "No cable");
         // The cable select lists the whole registry, alpha drivers only in
