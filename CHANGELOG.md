@@ -24,6 +24,19 @@ section (alpha/bench builds) until they are vehicle-tested.
 - **Native map editor keys:** `-` starts a negative number; it stepped the cell
   down before. Ctrl+Up / Ctrl+Down step by one raw value (Shift: 10); `+` still
   steps up.
+- **A2L maps stored with `COLUMN_DIR` are imported with their X and Y axes
+  exchanged.** They are stored column by column and were read row by row, which
+  put values at the wrong breakpoints. Definitions made from such an A2L should
+  be imported again. The A2L export now writes `ROW_DIR`, which is how OpenTune
+  stores maps; files exported by older versions say `COLUMN_DIR` and should be
+  exported again.
+- **EcuFlash / RomRaider / FastECU tables with `swapxy="true"`** are imported with
+  their axes exchanged for the same reason; the attribute was ignored.
+- **MS4x: a calibration or program checksum match is reported as consistent
+  only.** Its start value is found by searching, so a wrong checksum can match by
+  chance. Only the code/boot section, with its fixed start value, counts as
+  recognised, so the native app now saves an MS4x image without correcting it and
+  says so.
 
 ### Fixed
 - **A late reply no longer shifts every following request by one** (ISO-TP,
@@ -58,6 +71,30 @@ section (alpha/bench builds) until they are vehicle-tested.
   longer called verified.
 - Native top bar: the virtual car no longer disconnects at once when a hardware
   port (e.g. `COM3`) is left in the settings.
+- **Checksum correction refuses or reports what it cannot confirm.** EDC16 with an
+  on-image directory is refused when not one block verifies. Simos CRC also
+  updates headers that cover a rewritten checksum field, and refuses when that
+  would touch the startup boot. A DQ381 full read lists a block whose header is
+  missing as "not located" instead of passing on the others. A data descriptor
+  whose table has no enabled entry is refused. `checksum fix` and the native app
+  name the blocks that are still not verified, e.g. EDC17 blocks without a known
+  constant, instead of only saying "No corrections needed".
+- **A2L import**: `BYTE_ORDER` on a characteristic or axis wins over the record
+  layout; shared-axis breakpoints start after a point count stored before them,
+  or get no address when that offset is unknown; interleaved values
+  (`ALTERNATE_…`) are flagged.
+- **Flash containers**: ODX start addresses are read as hexadecimal without a
+  `0x` as well; a block with an unknown compression method is marked as not
+  decoded; a VBF whose `file_checksum` does not match is noted on every block and
+  refused for module flashing.
+- **VIN**: the position-7 rule for the model year and a failed check digit apply
+  only to North-American VINs. Other cars show both possible years, unless one is
+  still in the future.
+- **CSV logs with clock times** that run past midnight keep their order; the part
+  after midnight was sorted to the front.
+- Recipe files with damaged hex or an extreme offset, and very long or deeply
+  nested expressions in definition files, are reported as errors instead of
+  crashing.
 
 ### Added
 - **Auto-scan list for PQ35 / PQ46 cars** (`vag-modules`, KWP2000 over VW
