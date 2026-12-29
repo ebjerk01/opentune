@@ -2038,6 +2038,23 @@ mod tests {
         );
     }
 
+    /// EDC17 skips a block it has no constant for: the note must name it.
+    #[test]
+    fn skipped_checksum_blocks_are_named_after_a_fix() {
+        let mut img = vec![0x5Au8; 0x8_0000];
+        for (at, s, e) in [(0x40, 0x4_0000u32, 0x7_FFFBu32), (0x60, 0x1000, 0x1FFF)] {
+            let words = [0x8000_0000 | s, 0x8000_0000 | e, 0xFADE_CAFE, 0xCAFE_AFFE];
+            for (k, v) in words.into_iter().enumerate() {
+                img[at + 4 * k..at + 4 * k + 4].copy_from_slice(&v.to_le_bytes());
+            }
+        }
+        let algo = opentune_checksum::get("edc17").unwrap();
+        algo.correct(&mut img).unwrap();
+        let note = still_unverified(&*algo, &img).unwrap();
+        assert!(note.starts_with("1 block(s) are NOT verified"), "{note}");
+        assert!(note.contains("edc17-unknown@0x001000"), "{note}");
+    }
+
     #[test]
     fn sizes_and_wrap() {
         assert_eq!(size_text(1 << 20), "1 MiB");
