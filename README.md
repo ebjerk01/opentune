@@ -156,6 +156,7 @@ short version:
 - ✅ Full-vehicle **auto-scan** — every module, DTCs, identities
 - ✅ **OBD inspection** — readiness monitors, freeze frame, VIN/CALID/CVN (with a community stock-vs-modified CVN verdict), stored/pending/permanent DTCs
 - ✅ **Virtual car** — a simulated six-module vehicle so every live panel works offline
+- ✅ **Session recording and replay** — record what is read from a car (`--record`, or the record button) and use it later as a read-only cable without the car; `opentune recording sanitize` makes a copy without the VIN and known serial numbers (tested with simulators, not yet recorded in a car)
 - ✅ **Fast logging** — UDS `0x2C` dynamic data identifiers bundle many channels into one request, with automatic fallback to polling
 - ✅ **Datalogging** — logger.xml definitions + a live polling loop to CSV over UDS DIDs, OBD-II PIDs `0x23` memory reads and **Subaru SSM2**, with an optional **GPS** source (position, true ground speed, speedometer error); reconnects after a dropped adapter; **Drive view** + log replay
 - ✅ Protocol stack — ISO-TP, UDS, KWP2000, VW TP2.0 (fuzz-hardened), OBD-II, CAN-FD, DoIP (+ discovery)
