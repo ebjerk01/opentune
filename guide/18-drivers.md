@@ -26,6 +26,7 @@ panels it can drive:
 | `gsusb` | gs_usb / candleLight USB-CAN | CAN, memory read/write |
 | `efp02c` | EFI Technology EFP02C USB-CAN (unverified: 1 Mbit/s only) | CAN, memory read |
 | `kkl` | KKL 409.1 K-line cable | K-line, memory read/write |
+| `replay` | a recorded car session, read-only ([how to](#/guide/46-session-recording)) | CAN, K-line |
 
 Alpha builds also list `isotp-ble` (ESP32 ISO-TP BLE bridge running the
 open-source Switchleg1 firmware; CAN, memory read/write). It is **unverified**

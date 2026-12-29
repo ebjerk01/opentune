@@ -15,6 +15,11 @@ once every read step has passed.
   minutes. Readings below ~12.0 V make modules behave oddly.
 - This page and a way to save files (session logs, captures, reports).
 
+**Record the session**: press the record button in the native app, or add
+`--record visit.otrec` to each command. The file plays back at home without the
+car. The order for a Passat CC and a Golf is in
+[`guide/46-session-recording.md`](../guide/46-session-recording.md).
+
 ## Which adapter for which ECU
 
 | ECU family | Bus | Works with |

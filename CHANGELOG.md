@@ -97,6 +97,18 @@ section (alpha/bench builds) until they are vehicle-tested.
   crashing.
 
 ### Added
+- **Record a car session and play it back without the car.** `--record FILE` on
+  any CLI command, or the record button in the native app, writes every request
+  with its answer, timing and errors to a private `.otrec` file, and the CAN
+  frames of a bus capture. The new `replay` driver answers from it like the car
+  did. A request that was not recorded fails with "not in this recording", and
+  everything that could change a car is refused. Security-access exchanges are
+  never recorded. `opentune recording info` shows what a file holds;
+  `opentune recording sanitize` writes a copy without the VIN and the known
+  serial numbers and lists what it changed. Tested with the simulators and a
+  converted capture of a real engine; not yet recorded in a car.
+  `docs/SESSION-REPLAY.md`, `guide/46-session-recording.md` (with a list for a
+  car visit).
 - **Auto-scan list for PQ35 / PQ46 cars** (`vag-modules`, KWP2000 over VW
   TP2.0): engine, DSG DQ250, ABS, power steering and Haldex Gen4, at the
   addresses read on two real cars.
