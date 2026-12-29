@@ -324,7 +324,8 @@ fn link_that_comes_back_on_its_own_without_reconnect() {
         .with_node(node(&srv))
         .with_clock(clock.clone());
     // Plain polling: 3 requests per round. After 2 rounds the bus sleeps for
-    // 3 rounds' worth of calls (send + receive per request), then wakes.
+    // 3 rounds' worth of calls, then wakes: send + receive for the first
+    // request, plus a look for late replies before each of the other eight.
     let mut s = LiveSession::new(&def(), &[], FastLogConfig::default()).unwrap();
     let mut first = diag(bus.link());
     assert_eq!(s.start(&mut first).mode, LogMode::Polling);
@@ -332,7 +333,7 @@ fn link_that_comes_back_on_its_own_without_reconnect() {
         inner: Box::new(first),
         bus: bus.clone(),
         after: 6,
-        fault: Fault::Calls(18, FailKind::Silent),
+        fault: Fault::Calls(26, FailKind::Silent),
         n: 0,
     };
     let mut open =
@@ -373,9 +374,10 @@ fn link_that_comes_back_on_its_own_without_reconnect() {
         "{dead_notes:?}"
     );
     // Backoff after each dead round (250, 500, 1000) plus the virtual time
-    // the 9 silent requests waited (50 ms each).
+    // the 9 silent requests waited (50 ms each) and 11 looks for late replies
+    // (1 ms each): before 8 of the silent requests and 3 answered ones.
     assert_eq!(clock.slept_ms(), 250 + 500 + 1000);
-    assert_eq!(clock.now_ms(), 1750 + 9 * 50);
+    assert_eq!(clock.now_ms(), 1750 + 9 * 50 + 11);
 }
 
 #[test]

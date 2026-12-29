@@ -23,6 +23,16 @@ section (alpha/bench builds) until they are vehicle-tested.
   win over `OPENTUNE_PORT` / `OPENTUNE_BAUD`.
 
 ### Fixed
+- **A late reply no longer shifts every following request by one** (ISO-TP,
+  classic and CAN FD). A reply that belongs to an earlier, timed-out request is
+  skipped, and after a failure what is still queued is cleared before the next
+  request. Requests are still sent exactly once.
+- **ISO-TP waits up to 5 s (P2*) after "response pending"** instead of the short
+  request timeout, so slow routines and erases are no longer reported as failed
+  while the ECU is still working. On CAN FD, other modules' traffic can no
+  longer keep a wait going forever.
+- **Live logging reconnects when a link only returns answers to other
+  requests**; such replies counted as a live link before.
 - Auto-scan checks the code count a KWP2000 module announces: a cut-off list is
   reported as incomplete instead of passing for complete or empty.
 - Native app: an auto-scan or clear of a KWP2000 module now goes over a VW

@@ -9,7 +9,8 @@
 //!
 //! * A round in which requests were sent and **none** got any response
 //!   ([`Liveness::dead`]) is a *dead round*. A negative response is an answer:
-//!   the link is alive, the ECU just refused.
+//!   the link is alive, the ECU just refused. A reply that belongs to another
+//!   request ([`answers`]) is not.
 //! * After [`ReconnectPolicy::dead_after`] dead rounds in a row the link is
 //!   **lost** ([`LinkEvent::Lost`]). With [`ReconnectPolicy::reconnect`] the
 //!   transport is dropped (an owning wrapper such as
@@ -39,6 +40,7 @@
 //! are both [`LogJob`]s over it.
 
 use crate::diag::RawDiag;
+use crate::protocol::diag::answers;
 use std::sync::atomic::{AtomicBool, AtomicU64, Ordering};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
@@ -399,9 +401,10 @@ pub trait LogJob {
 /// loop's liveness probe, usable on its own.
 pub struct Liveness<'a> {
     inner: &'a mut dyn RawDiag,
-    /// Requests that got any response (positive or negative).
+    /// Requests that got their response (positive or negative).
     pub answered: u64,
-    /// Requests that failed at the transport (timeout, I/O, no response).
+    /// Requests that failed at the transport (timeout, I/O, no response) or
+    /// got the reply to another request.
     pub failed: u64,
     /// The last transport error.
     pub last_error: Option<String>,
@@ -431,7 +434,15 @@ impl RawDiag for Liveness<'_> {
     fn request(&mut self, req: &[u8]) -> Result<Vec<u8>, String> {
         let r = self.inner.request(req);
         match &r {
-            Ok(_) => self.answered += 1,
+            Ok(resp) if answers(req, resp) => self.answered += 1,
+            Ok(resp) => {
+                self.failed += 1;
+                self.last_error = Some(format!(
+                    "service 0x{:02X} got the reply to another request (0x{:02X})",
+                    req.first().copied().unwrap_or(0),
+                    resp.first().copied().unwrap_or(0)
+                ));
+            }
             Err(e) => {
                 self.failed += 1;
                 self.link_lost |= e.starts_with(LINK_LOST_PREFIX);
@@ -938,6 +949,57 @@ mod tests {
         .unwrap();
         assert_eq!((r.ended, r.rounds), (EndReason::Stopped, 0));
         assert!(r.stopped_cleanly);
+    }
+
+    /// A link that only delivers answers to other requests is as dead as a
+    /// silent one: it must be reopened, not counted as alive.
+    #[test]
+    fn replies_to_other_requests_do_not_keep_a_link_alive() {
+        struct Shifted;
+        impl RawDiag for Shifted {
+            fn request(&mut self, _req: &[u8]) -> Result<Vec<u8>, String> {
+                Ok(vec![0x62, 0xF1, 0x87, 0x00]) // whatever was asked
+            }
+        }
+        struct Did(Vec<LinkEvent>);
+        impl LogJob for Did {
+            fn round(&mut self, d: &mut dyn RawDiag, _r: u64, _ts: u64) -> std::io::Result<()> {
+                let _ = d.request(&[0x22, 0xF1, 0x90]);
+                Ok(())
+            }
+            fn event(&mut self, ev: &LinkEvent, _r: u64, _ts: u64) -> std::io::Result<()> {
+                self.0.push(ev.clone());
+                Ok(())
+            }
+            fn reopened(&mut self, _d: &mut dyn RawDiag) {}
+            fn stop(&mut self, _d: &mut dyn RawDiag) {}
+        }
+        let mut lv_inner = Shifted;
+        let mut lv = Liveness::new(&mut lv_inner);
+        lv.request(&[0x22, 0xF1, 0x87]).unwrap();
+        assert_eq!((lv.answered, lv.failed), (1, 0), "the matching DID");
+        lv.request(&[0x3E, 0x00]).unwrap();
+        lv.request(&[0x22, 0xF1, 0x90]).unwrap();
+        assert_eq!((lv.answered, lv.failed), (1, 2));
+
+        let clock = VirtualClock::default();
+        let mut job = Did(Vec::new());
+        let r = run_resilient(
+            &mut job,
+            Box::new(Shifted),
+            &mut || {
+                Ok(Box::new(|_req: &[u8]| -> Result<Vec<u8>, String> {
+                    Ok(vec![0x62, 0xF1, 0x90, 0x01])
+                }) as Box<dyn RawDiag>)
+            },
+            &opts(&clock, Some(6), ReconnectPolicy::reconnecting()),
+        )
+        .unwrap();
+        assert_eq!((r.dead_rounds, r.drops, r.reconnects), (3, 1, 1));
+        let LinkEvent::Lost { error, .. } = &job.0[0] else {
+            panic!("{:?}", job.0)
+        };
+        assert!(error.contains("another request"), "{error}");
     }
 
     #[test]

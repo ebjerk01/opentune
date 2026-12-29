@@ -23,7 +23,7 @@
 //! and sequence-number validation are the same rules as the classic transport;
 //! the shared constants and the STmin decoder are reused from
 //! [`crate::protocol::isotp`].
-use crate::protocol::diag::{is_response_pending, DiagTransport};
+use crate::protocol::diag::{await_answer, DiagTransport, Leftovers, P2_STAR_MS};
 use crate::protocol::isotp::{flow_status, pci, stmin_to_micros, CanLink};
 use crate::{Error, Result};
 
@@ -145,6 +145,10 @@ pub struct IsoTpFd {
     /// Response-pending (NRC 0x78) replies tolerated before
     /// [`DiagTransport::request`] gives up.
     pub max_response_pending: u32,
+    /// How long to wait for the next message after a response-pending reply,
+    /// ms (P2*). A longer request timeout wins.
+    pub response_pending_timeout_ms: u64,
+    leftovers: Leftovers,
 }
 
 impl IsoTpFd {
@@ -162,6 +166,8 @@ impl IsoTpFd {
             st_min: 0,
             wft_max: 16,
             max_response_pending: 32,
+            response_pending_timeout_ms: P2_STAR_MS,
+            leftovers: Leftovers::default(),
         }
     }
 
@@ -179,6 +185,8 @@ impl IsoTpFd {
             st_min: 0,
             wft_max: 16,
             max_response_pending: 32,
+            response_pending_timeout_ms: P2_STAR_MS,
+            leftovers: Leftovers::default(),
         }
     }
 
@@ -203,14 +211,23 @@ impl IsoTpFd {
     }
 
     /// Receive the next frame addressed to us, skipping other ids.
+    /// `timeout_ms` bounds the whole wait, as in classic
+    /// [`IsoTp`](crate::protocol::isotp::IsoTp).
     fn recv_from_ecu(&mut self, timeout_ms: u64) -> Result<Vec<u8>> {
+        let start = std::time::Instant::now();
+        let mut wait = timeout_ms;
         loop {
-            let frame = self.link.recv_can_frame(timeout_ms)?;
+            let frame = self.link.recv_can_frame(wait)?;
             if frame.id == self.rx_id {
                 if frame.data.is_empty() {
                     return Err(Error::Protocol("empty CAN frame".into()));
                 }
                 return Ok(frame.data);
+            }
+            let spent = u64::try_from(start.elapsed().as_millis()).unwrap_or(u64::MAX);
+            wait = timeout_ms.saturating_sub(spent);
+            if wait == 0 {
+                return Err(Error::Timeout(timeout_ms));
             }
         }
     }
@@ -222,12 +239,18 @@ impl IsoTpFd {
         }
     }
 
-    /// Wait for a flow-control frame, honoring `WAIT` and `OVERFLOW`.
+    /// Wait for a flow-control frame, honoring `WAIT` and `OVERFLOW`. A late
+    /// answer to an earlier request that failed is skipped.
     fn await_flow_control(&mut self, timeout_ms: u64) -> Result<FlowControl> {
         let mut waits = 0u8;
+        let mut skipped = 0u8;
         loop {
             let fc = self.recv_from_ecu(timeout_ms)?;
             if fc[0] & pci::MASK != pci::FLOW_CONTROL {
+                if self.leftovers.expected() && skipped < 16 {
+                    skipped += 1;
+                    continue;
+                }
                 return Err(Error::Protocol("expected flow control frame".into()));
             }
             match fc[0] & 0x0F {
@@ -344,6 +367,21 @@ impl IsoTpFd {
     /// (one-byte SF, escape SF, standard FF, escape FF, and CFs).
     pub fn recv(&mut self, timeout_ms: u64) -> Result<Vec<u8>> {
         let first = self.recv_from_ecu(timeout_ms)?;
+        self.recv_rest(first, timeout_ms)
+    }
+
+    /// The next message, starting within `first_ms`; `None` for a frame that
+    /// starts none (the tail of an aborted message, a stray flow control).
+    fn recv_message(&mut self, first_ms: u64, timeout_ms: u64) -> Result<Option<Vec<u8>>> {
+        let first = self.recv_from_ecu(first_ms)?;
+        if matches!(first[0] & pci::MASK, pci::CONSECUTIVE | pci::FLOW_CONTROL) {
+            return Ok(None);
+        }
+        self.recv_rest(first, timeout_ms).map(Some)
+    }
+
+    /// Complete the message whose first frame is `first`.
+    fn recv_rest(&mut self, first: Vec<u8>, timeout_ms: u64) -> Result<Vec<u8>> {
         match first[0] & pci::MASK {
             pci::SINGLE => {
                 let low = first[0] & 0x0F;
@@ -435,16 +473,20 @@ impl IsoTpFd {
 
 impl DiagTransport for IsoTpFd {
     fn request(&mut self, req: &[u8], timeout_ms: u64) -> Result<Vec<u8>> {
-        self.send(req, timeout_ms)?;
-        for _ in 0..self.max_response_pending {
-            let resp = self.recv(timeout_ms)?;
-            // Only a 0x78 echoing this request's service means "keep waiting".
-            if is_response_pending(req, &resp) {
-                continue;
-            }
-            return Ok(resp);
+        // As classic ISO-TP: sent once, leftovers skipped, 0x78 waited out.
+        let mut leftovers = std::mem::take(&mut self.leftovers);
+        leftovers.before_send(self.rx_id, || self.link.recv_can_frame(1).map(|f| f.id));
+        self.leftovers = leftovers;
+        let (pending_ms, max) = (self.response_pending_timeout_ms, self.max_response_pending);
+        let r = self.send(req, timeout_ms).and_then(|()| {
+            await_answer(req, timeout_ms, pending_ms, max, |ms| {
+                self.recv_message(ms, timeout_ms)
+            })
+        });
+        if r.is_err() {
+            self.leftovers.arm();
         }
-        Err(Error::Timeout(timeout_ms))
+        r
     }
 }
 
@@ -506,6 +548,66 @@ mod tests {
                 })
                 .ok_or(Error::Timeout(0))
         }
+    }
+
+    /// Same rules as classic ISO-TP: a leftover reply is skipped, a stray
+    /// frame does not end the wait, and responsePending extends it.
+    #[test]
+    fn fd_request_skips_leftovers_and_extends_after_pending() {
+        struct Link(VecDeque<CanFrame>, Rc<RefCell<Vec<u64>>>);
+        impl CanLink for Link {
+            fn send_frame(&mut self, _id: u32, _data: &[u8]) -> Result<()> {
+                Ok(())
+            }
+            fn recv_frame(&mut self, timeout_ms: u64) -> Result<(u32, Vec<u8>)> {
+                self.recv_can_frame(timeout_ms).map(|f| (f.id, f.data))
+            }
+            fn recv_can_frame(&mut self, timeout_ms: u64) -> Result<CanFrame> {
+                self.1.borrow_mut().push(timeout_ms);
+                self.0.pop_front().ok_or(Error::Timeout(timeout_ms))
+            }
+        }
+        let f = |d: &[u8]| CanFrame::fd(0x7E8, d.to_vec(), true);
+        let waits: Rc<RefCell<Vec<u64>>> = Rc::default();
+        let link = Link(
+            VecDeque::from([
+                f(&[0x04, 0x62, 0xF1, 0x90, 0x01]), // the previous DID
+                f(&[0x21, 1, 2, 3]),                // end of an aborted message
+                f(&[0x03, 0x7F, 0x22, 0x78]),
+                f(&[0x04, 0x62, 0xF1, 0x87, 0x02]),
+            ]),
+            waits.clone(),
+        );
+        let mut tp = IsoTpFd::new_fd(Box::new(link), 0x7E0, 0x7E8);
+        assert_eq!(
+            tp.request(&[0x22, 0xF1, 0x87], 200).unwrap(),
+            [0x62, 0xF1, 0x87, 0x02]
+        );
+        let waits = waits.borrow();
+        assert!(waits[..3].iter().all(|w| *w <= 200), "{waits:?}");
+        assert!(waits[3] > 4000, "{waits:?}");
+    }
+
+    /// Traffic of other modules must not keep the wait alive forever.
+    #[test]
+    fn fd_wait_ends_on_a_busy_bus() {
+        struct Busy;
+        impl CanLink for Busy {
+            fn send_frame(&mut self, _id: u32, _data: &[u8]) -> Result<()> {
+                Ok(())
+            }
+            fn recv_frame(&mut self, _timeout_ms: u64) -> Result<(u32, Vec<u8>)> {
+                std::thread::sleep(std::time::Duration::from_millis(1));
+                Ok((0x123, vec![0; 8]))
+            }
+        }
+        let (tx, rx) = std::sync::mpsc::channel();
+        std::thread::spawn(move || {
+            let mut tp = IsoTpFd::new_classic(Box::new(Busy), 0x7E0, 0x7E8);
+            let _ = tx.send(tp.request(&[0x3E, 0x00], 30).is_err());
+        });
+        let r = rx.recv_timeout(std::time::Duration::from_secs(5));
+        assert_eq!(r, Ok(true), "the wait never ended");
     }
 
     fn cf_fd(data: Vec<u8>) -> CanFrame {
@@ -686,12 +788,12 @@ mod tests {
     }
 
     #[test]
-    fn response_pending_for_another_service_is_not_waited_on() {
+    fn response_pending_for_another_service_is_skipped() {
         let pending = cf_fd(vec![0x03, 0x7F, 0x10, 0x78]);
         let real = cf_fd(vec![0x03, 0x62, 0x12, 0x34]);
         let (ecu, _log) = FakeFdEcu::new(0x7E8, vec![pending, real]);
         let mut tp = IsoTpFd::new_fd(Box::new(ecu), 0x7E0, 0x7E8);
         let resp = tp.request(&[0x22, 0x12, 0x34], 100).unwrap();
-        assert_eq!(resp, vec![0x7F, 0x10, 0x78]);
+        assert_eq!(resp, vec![0x62, 0x12, 0x34]);
     }
 }

@@ -1,5 +1,6 @@
 //! Request/response diagnostic transport abstraction and NRC helpers.
 use crate::{Error, Result};
+use std::time::Instant;
 
 /// One UDS/KWP request → response exchange. Implemented over ISO-TP (CAN) or
 /// K-line by the drivers. Negative responses surface as [`Error::NegativeResponse`].
@@ -13,6 +14,137 @@ pub trait DiagTransport {
 /// reason to wait (the client reports it as mis-correlated).
 pub fn is_response_pending(req: &[u8], resp: &[u8]) -> bool {
     resp.len() >= 3 && resp[0] == 0x7F && resp[2] == 0x78 && req.first() == Some(&resp[1])
+}
+
+/// Whether `resp` can be the answer to `req`: a positive response to its
+/// service (`sid + 0x40`), or a negative one echoing it. For services whose
+/// answer names what was read or written (DIDs, OBD PIDs, KWP identifiers)
+/// that must match too.
+///
+/// `false` means a leftover: the reply to an earlier request that came after
+/// its timeout. Taking it for the current answer would shift every later
+/// exchange by one. Replies too short or malformed to tell are not called
+/// leftovers, and request ids outside the request/`+0x40` scheme have no rule.
+pub fn answers(req: &[u8], resp: &[u8]) -> bool {
+    let (Some(&sid), Some(&head)) = (req.first(), resp.first()) else {
+        return false;
+    };
+    if sid & 0x40 != 0 {
+        return true;
+    }
+    if head == 0x7F {
+        return resp.len() < 3 || resp[1] == sid;
+    }
+    if head != sid + 0x40 {
+        return false;
+    }
+    match sid {
+        // Any requested DID: an ECU may leave out ones it does not have.
+        0x22 if resp.len() >= 3 => req[1..].chunks(2).any(|did| did == &resp[1..3]),
+        0x2E | 0x2F if resp.len() >= 3 && req.len() >= 3 => req[1..3] == resp[1..3],
+        // OBD PIDs / info types: likewise any of the requested ones.
+        0x01 | 0x02 | 0x09 if resp.len() >= 2 => req[1..].contains(&resp[1]),
+        // Sub-function, KWP identification option, KWP local identifier.
+        0x19 | 0x1A | 0x21 if resp.len() >= 2 && req.len() >= 2 => req[1] & 0x7F == resp[1] & 0x7F,
+        _ => true,
+    }
+}
+
+/// **P2\*** (ISO 14229-2): how long an ECU may take for its next message after
+/// a responsePending, ms.
+pub const P2_STAR_MS: u64 = 5000;
+
+/// Leftover replies and stray frames skipped in one exchange before giving up.
+const MAX_LEFTOVERS: u32 = 256;
+
+/// Wait for the answer to `req`, already sent, for up to `timeout_ms`. The
+/// receive loop shared by the ISO-TP transports; it only listens, so a
+/// request is never repeated.
+///
+/// `recv(ms)` returns the next complete message starting within `ms`, or
+/// `None` for a frame that starts no message. Leftovers ([`answers`]) do not
+/// extend the wait; a responsePending restarts it with `pending_ms`, at most
+/// `max_pending` times.
+pub(crate) fn await_answer(
+    req: &[u8],
+    timeout_ms: u64,
+    pending_ms: u64,
+    max_pending: u32,
+    mut recv: impl FnMut(u64) -> Result<Option<Vec<u8>>>,
+) -> Result<Vec<u8>> {
+    let mut wait = timeout_ms;
+    let mut since = Instant::now();
+    let (mut pending, mut leftovers) = (0u32, 0u32);
+    while leftovers < MAX_LEFTOVERS {
+        let spent = u64::try_from(since.elapsed().as_millis()).unwrap_or(u64::MAX);
+        let left = wait.saturating_sub(spent);
+        // Always listen once, also with a zero timeout.
+        if left == 0 && (pending > 0 || leftovers > 0) {
+            break;
+        }
+        let resp = match recv(left) {
+            Ok(r) => r,
+            Err(Error::Timeout(_)) => break,
+            Err(e) => return Err(e),
+        };
+        match resp {
+            Some(r) if is_response_pending(req, &r) => {
+                pending += 1;
+                if pending >= max_pending {
+                    break;
+                }
+                wait = pending_ms.max(timeout_ms);
+                since = Instant::now();
+            }
+            Some(r) if answers(req, &r) => return Ok(r),
+            _ => leftovers += 1,
+        }
+    }
+    Err(Error::Timeout(wait))
+}
+
+/// Clears replies that arrived after their request had timed out.
+///
+/// Armed by a failed exchange; while armed, [`before_send`](Self::before_send)
+/// discards what is queued. It disarms after a few exchanges with nothing
+/// left over, so a healthy link pays nothing.
+#[derive(Debug, Default)]
+pub(crate) struct Leftovers {
+    armed: u8,
+}
+
+impl Leftovers {
+    const ROUNDS: u8 = 3;
+
+    /// The last exchange failed: its answer may still come.
+    pub fn arm(&mut self) {
+        self.armed = Self::ROUNDS;
+    }
+
+    /// Whether an answer to an earlier request may still be on its way.
+    pub fn expected(&self) -> bool {
+        self.armed > 0
+    }
+
+    /// Discard queued frames (`recv` returns a frame's id), bounded in number
+    /// and time so a busy bus cannot hold up the request.
+    pub fn before_send(&mut self, rx_id: u32, mut recv: impl FnMut() -> Result<u32>) {
+        if self.armed == 0 {
+            return;
+        }
+        let start = Instant::now();
+        let mut found = false;
+        for _ in 0..MAX_LEFTOVERS {
+            match recv() {
+                Ok(id) => found |= id == rx_id,
+                Err(_) => break,
+            }
+            if start.elapsed().as_millis() >= 50 {
+                break;
+            }
+        }
+        self.armed = if found { Self::ROUNDS } else { self.armed - 1 };
+    }
 }
 
 /// Validate a response against the request service id. Returns Ok for a
@@ -204,6 +336,35 @@ mod tests {
         assert!(!is_response_pending(&[0x31], &[0x7F, 0x31, 0x22]));
         assert!(!is_response_pending(&[0x31], &[0x7F, 0x31]));
         assert!(!is_response_pending(&[], &[0x7F, 0x31, 0x78]));
+    }
+
+    #[test]
+    fn answers_tells_leftovers_from_replies() {
+        for (req, resp) in [
+            (&[0x22, 0xF1, 0x90][..], &[0x62, 0xF1, 0x90, 1][..]),
+            (&[0x22, 0xF1, 0x90], &[0x7F, 0x22, 0x31]),
+            (&[0x22, 0x10, 0, 0x20, 0], &[0x62, 0x20, 0, 1]), // first one left out
+            (&[0x01, 0x0C, 0x0D], &[0x41, 0x0D, 1]),
+            (&[0x19, 0x02, 0xFF], &[0x59, 0x02, 0xFF]),
+            (&[0x3E, 0x00], &[0x7E]),
+            (&[0x31, 0x01, 0xFF, 0], &[0x71, 0x01, 0xFF, 0]),
+            (&[0x36, 0x01, 9], &[0x76]), // KWP: no counter echoed
+            (&[0x22, 0xF1, 0x90], &[0x7F, 0x22]), // malformed: the client says so
+            (&[0xC1], &[0x12]),          // no rule for this id
+        ] {
+            assert!(answers(req, resp), "{req:02X?} {resp:02X?}");
+        }
+        for (req, resp) in [
+            (&[0x22, 0xF1, 0x90][..], &[0x62, 0xF1, 0x87, 1][..]),
+            (&[0x22, 0xF1, 0x90], &[0x7E, 0x00]),
+            (&[0x22, 0xF1, 0x90], &[0x7F, 0x10, 0x78]),
+            (&[0x2E, 0xF1, 0x99, 1], &[0x6E, 0xF1, 0x98]),
+            (&[0x01, 0x0C], &[0x41, 0x0D, 1]),
+            (&[0x21, 0x02], &[0x61, 0x01]),
+            (&[0x22, 0xF1, 0x90], &[]),
+        ] {
+            assert!(!answers(req, resp), "{req:02X?} {resp:02X?}");
+        }
     }
 
     #[test]

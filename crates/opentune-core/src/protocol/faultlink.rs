@@ -657,7 +657,9 @@ mod tests {
                 Err(Error::Timeout(100))
             ));
         }
-        assert_eq!(clock.now_ms(), 500, "timeouts advance the virtual clock");
+        // 5 × 100 ms, plus the 1 ms look for a late reply before each request
+        // after the first failure.
+        assert_eq!(clock.now_ms(), 504, "timeouts advance the virtual clock");
         assert!(clock.sleeps().is_empty());
         bus.refuse_opens(2);
         assert!(bus.reopen().is_err() && bus.reopen().is_err());

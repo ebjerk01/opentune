@@ -13,11 +13,10 @@
 //! - **P2\*_client** ([`UdsClient::p2_star_ms`]) — the longer per-response budget
 //!   that applies once the ECU has answered NRC 0x78 (`responsePending`); used
 //!   for the long-running programming services.
-//! - **Total request budget** ([`UdsClient::total_timeout_ms`]) — an absolute
-//!   monotonic cap on one service exchange. A chatty ECU (or a transport looping
-//!   on 0x78) can extend each individual response under P2\*, but the per-request
-//!   wait is clamped so interleaved traffic can never push a single exchange past
-//!   this ceiling.
+//! - **Total request budget** ([`UdsClient::total_timeout_ms`]) — an upper limit
+//!   on the per-response wait handed to the transport. An ECU that keeps
+//!   answering 0x78 can take longer in total: each 0x78 restarts the wait, and
+//!   the transport bounds how many it accepts, so a long erase is not cut off.
 //!
 //! The client issues every request **exactly once** and never auto-retries, so a
 //! write (download / transferData) is never silently duplicated. The NRC 0x78
@@ -26,7 +25,6 @@
 //! rather than re-sending the request.
 use crate::protocol::diag::{check_response, DiagTransport};
 use crate::{Error, Result};
-use std::time::{Duration, Instant};
 
 /// Default **P2_client** (ISO 14229-2): the window for the ECU's first response.
 pub const P2_CLIENT_MS: u64 = 2000;
@@ -37,9 +35,9 @@ pub const P2_CLIENT_MS: u64 = 2000;
 /// transferData / transferExit).
 pub const P2_STAR_CLIENT_MS: u64 = 5000;
 
-/// Default absolute cap on one UDS service exchange. No single request waits
-/// longer than this regardless of how many `responsePending` replies arrive, so
-/// a misbehaving ECU cannot reset the wait indefinitely.
+/// Default upper limit on the per-response wait of one UDS service exchange.
+/// How many `responsePending` replies may each restart that wait is bounded by
+/// the transport.
 pub const TOTAL_REQUEST_TIMEOUT_MS: u64 = 60_000;
 
 pub mod sid {
@@ -69,7 +67,7 @@ pub struct UdsClient<'a> {
     /// services, which legitimately answer NRC 0x78 (`responsePending`) and take
     /// longer to complete.
     pub p2_star_ms: u64,
-    /// Absolute cap on one service exchange (see [`TOTAL_REQUEST_TIMEOUT_MS`]).
+    /// Upper limit on the per-response wait (see [`TOTAL_REQUEST_TIMEOUT_MS`]).
     pub total_timeout_ms: u64,
 }
 
@@ -96,22 +94,14 @@ impl<'a> UdsClient<'a> {
         self.call_within(req, self.p2_star_ms)
     }
 
-    /// Issue one request (exactly once) with a per-response budget clamped to the
-    /// remaining total-request budget, then validate the response's service id.
-    ///
-    /// The absolute deadline is captured from a monotonic clock so that, however
-    /// the transport loops on `responsePending`, a single exchange can never wait
-    /// past [`UdsClient::total_timeout_ms`]. The request is never re-sent here.
+    /// Issue one request (exactly once) with a per-response budget clamped to
+    /// [`UdsClient::total_timeout_ms`], then validate the response's service id.
+    /// The request is never re-sent here.
     fn call_within(&mut self, req: &[u8], budget_ms: u64) -> Result<Vec<u8>> {
-        let deadline = Instant::now() + Duration::from_millis(self.total_timeout_ms);
-        let remaining = deadline
-            .saturating_duration_since(Instant::now())
-            .as_millis()
-            .min(u64::MAX as u128) as u64;
-        if remaining == 0 {
-            return Err(Error::Timeout(self.total_timeout_ms));
+        if self.total_timeout_ms == 0 {
+            return Err(Error::Timeout(0));
         }
-        let wait = budget_ms.clamp(1, remaining);
+        let wait = budget_ms.clamp(1, self.total_timeout_ms);
         let resp = self.transport.request(req, wait)?;
         // A 0x78 that reaches this layer means the transport did not resolve the
         // responsePending itself; surface it (do NOT re-send — that would
