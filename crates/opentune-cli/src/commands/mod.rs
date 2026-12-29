@@ -271,6 +271,7 @@ pub fn dispatch(ctx: &CliContext, cmd: Command) -> Result<()> {
             )
         }
         Command::Candump(args) => candump::run(reg, args),
+        Command::Recording { action } => crate::recording_cmd::run(action),
         Command::Recipe { action } => recipe_cmd::run(ctx, action),
         Command::Haldex { action } => haldex_cmd::run(reg, action),
         Command::Dsg { action } => dsg_cmd::run(reg, action),

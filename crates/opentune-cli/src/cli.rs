@@ -26,6 +26,12 @@ pub struct Cli {
     /// of your provider program (JSON over stdin/stdout). Repeatable.
     #[arg(long, global = true, value_name = "SPEC")]
     pub seedkey_provider: Vec<String>,
+    /// Record what this command exchanges with the car to a private file
+    /// (docs/SESSION-REPLAY.md). An existing recording is continued, so one
+    /// file can hold a whole visit. Play it back with
+    /// `--driver replay --port <FILE>`.
+    #[arg(long, global = true, value_name = "FILE")]
+    pub record: Option<PathBuf>,
 }
 
 #[derive(Subcommand)]
@@ -549,6 +555,12 @@ pub enum Command {
     /// listen-only where the adapter allows. Runs until `--duration` or Ctrl-C.
     /// With `--driver mock` it records synthetic traffic offline.
     Candump(candump::CandumpArgs),
+    /// Session recordings made with `--record`: see what is in one, or make a
+    /// copy without the VIN and serial numbers.
+    Recording {
+        #[command(subcommand)]
+        action: crate::recording_cmd::RecordingAction,
+    },
     /// TunerStudio-compatible aftermarket ECUs (Speeduino, rusEFI,
     /// MegaSquirt): inspect INI definitions and .msq tunes, read / write
     /// (verified, burn on --confirm) / log over serial. `--port sim` uses a

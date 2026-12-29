@@ -56,6 +56,7 @@ mod logging;
 mod mapfind_cmd;
 mod obd_cmd;
 mod recipe_cmd;
+mod recording_cmd;
 mod registry;
 mod romraider_cmd;
 mod seedkey_cmd;
@@ -227,6 +228,12 @@ where
     let matches = cmd.try_get_matches_from_mut(args)?;
     let mut ctx = CliContext::from_config(&cfg);
     ctx.set_seedkey_loader(seedkey_loader(&matches, &cfg)?);
+    // Both speak up when the command is done, also when it failed.
+    let _missing = recording_cmd::ReportMissing;
+    let _recording = matches
+        .get_one::<std::path::PathBuf>("record")
+        .map(|path| recording_cmd::Running::start(path, cfg.name, &mut ctx))
+        .transpose()?;
     if let Some((name, sub)) = matches.subcommand() {
         if let Some(extra) = cfg.extra.iter().find(|e| e.command.get_name() == name) {
             return (extra.run)(sub, &ctx);

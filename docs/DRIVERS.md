@@ -197,6 +197,18 @@ opentune read  --driver udssim --addr 0x0 --len 0x400 --out stock.bin
 opentune flash --driver udssim --seedkey udssim-test --addr 0x0 --data new.bin
 ```
 
+### Session recordings (`replay`)
+
+`opentune_driver_replay::ReplayDriver` answers from a file recorded in a car
+(`--record` in the CLI, the record button in the native app) and refuses
+everything that is not read-only. The recorder sits around whatever driver the
+`Registry` makes, so a new driver needs no code for it. See
+[`SESSION-REPLAY.md`](SESSION-REPLAY.md).
+
+If a new `DiagTransport` can tell that a reply belongs to an earlier, timed-out
+request, it should hand it out through `take_late_replies`, so recordings show
+it.
+
 ## 3d. `elm327obd`: block read over a USB ELM327
 
 `crates/drivers/elm327` (crate `opentune-driver-elm327-obd`) drives a USB
@@ -1206,7 +1218,7 @@ Driver ids registered in the CLI today (`opentune drivers`; crates and hardware
 are listed in [`ARCHITECTURE.md`](ARCHITECTURE.md#drivers--cratesdrivers)):
 `mock`, `openport2`, `socketcan`, `elm327`, `kkl`, `kline-bridge`, `slcan`,
 `j2534`, `gsusb`, `elm327net`, `elm327obd`, `efp02c`, `vcar`, `udssim`,
-`isotp-ble`, `doip`, `esp32-opentune`. The desktop registers `isotp-ble`,
+`replay`, `isotp-ble`, `doip`, `esp32-opentune`. The desktop registers `isotp-ble`,
 `doip` and `esp32-opentune` in alpha builds only (Bench tier). A doc-drift test fails when a new id
 is registered without being added here.
 

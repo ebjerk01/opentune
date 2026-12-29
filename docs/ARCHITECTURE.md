@@ -125,6 +125,7 @@ a top-level command is added without a row here.
 | `opentune gps` | GPS/GNSS receiver (NMEA 0183 over serial / USB CDC-ACM, e.g. u-blox): one CSV row per fix with NMEA line counters, replay a recorded NMEA file, `--list-ports` ([`LIVE-LOGGING.md`](LIVE-LOGGING.md#gps-channels)) |
 | `opentune obd` | Generic OBD-II: mode-01 live data, readiness, freeze frame, mode-09 info (VIN/CALID/CVN), stored/pending/permanent DTCs |
 | `opentune candump` | Capture a CAN bus to a candump / CSV / ASC log, listen-only where possible |
+| `opentune recording` | Session recordings made with the global `--record FILE`: `info` lists what is in one, `sanitize` writes a copy without the VIN and known serial numbers; `--driver replay --port FILE` plays one back, read-only ([`SESSION-REPLAY.md`](SESSION-REPLAY.md)) |
 | `opentune simulate` | Exchange raw requests with the offline UDS conformance server |
 | `opentune haldex` | Haldex AWD: `decode` Haldex CAN frames in a log, read-only `gen4` controller read (KWP2000/TP2.0), OpenHaldex `status`, offline `payload` decode (BLE / ESP-NOW) and `mode list`/`set` (see [`HALDEX.md`](HALDEX.md)) |
 | `opentune dsg` | VAG DQ250 02E DSG gearbox, read-only, KWP2000 over VW TP2.0 at `0x02`: `identify` (0x1A), `dtcs` (0x18), `groups <n...>` (0x21, numbered raw/formula-decoded cells, meanings only from the `vag-dq250-02e` controller definition); `--sim`, `--json` (see [`DSG.md`](DSG.md#read-only-diagnostics-opentune-dsg)) |
@@ -260,6 +261,7 @@ Each implements `Interface`. CAN drivers typically implement the lighter
 | `opentune-driver-elm327-obd` | `elm327obd` | ELM327 serial, OBD/UDS diagnostics (exposes `diag()`) |
 | `opentune-driver-efp02c` | `efp02c` | EFI Technology EFP02C USB-CAN, via `nusb` (unverified: 1 Mbit/s, 11-bit, no writes) |
 | `opentune-driver-vcar` | `vcar` | none — a simulated six-module vehicle ([`VIRTUAL-CAR.md`](VIRTUAL-CAR.md)) |
+| `opentune-driver-replay` | `replay` | none — plays back a recorded session, read-only; also holds the recorder that goes around every other driver, the file format and the sanitizer ([`SESSION-REPLAY.md`](SESSION-REPLAY.md)) |
 | `opentune-driver-isotp-ble` | `isotp-ble` | ESP32 running the open-source esp32-isotp-ble-bridge firmware, over USB serial or BLE (optional `btleplug` feature); unverified ([`ISOTP-BLE-BRIDGE.md`](ISOTP-BLE-BRIDGE.md)) |
 | `opentune-driver-esp32` | `esp32-opentune` | OpenTune's own ESP32-S3 interface (`hardware/firmware/esp32-s3`): CAN/ISO-TP + K-line over a framed USB-CDC protocol (exposes `diag()`); unverified — the firmware is compile-only, never flashed ([`hardware.md`](hardware.md#host-driver)) |
 | `opentune-driver-doip` | `doip` | none — an Ethernet port to the vehicle's DoIP (ISO 13400) entity: UDS over TCP after routing activation, optional UDP discovery (exposes `diag()`; loopback-tested only, [`DRIVERS.md`](DRIVERS.md#3i-doip-uds-over-ethernet-iso-13400)) |

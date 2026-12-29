@@ -72,7 +72,9 @@ fn connect_config(c: &KwpConn, driver: &str) -> Result<ConnectConfig> {
     };
     let mut cfg = conn.config()?;
     cfg.diag_layer = DiagLayer::Kwp2000;
-    if TP20_DRIVERS.contains(&driver) {
+    // A recording answers on the transport it was made with.
+    let replay = driver == opentune_core::REPLAY_DRIVER;
+    if TP20_DRIVERS.contains(&driver) || (replay && c.kline_addr.is_none()) {
         let addr = c.tp20_addr.as_deref().ok_or_else(|| {
             anyhow!("--tp20-addr is required with '{driver}' (the module's TP2.0 logical address)")
         })?;
@@ -85,7 +87,7 @@ fn connect_config(c: &KwpConn, driver: &str) -> Result<ConnectConfig> {
             .or_insert_with(|| "tp20".into());
         cfg.options
             .insert("tp20_addr".into(), format!("0x{addr:02X}"));
-    } else if KLINE_DRIVERS.contains(&driver) {
+    } else if KLINE_DRIVERS.contains(&driver) || replay {
         let addr = c.kline_addr.as_deref().ok_or_else(|| {
             anyhow!("--kline-addr is required with '{driver}' (the module's K-line address)")
         })?;

@@ -54,6 +54,11 @@ pub fn public_registry() -> Registry {
         opentune_udssim::driver::DRIVER_NAME,
         || Box::new(opentune_udssim::UdssimDriver::new()),
     );
+    r.register(
+        opentune_driver_replay::DRIVER_ID,
+        opentune_driver_replay::DRIVER_NAME,
+        || Box::new(opentune_driver_replay::ReplayDriver::new()),
+    );
     // Unverified (mock-tested only): USB serial in this build; BLE needs the
     // driver crate's `btleplug` feature.
     r.register(

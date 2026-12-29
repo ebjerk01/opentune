@@ -32,6 +32,12 @@ impl CliContext {
         }
     }
 
+    /// Record what every driver exchanges with a car while `slot` holds a
+    /// recorder.
+    pub(crate) fn attach_recorder(&mut self, slot: &opentune_driver_replay::Slot) {
+        slot.attach(&mut self.registry);
+    }
+
     /// Install (or clear) the user's seed/key definitions loader.
     pub(crate) fn set_seedkey_loader(
         &mut self,
