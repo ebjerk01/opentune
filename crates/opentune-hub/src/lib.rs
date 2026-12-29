@@ -10,6 +10,8 @@
 //! * [`drivers`] — the driver registry, opening a registry driver for a
 //!   connection key or the mock/file driver for an offline image, and the
 //!   adapter probe.
+//! * [`recording`] — record what the drivers exchange with a car, and play a
+//!   recording back as the `replay` driver.
 //! * [`seedkeys`] — plugin-supplied seed/key lookup ([`seedkeys::SeedKeys`])
 //!   with the built-in SA2 interpreter and the optional definitions loader.
 //! * [`sa2script`] — SA2 script text / file decoding and size caps.
@@ -39,6 +41,7 @@ pub mod livelog;
 pub mod logoverlay;
 pub mod maps;
 pub mod ops;
+pub mod recording;
 pub mod sa2script;
 pub mod seedkeys;
 pub mod vault;

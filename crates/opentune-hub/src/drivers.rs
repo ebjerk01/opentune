@@ -54,6 +54,11 @@ pub fn registry() -> Registry {
         opentune_udssim::driver::DRIVER_NAME,
         || Box::new(opentune_udssim::UdssimDriver::new()),
     );
+    r.register(
+        opentune_driver_replay::DRIVER_ID,
+        opentune_driver_replay::DRIVER_NAME,
+        || Box::new(opentune_driver_replay::ReplayDriver::new()),
+    );
     // Bench tier until bench/vehicle-tested: only alpha builds list it.
     #[cfg(feature = "alpha")]
     r.register(
@@ -75,6 +80,8 @@ pub fn registry() -> Registry {
         opentune_driver_esp32::DRIVER_NAME,
         || Box::new(opentune_driver_esp32::Esp32Driver::new()),
     );
+    // Every driver made here can be recorded (`crate::recording`).
+    crate::recording::slot().attach(&mut r);
     r
 }
 
@@ -92,10 +99,11 @@ pub fn open_registry_driver(key: &adapter::ConnKey) -> Result<Box<dyn Interface>
     let driver = &key.driver;
     if driver.trim() == SSM_SIM_DRIVER {
         // Offline: the synthetic SSM module (Live log, SSM transports).
-        let mut sim = opentune_core::protocol::ssmsim::SsmSim::demo();
+        let sim = opentune_core::protocol::ssmsim::SsmSim::demo();
+        let mut sim = crate::recording::slot().wrap(Box::new(sim));
         sim.open(&key.config()?)
             .map_err(|e| format!("open {driver}: {e}"))?;
-        return Ok(Box::new(sim));
+        return Ok(sim);
     }
     let reg = registry();
     let mut drv = reg
@@ -152,6 +160,7 @@ pub fn probe_json(
                     "battery_voltage": caps.battery_voltage,
                     "programming_voltage": caps.programming_voltage,
                     "doip": caps.doip,
+                    "vwtp20": caps.vwtp20,
                 },
             });
             (v, Some(line))
@@ -170,10 +179,10 @@ pub fn probe_json(
 
 /// Open the mock/file driver on `path` (the offline image).
 pub fn open_file(path: &str) -> Result<Box<dyn Interface>, String> {
-    let reg = registry();
-    let mut drv = reg.make("mock").ok_or("mock driver missing")?;
+    // Not from the registry: a file on disk is no car session to record.
+    let mut drv = opentune_driver_mock::MockDriver::new();
     let mut cfg = ConnectConfig::default();
     cfg.options.insert("file".into(), path.to_string());
     drv.open(&cfg).map_err(|e| e.to_string())?;
-    Ok(drv)
+    Ok(Box::new(drv))
 }

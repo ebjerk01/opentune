@@ -34,6 +34,8 @@ opentune-driver-kkl = { path = "../drivers/kkl" }
 opentune-driver-vcar = { path = "../drivers/vcar" }
 opentune-driver-efp02c = { path = "../drivers/efp02c" }
 opentune-udssim = { path = "../opentune-udssim" }
+# Session recordings: the recorder around every driver, and `replay`.
+opentune-driver-replay = { path = "../drivers/replay" }
 # Telemetry: CAN capture for long-running operations (`ops`) and the log map
 # overlay reader (src/logoverlay.rs). No GPS serial reader needed here.
 opentune-telemetry = { path = "../opentune-telemetry", default-features = false }
