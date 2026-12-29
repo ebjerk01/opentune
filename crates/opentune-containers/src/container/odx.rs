@@ -132,8 +132,8 @@ pub fn parse(
             if let Some(sz) = child_text(seg, "UNCOMPRESSED-SIZE").and_then(|t| parse_int(&t)) {
                 size_by_ref.insert(ref_id.to_string(), sz as usize);
             }
-            if let Some(a) = child_text(seg, "SOURCE-START-ADDRESS").and_then(|t| parse_int(&t)) {
-                addr_by_ref.insert(ref_id.to_string(), a as u32);
+            if let Some(a) = child_text(seg, "SOURCE-START-ADDRESS").and_then(|t| parse_addr(&t)) {
+                addr_by_ref.insert(ref_id.to_string(), a);
             }
         }
     }
@@ -201,13 +201,13 @@ fn decode_block(
     let chars: Vec<char> = method.chars().collect();
     let comp_char = chars.first().copied().unwrap_or('0');
     let enc_char = chars.get(1).copied().unwrap_or('0');
-    let compression = Compression::from_method_char(comp_char);
+    let known = Compression::from_method_char(comp_char);
 
     let mut seg = Segment {
         id,
         address,
         data: raw.clone(),
-        compression,
+        compression: known.unwrap_or(Compression::None),
         method: method.to_string(),
         source,
         decoded: false,
@@ -228,6 +228,16 @@ fn decode_block(
                 return seg;
             }
         }
+    };
+
+    // An undocumented compression character: the bytes may well be packed, so
+    // they are not passed off as the plain payload.
+    let Some(compression) = known else {
+        seg.data = decrypted;
+        seg.note = Some(format!(
+            "unknown compression method '{comp_char}'; kept as stored, not decoded"
+        ));
+        return seg;
     };
 
     // Decompress.
@@ -261,6 +271,18 @@ fn parse_int(s: &str) -> Option<u64> {
     } else {
         s.parse::<u64>().ok()
     }
+}
+
+/// An ODX address. The schema types it `xsd:hexBinary`, so the digits are
+/// hexadecimal with or without a `0x`: `8000` is 0x8000, never decimal 8000.
+fn parse_addr(s: &str) -> Option<u32> {
+    let s = s.trim();
+    let hex = s
+        .strip_prefix("0x")
+        .or_else(|| s.strip_prefix("0X"))
+        .unwrap_or(s);
+    let hex_only = hex.bytes().all(|b| b.is_ascii_hexdigit());
+    hex_only.then(|| u32::from_str_radix(hex, 16).ok())?
 }
 
 /// Decode an even-length ASCII hex string to bytes.
@@ -315,6 +337,40 @@ mod tests {
         assert_eq!(s.address, Some(0x8000));
         assert!(s.decoded);
         assert_eq!(s.data, vec![0xde, 0xad, 0xbe, 0xef]);
+    }
+
+    /// One block with the given address text and encrypt/compress method.
+    fn one_block(addr: &str, method: &str) -> Segment {
+        let xml = format!(
+            r#"<ODX><DATABLOCK><FLASHDATA-REF ID-REF="fd1"/><SEGMENT>
+              <SOURCE-START-ADDRESS>{addr}</SOURCE-START-ADDRESS>
+              <UNCOMPRESSED-SIZE>4</UNCOMPRESSED-SIZE></SEGMENT></DATABLOCK>
+              <FLASHDATA ID="fd1">
+              <ENCRYPT-COMPRESS-METHOD>{method}</ENCRYPT-COMPRESS-METHOD>
+              <DATA>DEADBEEF</DATA></FLASHDATA></ODX>"#
+        );
+        let mut c = parse(&xml, &BlockCipher::None, &HashMap::new()).unwrap();
+        c.segments.remove(0)
+    }
+
+    #[test]
+    fn start_address_is_hex_without_a_prefix() {
+        assert_eq!(one_block("8000", "00").address, Some(0x8000));
+        assert_eq!(one_block(" 80020000 ", "00").address, Some(0x8002_0000));
+        assert_eq!(one_block("A0C0", "00").address, Some(0xA0C0));
+        assert_eq!(one_block("0x8000", "00").address, Some(0x8000));
+        // Not an address, or wider than 32 bits: none, never a truncated one.
+        assert_eq!(one_block("+80", "00").address, None);
+        assert_eq!(one_block("180020000", "00").address, None);
+    }
+
+    #[test]
+    fn an_unknown_compression_method_is_not_passed_off_as_plain() {
+        let s = one_block("0", "70");
+        assert!(!s.decoded);
+        assert!(s.note.as_deref().unwrap().contains("'7'"), "{:?}", s.note);
+        assert_eq!(s.data, [0xDE, 0xAD, 0xBE, 0xEF], "kept as stored");
+        assert!(one_block("0", "00").decoded);
     }
 
     #[test]

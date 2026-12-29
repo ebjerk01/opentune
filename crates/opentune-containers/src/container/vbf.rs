@@ -226,9 +226,16 @@ impl Vbf {
 
     /// One [`Segment`] per block, addressed by `start_address`. VBF blocks are
     /// plaintext, so `decoded` is always true; a block whose CRC fails carries a
-    /// `note`.
+    /// `note`, and so does every block when the `file_checksum` does not match.
     pub fn to_segments(&self) -> Vec<Segment> {
         let part = self.header.sw_part_number.as_deref().unwrap_or("vbf");
+        let file_note = (self.file_checksum_ok() == Some(false)).then(|| {
+            format!(
+                "file_checksum mismatch: the header says 0x{:08X}, the data gives 0x{:08X}",
+                self.header.file_checksum.unwrap_or_default(),
+                self.computed_file_checksum()
+            )
+        });
         self.blocks
             .iter()
             .enumerate()
@@ -240,13 +247,15 @@ impl Vbf {
                 method: "vbf".to_string(),
                 source: SegmentSource::Vbf,
                 decoded: true,
-                note: (!b.crc_ok()).then(|| {
-                    format!(
+                note: if b.crc_ok() {
+                    file_note.clone()
+                } else {
+                    Some(format!(
                         "block CRC-16 mismatch: stored 0x{:04X}, computed 0x{:04X}",
                         b.stored_crc16,
                         b.computed_crc16()
-                    )
-                }),
+                    ))
+                },
             })
             .collect()
     }
@@ -662,6 +671,23 @@ mod tests {
         assert_eq!(v.file_checksum_ok(), Some(false));
         assert!(!v.is_intact());
         assert!(v.to_segments()[0].note.is_some());
+    }
+
+    /// A block replaced together with its own CRC-16 is caught only by the
+    /// header's `file_checksum`; the blocks must say so.
+    #[test]
+    fn a_wrong_file_checksum_is_noted_on_every_block() {
+        let raw = make_vbf(
+            "AB12-1234-AA",
+            "CAN_HS",
+            &[(0x1000, &[0x11; 16]), (0x2000, &[0x22; 16])],
+        );
+        let mut v = Vbf::parse(&raw).unwrap();
+        v.header.file_checksum = v.header.file_checksum.map(|c| c ^ 1);
+        assert!(v.crc_errors().is_empty());
+        for s in v.to_segments() {
+            assert!(s.note.unwrap().contains("file_checksum mismatch"));
+        }
     }
 
     #[test]

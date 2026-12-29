@@ -159,7 +159,8 @@ impl ModuleImage {
 
     /// Blocks from a parsed VBF. Erase regions come from the header's
     /// `erase = { { start, length }, … }` table; a non-zero
-    /// `data_format_identifier` marks every block as not plain.
+    /// `data_format_identifier` marks every block as not plain, and a
+    /// `file_checksum` that does not match the data refuses every block.
     pub fn from_vbf(v: &Vbf) -> Self {
         let erases = v
             .header
@@ -168,6 +169,7 @@ impl ModuleImage {
             .map(|s| parse_erase_table(s))
             .unwrap_or_default();
         let dfi = v.header.data_format_identifier.unwrap_or(0);
+        let damaged = v.file_checksum_ok() == Some(false);
         let part = v.header.sw_part_number.as_deref().unwrap_or("vbf");
         let blocks = v
             .blocks
@@ -193,6 +195,13 @@ impl ModuleImage {
                         "VBF data_format_identifier 0x{dfi:02X} (compressed/encrypted per the \
                          manufacturer); only 0x00 is implemented"
                     ));
+                }
+                if damaged {
+                    blk.encoding = BlockEncoding::Other(
+                        "the VBF file_checksum does not match its data: the file is damaged or \
+                         was edited"
+                            .into(),
+                    );
                 }
                 blk
             })
@@ -334,6 +343,30 @@ pub fn parse_erase_table(s: &str) -> Vec<MemoryRegion> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn a_vbf_with_a_wrong_file_checksum_is_refused() {
+        use opentune_containers::container::vbf::crc16_ccitt_false;
+        let data = [0x5Au8; 16];
+        let mut bin = Vec::new();
+        bin.extend_from_slice(&0x1000u32.to_be_bytes());
+        bin.extend_from_slice(&(data.len() as u32).to_be_bytes());
+        bin.extend_from_slice(&data);
+        bin.extend_from_slice(&crc16_ccitt_false(&data).to_be_bytes());
+        let good = opentune_containers::container::vbf::crc32(&bin);
+        for (sum, refused) in [(good, false), (good ^ 1, true)] {
+            let mut raw = format!(
+                "vbf_version = 2.6;\nheader {{\n  sw_part_number = \"TEST-1\";\n  \
+                 file_checksum = 0x{sum:08X};\n}}\n"
+            )
+            .into_bytes();
+            raw.extend_from_slice(&bin);
+            let img = ModuleImage::from_container_bytes(&raw, &Keys::default()).unwrap();
+            let why = img.blocks[0].refusal();
+            assert_eq!(why.is_some(), refused, "{why:?}");
+            assert!(!refused || why.unwrap().contains("file_checksum"));
+        }
+    }
 
     #[test]
     fn erase_table_pairs() {

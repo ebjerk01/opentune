@@ -47,14 +47,16 @@ impl Compression {
     /// Map an ODX `ENCRYPT-COMPRESS-METHOD` compression character to a scheme.
     ///
     /// `'0'` → none, `'A'`/`'a'` → [`Compression::Lzss10`], `'2'` → [`Compression::Lzz`],
-    /// `'1'` → [`Compression::LegacySimos`]. Unknown characters yield `None` so the
-    /// caller can decide whether to treat the block as stored.
-    pub fn from_method_char(c: char) -> Compression {
+    /// `'1'` → [`Compression::LegacySimos`]. An unknown character is Rust `None`,
+    /// not [`Compression::None`]: the block may be packed in a way this crate
+    /// does not know.
+    pub fn from_method_char(c: char) -> Option<Compression> {
         match c {
-            'A' | 'a' => Compression::Lzss10,
-            '2' => Compression::Lzz,
-            '1' => Compression::LegacySimos,
-            _ => Compression::None,
+            '0' => Some(Compression::None),
+            'A' | 'a' => Some(Compression::Lzss10),
+            '2' => Some(Compression::Lzz),
+            '1' => Some(Compression::LegacySimos),
+            _ => None,
         }
     }
 
