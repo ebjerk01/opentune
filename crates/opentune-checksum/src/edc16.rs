@@ -560,13 +560,34 @@ pub fn verify_directory(image: &[u8]) -> Result<Vec<BlockStatus>> {
 /// Walk the directory and rewrite the compensation word of every block whose sum
 /// is off, so each block sums to [`EDC16_MPC_SUM_CONST`].
 ///
+/// Refuses when no block at all sums to the constant: the constant is only
+/// proven for the family it was measured on, and an image on which nothing
+/// verifies gives no evidence that it applies.
+///
 /// Blocks are processed inner-first (sorted by `end`), so a nested sub-block is
 /// fixed before its enclosing block — the enclosing block's compensation word
 /// (its own last dword) always lies outside any inner block, so no fix is undone.
 pub fn correct_directory(image: &mut [u8]) -> Result<Vec<Fix>> {
     let blocks = parse_directory(image);
+    if !blocks.is_empty()
+        && !blocks
+            .iter()
+            .any(|b| sum32be_range(image, b.start, b.end) == EDC16_MPC_SUM_CONST)
+    {
+        return Err(Error::Unsupported(format!(
+            "edc16: none of the {} directory block(s) sums to 0x{EDC16_MPC_SUM_CONST:08X}, so \
+             the checksum rule is not confirmed for this image; refusing to guess ({})",
+            blocks.len(),
+            crate::REFERENCE_VERIFY_ONLY
+        )));
+    }
+    rewrite_directory(image, &blocks)
+}
+
+/// The writing half of [`correct_directory`], ungated.
+fn rewrite_directory(image: &mut [u8], blocks: &[DirBlock]) -> Result<Vec<Fix>> {
     let mut fixes = Vec::new();
-    for b in &blocks {
+    for b in blocks {
         let store = b.store_offset() as usize;
         // Sum of the block excluding its last (compensation) dword.
         let rest = sum32be_range(image, b.start, b.end.wrapping_sub(4));
@@ -829,18 +850,20 @@ mod tests {
 
     #[test]
     fn mpc_parse_correct_verify_roundtrip() {
-        // 64 KiB image; page-aligned block [0x100, 0x1FF], record at 0x134.
+        // 64 KiB image; page-aligned block [0x100, 0x1FF], record at 0x134, and
+        // a second block that stays valid (as the boot block of a tuned file).
         let (len, start, end) = (0x1_0000usize, 0x100u32, 0x1FFu32);
         let mut img = mpc_image(len, start, end);
+        stamp_record(&mut img, 0x400, 0x4FF);
         let blocks = parse_directory(&img);
-        assert_eq!(blocks.len(), 1);
+        assert_eq!(blocks.len(), 2);
         assert_eq!(blocks[0], DirBlock { start, end });
         assert_eq!(blocks[0].store_offset(), end - 3);
 
-        // Freshly computed: correct writes the compensation word, then every
-        // block sums to the constant and a second correct is a no-op.
-        let fixes = correct_directory(&mut img).unwrap();
-        assert_eq!(fixes.len(), 1);
+        // Freshly computed: the compensation words are written, then every
+        // block sums to the constant and a correct is a no-op.
+        let fixes = rewrite_directory(&mut img, &blocks).unwrap();
+        assert_eq!(fixes.len(), 2);
         assert_eq!(sum32be_range(&img, start, end), EDC16_MPC_SUM_CONST);
         assert!(verify_directory(&img).unwrap()[0].ok);
         assert!(correct_directory(&mut img).unwrap().is_empty());
@@ -850,6 +873,24 @@ mod tests {
         assert!(!verify_directory(&img).unwrap()[0].ok);
         assert_eq!(correct_directory(&mut img).unwrap().len(), 1);
         assert!(verify_directory(&img).unwrap()[0].ok);
+    }
+
+    /// The marker pair alone does not prove the constant: with no block summing
+    /// to it, the image is some other variant and must stay untouched.
+    #[test]
+    fn mpc_refuses_an_image_on_which_no_block_verifies() {
+        let mut img = mpc_image(0x1_0000, 0x100, 0x1FF);
+        stamp_record(&mut img, 0x400, 0x4FF);
+        let before = img.clone();
+        assert!(verify_directory(&img).unwrap().iter().all(|b| !b.ok));
+        for r in [
+            correct_directory(&mut img),
+            Edc16.correct(&mut img),
+            crate::correct_bad_only(&Edc16, &mut img),
+        ] {
+            assert!(matches!(r, Err(Error::Unsupported(_))), "{r:?}");
+        }
+        assert_eq!(img, before);
     }
 
     #[test]
@@ -868,7 +909,7 @@ mod tests {
         let blocks = parse_directory(&img);
         assert_eq!(blocks.len(), 2);
         assert_eq!(blocks[0].end, 0x2FF); // inner first (sorted by end)
-        correct_directory(&mut img).unwrap();
+        rewrite_directory(&mut img, &blocks).unwrap();
         for st in verify_directory(&img).unwrap() {
             assert!(st.ok, "{} not corrected", st.name);
         }

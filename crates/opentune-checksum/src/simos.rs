@@ -186,38 +186,46 @@ fn failing(image: &[u8], headers: &[Header]) -> Vec<(usize, u32)> {
         .collect()
 }
 
-/// Rewrite the given headers' CRCs on a copy until every header verifies (a
-/// CRC field could lie inside another header's areas), then commit.
-fn rewrite(image: &mut [u8], headers: &[Header], fix: &[usize]) -> Result<Vec<Fix>> {
+/// Rewrite the failing headers' CRCs on a copy until every header verifies,
+/// then commit. A CRC field can lie inside another header's areas, so each
+/// round looks at all headers, also those that verified before.
+fn rewrite(image: &mut [u8], headers: &[Header]) -> Result<Vec<Fix>> {
     let mut work = image.to_vec();
     let mut hs = headers.to_vec();
     let mut fixes: Vec<Fix> = Vec::new();
-    for _ in 0..4 {
+    for _ in 0..=headers.len() {
         let mut changed = false;
-        for &i in fix {
-            let c = hs[i].compute(&work);
-            if c == hs[i].stored {
+        for h in &mut hs {
+            let c = h.compute(&work);
+            if c == h.stored {
                 continue;
             }
-            let at = hs[i].offset as usize + 4;
+            if h.covers_boot() {
+                return Err(Error::Unsupported(format!(
+                    "simos-crc: correcting would change the startup-boot header at 0x{:X}; \
+                     refusing",
+                    h.offset
+                )));
+            }
+            let at = h.offset as usize + 4;
             work[at..at + 4].copy_from_slice(&c.to_le_bytes());
             match fixes.iter_mut().find(|f| f.offset == at as u32) {
                 Some(f) => f.new = c as u64,
                 None => fixes.push(Fix {
-                    name: hs[i].name(),
+                    name: h.name(),
                     offset: at as u32,
-                    old: hs[i].stored as u64,
+                    old: h.stored as u64,
                     new: c as u64,
                 }),
             }
-            hs[i].stored = c;
+            h.stored = c;
             changed = true;
         }
         if !changed {
             break;
         }
     }
-    if fix.iter().any(|&i| hs[i].compute(&work) != hs[i].stored) {
+    if !failing(&work, &hs).is_empty() {
         return Err(Error::Unsupported(
             "simos-crc: interdependent CRC headers did not converge; refusing".into(),
         ));
@@ -302,8 +310,7 @@ impl ChecksumAlgo for SimosCrc {
                 crate::REFERENCE_VERIFY_ONLY
             )));
         }
-        let idx: Vec<usize> = bad.into_iter().map(|(i, _)| i).collect();
-        rewrite(image, &headers, &idx)
+        rewrite(image, &headers)
     }
 }
 
@@ -389,6 +396,44 @@ mod tests {
         assert!(diff
             .iter()
             .all(|&i| i == 0x1_9000 || (0x1_0304..0x1_0308).contains(&i)));
+    }
+
+    /// A header whose area holds another header's CRC field verified before the
+    /// correction and must still verify after it.
+    #[test]
+    fn a_header_covering_a_rewritten_crc_field_is_updated_too() {
+        let mut img = image();
+        put_header(&mut img, 0x1_0200, &[(0xA001_0300, 0xA001_03FF)]);
+        let c = parse_headers(&img)[1].compute(&img);
+        img[0x1_0204..0x1_0208].copy_from_slice(&c.to_le_bytes());
+        assert!(SimosCrc.verify(&img).unwrap().iter().all(|b| b.ok));
+
+        img[0x1_9000] ^= 0xFF;
+        let fixes = SimosCrc.correct(&mut img).unwrap();
+        let st = SimosCrc.verify(&img).unwrap();
+        assert_eq!(st.len(), 3);
+        assert!(st.iter().all(|b| b.ok), "{st:?}");
+        assert_eq!(fixes.len(), 2);
+    }
+
+    /// When the field to rewrite lies in the startup boot's own area, the
+    /// correction would invalidate the boot header: refuse, write nothing.
+    #[test]
+    fn a_correction_that_would_change_the_boot_header_is_refused() {
+        let mut img = image();
+        put_header(&mut img, 0x1000, &[(0xA001_0400, 0xA001_7FFF)]);
+        for _ in 0..2 {
+            for h in parse_headers(&img) {
+                let at = h.offset as usize + 4;
+                let c = h.compute(&img);
+                img[at..at + 4].copy_from_slice(&c.to_le_bytes());
+            }
+        }
+        assert!(SimosCrc.verify(&img).unwrap().iter().all(|b| b.ok));
+        img[0x1_2000] ^= 0xFF;
+        let before = img.clone();
+        assert!(SimosCrc.correct(&mut img).is_err());
+        assert_eq!(img, before);
     }
 
     #[test]

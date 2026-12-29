@@ -228,3 +228,27 @@ fn attestation_binds_the_descriptor_digest_and_recheck_enforces_it() {
 
     std::fs::remove_dir_all(&dir).unwrap();
 }
+
+/// EDC17 blocks without a validated constant are skipped: `fix` must name them
+/// and must not end in "No corrections needed".
+#[test]
+fn fix_names_the_blocks_it_could_not_verify() {
+    let mut img = vec![0x5Au8; 0x8_0000];
+    for (at, s, e) in [(0x40, 0x4_0000u32, 0x7_FFFBu32), (0x60, 0x1000, 0x1FFF)] {
+        let words = [0x8000_0000 | s, 0x8000_0000 | e, 0xFADE_CAFE, 0xCAFE_AFFE];
+        for (k, v) in words.into_iter().enumerate() {
+            img[at + 4 * k..at + 4 * k + 4].copy_from_slice(&v.to_le_bytes());
+        }
+    }
+    let path = std::env::temp_dir().join(format!("ot-cli-edc17-{}.bin", std::process::id()));
+    std::fs::write(&path, &img).unwrap();
+    for want in ["fixed ", "Nothing was corrected."] {
+        let out = cli(&["checksum", "fix", "--algo", "edc17", path.to_str().unwrap()]);
+        let t = text(&out);
+        assert!(out.status.success(), "{t}");
+        assert!(t.contains(want), "{t}");
+        assert!(t.contains("NOT VERIFIED edc17-unknown@0x001000"), "{t}");
+        assert!(!t.contains("No corrections needed"), "{t}");
+    }
+    std::fs::remove_file(&path).ok();
+}

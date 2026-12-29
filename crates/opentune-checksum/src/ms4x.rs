@@ -65,10 +65,13 @@
 //!
 //! # Recognition and correction
 //!
-//! * A section is [`Recognition::Recognised`] when its descriptor parses
-//!   structurally **and** the stored CRC is reproduced by a located init
-//!   (proving layout + algorithm + init for this image); otherwise
-//!   [`Recognition::Consistent`].
+//! * A constant-init (code/boot) section is [`Recognition::Recognised`] when its
+//!   descriptor parses structurally **and** its stored CRC is reproduced.
+//! * A window-init (cal/program) section is never more than
+//!   [`Recognition::Consistent`]: the init is found by searching for a word that
+//!   reproduces the stored CRC, so with a few hundred candidate words a stale
+//!   section passes by chance now and then (up to about 1 %). A match there is
+//!   good evidence, not proof.
 //! * [`correct`](ChecksumAlgo::correct) standalone rewrites only a stale
 //!   **constant-init** (code/boot) section, and otherwise **refuses**
 //!   ([`Error::Unsupported`]): a stale cal/program section's init is the firmware
@@ -364,16 +367,22 @@ impl ChecksumAlgo for Ms4x {
         let Some((_, secs)) = eval_all(image) else {
             return Ok(Vec::new());
         };
-        // Recognised when at least one section verifies (proves layout + init).
-        let any_ok = secs.iter().any(|s| s.status.ok);
-        let (rep, recog) = if any_ok {
-            (Representation::RawFullImage, Recognition::Recognised)
+        let rep = if secs.iter().any(|s| s.status.ok) {
+            Representation::RawFullImage
         } else {
-            (representation, Recognition::Consistent)
+            representation
         };
+        // Only a fixed seed proves a match: a searched one can fit by chance.
         Ok(secs
             .into_iter()
-            .map(|s| BlockReport::new(s.status, rep, ChecksumKind::Embedded, recog))
+            .map(|s| {
+                let recog = if s.const_init && s.status.ok {
+                    Recognition::Recognised
+                } else {
+                    Recognition::Consistent
+                };
+                BlockReport::new(s.status, rep, ChecksumKind::Embedded, recog)
+            })
             .collect())
     }
 
@@ -470,12 +479,38 @@ mod tests {
     }
 
     #[test]
-    fn synth_ms42_verifies_and_is_recognised() {
+    fn synth_ms42_verifies_and_the_fixed_seed_section_is_recognised() {
         let img = synth_ms42();
         let algo = Ms4x;
         let rep = algo.verify_report(&img, Representation::Unknown).unwrap();
         assert_eq!(rep.len(), 2, "code + cal located");
-        assert!(rep.iter().all(|r| r.is_supported()), "both verify: {rep:?}");
+        assert!(rep.iter().all(|r| r.status.ok), "both verify: {rep:?}");
+        assert!(rep[0].is_supported(), "code: {rep:?}");
+        assert!(!rep[1].is_supported(), "the cal seed is searched: {rep:?}");
+    }
+
+    /// The search can find a printable word that fits a stale calibration.
+    /// That must never be presented as a recognised, supported match.
+    #[test]
+    fn a_stale_cal_that_fits_another_word_is_not_recognised() {
+        // An edit whose CRC is reproduced by some other printable word, and
+        // that word standing in the window as unrelated text.
+        let (mut img, fit) = (1..=u8::MAX)
+            .find_map(|x| {
+                let mut img = synth_ms42();
+                img[0x48123] ^= x;
+                let d = parse(&img, 0x4FEE0, 0)?;
+                let (base, basis) = crc_affine(&img, &d.blocks);
+                let fit = (0..=u16::MAX)
+                    .find(|&v| is_ascii_pair(v) && crc_from_affine(base, &basis, v) == d.stored)?;
+                Some((img, fit))
+            })
+            .unwrap();
+        img[0x47F00..0x47F02].copy_from_slice(&fit.to_be_bytes());
+        let rep = Ms4x.verify_report(&img, Representation::Unknown).unwrap();
+        assert_eq!(rep[1].status.name, "calibration");
+        assert!(rep[1].status.ok, "a chance match");
+        assert!(!rep[1].is_supported());
     }
 
     #[test]
@@ -503,7 +538,7 @@ mod tests {
         assert!(msg.contains("verify-only"), "{msg}");
         assert_eq!(tuned, before);
         let rep = algo.verify_report(&stock, Representation::Unknown).unwrap();
-        assert!(rep.iter().all(|r| r.is_supported()), "stock verifies");
+        assert!(rep.iter().all(|r| r.status.ok), "stock verifies");
     }
 
     /// A blank or unrelated 512 KiB image next to a verifying stock dump:
@@ -554,8 +589,8 @@ mod tests {
             let img = std::fs::read(path).unwrap();
             let rep = algo.verify_report(&img, Representation::Unknown).unwrap();
             assert!(
-                rep.iter().any(|r| r.is_supported()),
-                "{}: a genuine stock image must be recognised (>=1 section verifies)",
+                rep.iter().any(|r| r.status.ok),
+                "{}: a genuine stock image must verify (>=1 section)",
                 path.display()
             );
             imgs += 1;
@@ -566,7 +601,7 @@ mod tests {
                 .find(|r| r.status.name == "calibration")
                 .unwrap_or_else(|| panic!("{}: no calibration section", path.display()));
             assert!(
-                cal.is_supported(),
+                cal.status.ok,
                 "{} calibration stored {:04X} computed {:04X}",
                 path.display(),
                 cal.status.stored,
@@ -577,7 +612,7 @@ mod tests {
             // non-ASCII field, so these are tallied, not required.
             for r in rep.iter().filter(|r| r.status.name != "calibration") {
                 other_total += 1;
-                other_ok += usize::from(r.is_supported());
+                other_ok += usize::from(r.status.ok);
             }
             // A calibration edit goes stale and is refused standalone (never
             // corrected: reference correction is verify-only).

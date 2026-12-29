@@ -120,8 +120,15 @@ pub fn run(ctx: &CliContext, action: ChecksumAction) -> Result<()> {
             } else {
                 algo.correct(&mut img)?
             };
+            // Blocks the algorithm cannot compute are skipped, not fixed: name
+            // them, or the output reads as "this file is ready".
+            let open = opentune_checksum::unverified(&*algo, &img)?;
             if fixes.is_empty() {
-                println!("No corrections needed.");
+                if open.is_empty() {
+                    println!("No corrections needed.");
+                } else {
+                    println!("Nothing was corrected.");
+                }
             } else {
                 std::fs::write(&file, &img)?;
                 for f in fixes {
@@ -130,6 +137,15 @@ pub fn run(ctx: &CliContext, action: ChecksumAction) -> Result<()> {
                         f.name, f.offset, f.old, f.new
                     );
                 }
+            }
+            for name in &open {
+                println!("NOT VERIFIED {name}: rule unknown or block not found, left as it was");
+            }
+            if !open.is_empty() {
+                println!(
+                    "{} block(s) are not verified. Do not flash this file on this result alone.",
+                    open.len()
+                );
             }
         }
         ChecksumAction::Algos => {

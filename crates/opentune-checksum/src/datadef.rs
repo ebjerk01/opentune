@@ -721,7 +721,9 @@ impl DataAlgo {
     /// blocks as declared, table blocks as one block per enabled entry. Refuses
     /// an image whose table cannot be read unambiguously, or on which a table
     /// entry covers a field that is written after it (its own table's, or a
-    /// later block's): correcting that would break the entry again.
+    /// later block's): correcting that would break the entry again. Also
+    /// refuses when nothing is left to check (every table entry disabled or
+    /// empty): an empty list would read as "all checksums are fine".
     pub fn resolve(&self, image: &[u8]) -> Result<Resolved> {
         self.check_len(image)?;
         let mut out: Resolved = Vec::new();
@@ -734,6 +736,11 @@ impl DataAlgo {
                     }
                 }
             }
+        }
+        if out.is_empty() {
+            return Err(self.refuse(
+                "every table entry is disabled or empty, so there is no checksum to check",
+            ));
         }
         let is_table = |i: usize| matches!(self.blocks[i], BlockDef::Table(_));
         for (oa, a) in &out {
@@ -2218,6 +2225,14 @@ mod tests {
         assert!(refused(&with(&|i| put(i, 0x300, 0, 0x10, 0x102, 0))));
         // an empty slot whose stored value is not the disabled marker
         assert!(refused(&with(&|i| put(i, 0x300, 3, 0, 0, 0x1234))));
+        // no enabled entry at all: nothing would be checked
+        assert!(refused(&with(&|i| {
+            put(i, 0x300, 0, 0x10, 0x100, SENT);
+            put(i, 0x300, 1, 0x100, 0x200, SENT)
+        })));
+        assert!(refused(&with(&|i| {
+            (0..4).for_each(|n| put(i, 0x300, n, 0, 0, SENT))
+        })));
         // the table itself must fit the image
         assert!(algo.verify(&pattern(0x320)).is_err());
     }

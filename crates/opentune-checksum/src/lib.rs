@@ -253,6 +253,19 @@ pub fn correct_bad_only(algo: &dyn ChecksumAlgo, image: &mut [u8]) -> Result<Vec
     algo.correct_bad_blocks(image)
 }
 
+/// The blocks of `image` that still do not verify, by name. Call it after a
+/// correction: [`ChecksumAlgo::correct`] skips a block whose rule it does not
+/// know (an EDC17 block without a validated target constant), so "nothing to
+/// fix" does not mean "every checksum is right".
+pub fn unverified(algo: &dyn ChecksumAlgo, image: &[u8]) -> Result<Vec<String>> {
+    Ok(algo
+        .verify(image)?
+        .into_iter()
+        .filter(|b| !b.ok)
+        .map(|b| b.name)
+        .collect())
+}
+
 /// Representation-aware counterpart to [`report`]: every protected block as a
 /// [`BlockReport`] that says which [`Representation`] it applies to, whether the
 /// checksum is [`ChecksumKind::Embedded`] or [`ChecksumKind::Transfer`], and
@@ -415,7 +428,8 @@ pub fn algorithms() -> Vec<AlgoInfo> {
                     MS43's two 32-bit runtime monitor sums are not handled (refused, \
                     never guessed). Standalone correct fixes only a constant-init \
                     section; a stale cal/program is not corrected (reference \
-                    correction is verify-only).",
+                    correction is verify-only). A cal/program match is reported as \
+                    consistent only: its init is searched, so it can fit by chance.",
         },
         AlgoInfo {
             id: "dq250",

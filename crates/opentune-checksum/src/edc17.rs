@@ -613,7 +613,7 @@ impl ChecksumAlgo for Edc17 {
         let blocks = parse_directory(image);
         // We only ever write the exact, forged compensation word of a block whose
         // target constant is VALIDATED. Unknown blocks are left untouched (never
-        // guessed). If not a single known block is present, we cannot validate
+        // guessed; [`crate::unverified`] names them). If not a single known block is present, we cannot validate
         // anything and refuse rather than pretend.
         if !blocks.iter().any(|b| known_const(b.start, b.end).is_some()) {
             return Err(Error::Unsupported(format!(
@@ -683,6 +683,28 @@ mod tests {
         let n = block.len();
         block[n - 4..].copy_from_slice(&x);
         assert_eq!(crc32(&block), target);
+    }
+
+    /// A block without a validated constant is skipped by `correct`, and
+    /// [`crate::unverified`] must say so: "nothing left to fix" is not "valid".
+    #[test]
+    fn a_skipped_unknown_block_is_reported_as_unverified() {
+        let mut img = vec![0x5Au8; 0x8_0000];
+        // The known EDC17CP14 block and a second block nobody has a rule for.
+        for (at, s, e) in [(0x40, 0x4_0000u32, 0x7_FFFBu32), (0x60, 0x1000, 0x1FFF)] {
+            for (k, v) in [0x8000_0000 | s, 0x8000_0000 | e, 0xFADE_CAFE, 0xCAFE_AFFE]
+                .into_iter()
+                .enumerate()
+            {
+                img[at + 4 * k..at + 4 * k + 4].copy_from_slice(&v.to_le_bytes());
+            }
+        }
+        assert_eq!(Edc17.correct(&mut img).unwrap().len(), 1);
+        assert!(Edc17.correct(&mut img).unwrap().is_empty());
+        assert_eq!(
+            crate::unverified(&Edc17, &img).unwrap(),
+            ["edc17-unknown@0x001000"]
+        );
     }
 
     #[test]

@@ -269,7 +269,8 @@ impl FlashView {
         });
     }
 
-    /// Correct the checksums into a NEW file (never the opened one).
+    /// Correct the checksums into a NEW file (never the opened one). Blocks the
+    /// algorithm skipped are named in the note.
     fn fix_and_save(&mut self) {
         let Some(img) = &self.image else { return };
         let Some(algo) = crate::host::resolve_checksum(&self.checksums, &self.algo) else {
@@ -278,7 +279,12 @@ impl FlashView {
         let mut fixed = img.bytes.clone();
         match algo.correct(&mut fixed) {
             Err(e) => self.error = Some(format!("checksum fix refused: {e}")),
-            Ok(fixes) if fixes.is_empty() => self.note = Some("No corrections needed.".into()),
+            Ok(fixes) if fixes.is_empty() => {
+                self.note = Some(match still_unverified(&*algo, &fixed) {
+                    Some(open) => format!("Nothing was corrected. {open}"),
+                    None => "No corrections needed.".into(),
+                })
+            }
             Ok(fixes) => {
                 let stem = img
                     .path
@@ -299,8 +305,11 @@ impl FlashView {
                     }
                     match std::fs::write(&out, &fixed) {
                         Ok(()) => {
+                            let open = still_unverified(&*algo, &fixed)
+                                .map(|o| format!(" {o}"))
+                                .unwrap_or_default();
                             self.note = Some(format!(
-                                "Saved {} with {} corrected block(s).",
+                                "Saved {} with {} corrected block(s).{open}",
                                 out.display(),
                                 fixes.len()
                             ))
@@ -1641,6 +1650,21 @@ fn checksum_body(ui: &mut Ui, t: &Tokens, r: &ChecksumResult) {
                     }
                 });
         });
+}
+
+/// "N block(s) are NOT verified …" when `bytes` still has blocks that do not
+/// verify after a correction (the algorithm skips blocks it has no rule for).
+fn still_unverified(algo: &dyn opentune_checksum::ChecksumAlgo, bytes: &[u8]) -> Option<String> {
+    let open = match opentune_checksum::unverified(algo, bytes) {
+        Ok(v) if v.is_empty() => return None,
+        Ok(v) => v,
+        Err(e) => return Some(format!("The result could NOT be verified: {e}")),
+    };
+    Some(format!(
+        "{} block(s) are NOT verified ({}): do not flash this file on this result alone.",
+        open.len(),
+        open.join(", ")
+    ))
 }
 
 /// The definition for a scanned image. The scanner's structural variant

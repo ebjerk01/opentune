@@ -395,6 +395,26 @@ fn locate_dq381(block: Dq381BlockDef, base_off: usize, img: &[u8]) -> Option<Dq3
     })
 }
 
+/// The DQ381 blocks that were not located on a **full read**: their header is
+/// blank or damaged, so nothing says whether the block is intact. They are
+/// reported as failing instead of being left out, and never corrected.
+fn dq381_missing(rep: Representation, located: &[Dq381Located]) -> Vec<BlockStatus> {
+    if rep != Representation::RawFullImage {
+        return Vec::new();
+    }
+    DQ381_BLOCKS
+        .iter()
+        .filter(|b| !located.iter().any(|l| l.name == b.name))
+        .map(|b| BlockStatus {
+            name: format!("dq381-{} (not located)", b.name),
+            region: MemoryRegion::new(b.base, 0),
+            stored: 0,
+            computed: 0,
+            ok: false,
+        })
+        .collect()
+}
+
 /// Locate every DQ381 block present and classify the representation.
 ///
 /// * **Full ECU read** ([`Representation::RawFullImage`]): one or more block
@@ -431,8 +451,12 @@ impl ChecksumAlgo for Dq381Crc32 {
     }
 
     fn verify(&self, image: &[u8]) -> Result<Vec<BlockStatus>> {
-        let (_, blocks) = find_dq381_blocks(image);
-        Ok(blocks.iter().filter_map(|b| b.status(image)).collect())
+        let (rep, blocks) = find_dq381_blocks(image);
+        Ok(blocks
+            .iter()
+            .filter_map(|b| b.status(image))
+            .chain(dq381_missing(rep, &blocks))
+            .collect())
     }
 
     /// Representation-aware report. Each located block carries the detected
@@ -442,8 +466,10 @@ impl ChecksumAlgo for Dq381Crc32 {
     /// [`ChecksumKind::Transfer`] concern not computed here), and
     /// [`Recognition::Recognised`] because a self-describing header was found at a
     /// documented base — so a match is a confirmed-family result, never a
-    /// coincidence. When nothing is located, the declared `representation` is
-    /// echoed and the (empty) list carries no recognised claim.
+    /// coincidence. A block whose header cannot be read on a full image is
+    /// listed as failing and [`Recognition::Consistent`]. When nothing is
+    /// located, the declared `representation` is echoed and the (empty) list
+    /// carries no recognised claim.
     fn verify_report(
         &self,
         image: &[u8],
@@ -461,6 +487,9 @@ impl ChecksumAlgo for Dq381Crc32 {
             .map(|status| {
                 BlockReport::new(status, rep, ChecksumKind::Embedded, Recognition::Recognised)
             })
+            .chain(dq381_missing(detected, &blocks).into_iter().map(|status| {
+                BlockReport::new(status, rep, ChecksumKind::Embedded, Recognition::Consistent)
+            }))
             .collect())
     }
 
@@ -1172,6 +1201,27 @@ mod tests {
         assert_eq!(fixes[0].name, "dq381-ASW");
         assert!(algo.verify(&m).unwrap().iter().all(|s| s.ok));
         assert!(algo.correct(&mut m.clone()).unwrap().is_empty());
+    }
+
+    /// A full read whose CAL header is blank must not pass on BOOT + ASW alone.
+    #[test]
+    fn dq381_full_read_reports_a_block_it_cannot_locate() {
+        let algo = Dq381Crc32;
+        let mut img = synthetic_dq381_full();
+        img[0x14_0200..0x14_0300].fill(0xFF);
+        let st = algo.verify(&img).unwrap();
+        assert_eq!(st.len(), 3);
+        assert_eq!(st[2].name, "dq381-CAL (not located)");
+        assert!(st[0].ok && st[1].ok && !st[2].ok);
+        let rep = algo.verify_report(&img, Representation::Unknown).unwrap();
+        assert_eq!(rep.len(), 3);
+        assert_eq!(rep[2].recognition, Recognition::Consistent);
+        assert!(rep[0].is_supported() && !rep[2].is_supported());
+        // Located blocks are still corrected; the missing one is never written.
+        img[0x03_1000] ^= 0xFF;
+        assert_eq!(algo.correct(&mut img).unwrap().len(), 1);
+        assert!(img[0x14_0200..0x14_0300].iter().all(|&b| b == 0xFF));
+        assert!(!algo.verify(&img).unwrap()[2].ok);
     }
 
     #[test]
