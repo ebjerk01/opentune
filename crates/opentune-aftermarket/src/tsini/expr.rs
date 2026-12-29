@@ -15,6 +15,13 @@ pub enum ExprError {
     Unsupported(String),
 }
 
+/// Deepest nesting accepted (parentheses, unary operators, ternaries, calls).
+const MAX_DEPTH: usize = 64;
+
+/// Most operators accepted. A flat chain such as `1+1+1+…` builds a tree one
+/// level deep per operator, which reading and freeing it recurse into.
+const MAX_OPS: usize = 512;
+
 #[derive(Debug, Clone, PartialEq)]
 enum Tok {
     Num(f64),
@@ -128,6 +135,7 @@ enum Ast {
 struct Parser {
     toks: Vec<Tok>,
     pos: usize,
+    depth: usize,
 }
 
 fn prec(op: &str) -> Option<u8> {
@@ -164,7 +172,27 @@ impl Parser {
         }
     }
 
+    /// Run `f` one nesting level deeper.
+    fn nested(
+        &mut self,
+        f: impl FnOnce(&mut Self) -> Result<Ast, ExprError>,
+    ) -> Result<Ast, ExprError> {
+        self.depth += 1;
+        if self.depth > MAX_DEPTH {
+            return Err(ExprError::Parse(format!(
+                "nested deeper than {MAX_DEPTH} levels"
+            )));
+        }
+        let r = f(self);
+        self.depth -= 1;
+        r
+    }
+
     fn expr(&mut self) -> Result<Ast, ExprError> {
+        self.nested(Self::ternary)
+    }
+
+    fn ternary(&mut self) -> Result<Ast, ExprError> {
         let c = self.binary(0)?;
         if self.peek() == Some(&Tok::Question) {
             self.pos += 1;
@@ -196,7 +224,7 @@ impl Parser {
             Some(Tok::Op(o)) if matches!(*o, "-" | "+" | "!" | "~") => {
                 let o = *o;
                 self.pos += 1;
-                Ok(Ast::Unary(o, Box::new(self.unary()?)))
+                Ok(Ast::Unary(o, Box::new(self.nested(Self::unary)?)))
             }
             _ => self.primary(),
         }
@@ -266,10 +294,17 @@ fn b2f(b: bool) -> f64 {
 impl Expr {
     pub fn parse(s: &str) -> Result<Self, ExprError> {
         let toks = lex(s)?;
+        if toks.iter().filter(|t| matches!(t, Tok::Op(_))).count() > MAX_OPS {
+            return Err(ExprError::Parse(format!("more than {MAX_OPS} operators")));
+        }
         if toks.is_empty() {
             return Err(ExprError::Parse("empty expression".into()));
         }
-        let mut p = Parser { toks, pos: 0 };
+        let mut p = Parser {
+            toks,
+            pos: 0,
+            depth: 0,
+        };
         let ast = p.expr()?;
         if p.pos != p.toks.len() {
             return Err(ExprError::Parse(format!(
@@ -336,33 +371,23 @@ fn eval(a: &Ast, vars: &dyn Fn(&str) -> Option<f64>) -> Result<f64, ExprError> {
                 _ => !int(v) as f64,
             }
         }
-        Ast::Bin(op, l, r) => {
-            if *op == "&&" {
-                return Ok(b2f(truthy(eval(l, vars)?) && truthy(eval(r, vars)?)));
+        Ast::Bin(..) => {
+            // Down the left side in a loop, so a flat chain does not recurse.
+            let mut chain = Vec::new();
+            let mut left = a;
+            while let Ast::Bin(op, l, r) = left {
+                chain.push((*op, &**r));
+                left = l;
             }
-            if *op == "||" {
-                return Ok(b2f(truthy(eval(l, vars)?) || truthy(eval(r, vars)?)));
+            let mut acc = eval(left, vars)?;
+            for (op, r) in chain.into_iter().rev() {
+                acc = match op {
+                    "&&" => b2f(truthy(acc) && truthy(eval(r, vars)?)),
+                    "||" => b2f(truthy(acc) || truthy(eval(r, vars)?)),
+                    _ => binary_op(op, acc, eval(r, vars)?)?,
+                };
             }
-            let (a, b) = (eval(l, vars)?, eval(r, vars)?);
-            match *op {
-                "+" => a + b,
-                "-" => a - b,
-                "*" => a * b,
-                "/" => a / b,
-                "%" => a % b,
-                "<" => b2f(a < b),
-                "<=" => b2f(a <= b),
-                ">" => b2f(a > b),
-                ">=" => b2f(a >= b),
-                "==" => b2f(a == b),
-                "!=" => b2f(a != b),
-                "&" => (int(a) & int(b)) as f64,
-                "|" => (int(a) | int(b)) as f64,
-                "^" => (int(a) ^ int(b)) as f64,
-                "<<" => int(a).checked_shl(int(b).clamp(0, 63) as u32).unwrap_or(0) as f64,
-                ">>" => int(a).checked_shr(int(b).clamp(0, 63) as u32).unwrap_or(0) as f64,
-                o => return Err(ExprError::Unsupported(format!("operator '{o}'"))),
-            }
+            acc
         }
         Ast::Cond(c, a, b) => {
             if truthy(eval(c, vars)?) {
@@ -376,34 +401,62 @@ fn eval(a: &Ast, vars: &dyn Fn(&str) -> Option<f64>) -> Result<f64, ExprError> {
                 .iter()
                 .map(|x| eval(x, vars))
                 .collect::<Result<_, _>>()?;
-            let one = |f: fn(f64) -> f64| -> Result<f64, ExprError> {
-                match v.as_slice() {
-                    [x] => Ok(f(*x)),
-                    _ => Err(ExprError::Parse(format!("{name}() takes one argument"))),
-                }
-            };
-            match name.as_str() {
-                "abs" => one(f64::abs)?,
-                "round" => one(f64::round)?,
-                "floor" => one(f64::floor)?,
-                "ceil" => one(f64::ceil)?,
-                "sqrt" => one(f64::sqrt)?,
-                "exp" => one(f64::exp)?,
-                "log" => one(f64::ln)?,
-                "log10" => one(f64::log10)?,
-                "sin" => one(f64::sin)?,
-                "cos" => one(f64::cos)?,
-                "tan" => one(f64::tan)?,
-                "isNaN" => one(|x| b2f(x.is_nan()))?,
-                "pow" => match v.as_slice() {
-                    [a, b] => a.powf(*b),
-                    _ => return Err(ExprError::Parse("pow() takes two arguments".into())),
-                },
-                "min" if !v.is_empty() => v.iter().copied().fold(f64::INFINITY, f64::min),
-                "max" if !v.is_empty() => v.iter().copied().fold(f64::NEG_INFINITY, f64::max),
-                other => return Err(ExprError::Unsupported(format!("function {other}()"))),
-            }
+            call(name, &v)?
         }
+    })
+}
+
+// Separate from `eval`, which recurses: these keep its stack frame small.
+
+fn binary_op(op: &str, a: f64, b: f64) -> Result<f64, ExprError> {
+    Ok(match op {
+        "+" => a + b,
+        "-" => a - b,
+        "*" => a * b,
+        "/" => a / b,
+        "%" => a % b,
+        "<" => b2f(a < b),
+        "<=" => b2f(a <= b),
+        ">" => b2f(a > b),
+        ">=" => b2f(a >= b),
+        "==" => b2f(a == b),
+        "!=" => b2f(a != b),
+        "&" => (int(a) & int(b)) as f64,
+        "|" => (int(a) | int(b)) as f64,
+        "^" => (int(a) ^ int(b)) as f64,
+        "<<" => int(a).checked_shl(int(b).clamp(0, 63) as u32).unwrap_or(0) as f64,
+        ">>" => int(a).checked_shr(int(b).clamp(0, 63) as u32).unwrap_or(0) as f64,
+        o => return Err(ExprError::Unsupported(format!("operator '{o}'"))),
+    })
+}
+
+fn call(name: &str, v: &[f64]) -> Result<f64, ExprError> {
+    let one = |f: fn(f64) -> f64| -> Result<f64, ExprError> {
+        match v {
+            [x] => Ok(f(*x)),
+            _ => Err(ExprError::Parse(format!("{name}() takes one argument"))),
+        }
+    };
+    Ok(match name {
+        "abs" => one(f64::abs)?,
+        "round" => one(f64::round)?,
+        "floor" => one(f64::floor)?,
+        "ceil" => one(f64::ceil)?,
+        "sqrt" => one(f64::sqrt)?,
+        "exp" => one(f64::exp)?,
+        "log" => one(f64::ln)?,
+        "log10" => one(f64::log10)?,
+        "sin" => one(f64::sin)?,
+        "cos" => one(f64::cos)?,
+        "tan" => one(f64::tan)?,
+        "isNaN" => one(|x| b2f(x.is_nan()))?,
+        "pow" => match v {
+            [a, b] => a.powf(*b),
+            _ => return Err(ExprError::Parse("pow() takes two arguments".into())),
+        },
+        "min" if !v.is_empty() => v.iter().copied().fold(f64::INFINITY, f64::min),
+        "max" if !v.is_empty() => v.iter().copied().fold(f64::NEG_INFINITY, f64::max),
+        other => return Err(ExprError::Unsupported(format!("function {other}()"))),
     })
 }
 
@@ -431,6 +484,29 @@ mod tests {
         assert_eq!(ev("pow(2, 10) + abs(-1) + 0x10").unwrap(), 1041.0);
         assert_eq!(ev("arr[1 + 1] * 2").unwrap(), 14.0);
         assert_eq!(ev("1.5e2").unwrap(), 150.0);
+    }
+
+    /// Hostile input is refused instead of overflowing the stack; the longest
+    /// accepted chain evaluates on a test thread's 2 MiB stack.
+    #[test]
+    fn deep_and_long_expressions_are_bounded() {
+        let deep = |a: &str, b: &str, n: usize| format!("{}1{}", a.repeat(n), b.repeat(n));
+        for s in [
+            deep("(", ")", 100_000),
+            deep("-", "", 100_000),
+            deep("0?1:", "", 100_000),
+            deep("(", ")", 1000),
+            deep("-", "", 1000),
+            deep("0?1:", "", 1000),
+            deep("abs(", ")", 1000),
+            deep("1+", "", 200_000),
+            deep("0||1&&1|1^1&1==1<1<<1+1*(", ")", 100),
+        ] {
+            assert!(matches!(ev(&s), Err(ExprError::Parse(_))), "{}", &s[..8]);
+        }
+        assert_eq!(ev(&deep("(", ")", 40)).unwrap(), 1.0);
+        assert!(ev(&deep("0||1&&1|1^1&1==1<1<<1+1*(", ")", 50)).is_ok());
+        assert_eq!(ev(&deep("1+", "", MAX_OPS)).unwrap(), 1.0 + MAX_OPS as f64);
     }
 
     #[test]

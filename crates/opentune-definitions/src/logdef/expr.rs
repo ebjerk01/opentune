@@ -27,6 +27,11 @@ use std::fmt;
 /// Deepest nesting accepted (parentheses, unary operators, call arguments).
 const MAX_DEPTH: usize = 64;
 
+/// Longest expression accepted, in bytes. A chain such as `1+1+1+…` is not
+/// nested, but its tree is one level deep per operator, and evaluating or
+/// freeing it recurses that deep.
+const MAX_LEN: usize = 4096;
+
 /// A reference to another parameter inside an expression.
 #[derive(Debug, Clone, PartialEq, Eq, Hash)]
 pub struct ParamRef {
@@ -349,6 +354,9 @@ impl LogExpr {
         if s.trim().is_empty() {
             return Ok(Self { root: Node::X });
         }
+        if s.len() > MAX_LEN {
+            return err(format!("longer than {MAX_LEN} bytes"));
+        }
         let mut p = Parser {
             s,
             b: s.as_bytes(),
@@ -500,6 +508,19 @@ mod tests {
 
     fn ev(s: &str, x: f64) -> f64 {
         LogExpr::parse(s).unwrap().eval_x(x).unwrap()
+    }
+
+    /// A long flat chain must be refused, not overflow the stack; the longest
+    /// one accepted must evaluate on a test thread's 2 MiB stack.
+    #[test]
+    fn long_chains_are_bounded() {
+        let long = format!("x{}", "+1".repeat(200_000));
+        let e = LogExpr::parse(&long).unwrap_err();
+        assert!(e.0.contains("longer than"), "{e}");
+        let ok = format!("x{}", "+1".repeat((MAX_LEN - 1) / 2));
+        let e = LogExpr::parse(&ok).unwrap();
+        let v = e.eval(Some(1.0), &mut |_| Err("no parameters".into()));
+        assert_eq!(v.unwrap(), 1.0 + ((MAX_LEN - 1) / 2) as f64);
     }
 
     #[test]

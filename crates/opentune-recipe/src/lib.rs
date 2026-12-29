@@ -162,6 +162,10 @@ fn hex(b: &[u8]) -> String {
 }
 
 fn unhex(s: &str) -> Result<Vec<u8>, RecipeError> {
+    // Checked first: slicing below is by byte, and `from_str_radix` takes a sign.
+    if !s.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return Err(RecipeError::Invalid(format!("bad hex '{s}'")));
+    }
     if s.len() % 2 != 0 {
         return Err(RecipeError::Invalid(format!("odd-length hex '{s}'")));
     }
@@ -199,6 +203,11 @@ impl Patch {
                 self.offset
             )));
         }
+        // Everything later adds these up, so the sum must exist.
+        d.offset
+            .checked_add(d.original.len())
+            .and_then(|e| e.checked_add(d.after.len()))
+            .ok_or_else(|| RecipeError::Invalid("offset too large".into()))?;
         Ok(d)
     }
 

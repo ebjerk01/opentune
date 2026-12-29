@@ -679,8 +679,33 @@ fn wide(cols: &[Column], opts: &ParseOptions, notes: &mut Vec<String>) -> Result
     Ok(log)
 }
 
+/// Clock times start again at zero at midnight: a jump of more than half a day
+/// back is the next day, not an earlier sample (and the reverse for a sample
+/// logged slightly out of order around midnight). Returns the midnights passed.
+fn unwrap_midnight(t: &mut [f64]) -> u32 {
+    const DAY: f64 = 86_400.0;
+    let (mut days, mut passed) = (0.0, 0);
+    let mut prev = t.first().copied().unwrap_or(0.0);
+    for v in t {
+        let clock = *v;
+        if clock < prev - DAY / 2.0 {
+            days += 1.0;
+            passed += 1;
+        } else if clock > prev + DAY / 2.0 && days > 0.0 {
+            days -= 1.0;
+        }
+        prev = clock;
+        *v = clock + days * DAY;
+    }
+    passed
+}
+
 /// Sort by time if needed, make absolute (epoch) time relative.
 fn finish(log: &mut Log) {
+    if log.time_unit == TimeUnit::Clock && unwrap_midnight(&mut log.t) > 0 {
+        log.notes
+            .push("the log runs past midnight; later clock times count as the next day".into());
+    }
     let backwards = log.t.windows(2).filter(|w| w[1] < w[0]).count();
     if backwards > 0 {
         let mut order: Vec<usize> = (0..log.t.len()).collect();
@@ -1138,6 +1163,22 @@ mod tests {
         let log = p("Time,rpm\n12:00:00.0,800\n12:00:00.5,900\n12:00:01.0,950\n");
         assert_eq!(log.time_unit, TimeUnit::Clock);
         assert_eq!(log.t, vec![43200.0, 43200.5, 43201.0]);
+    }
+
+    /// Samples after midnight follow the ones before it.
+    #[test]
+    fn clock_time_continues_past_midnight() {
+        let log = p("Time,rpm\n23:59:59.0,800\n23:59:59.5,900\n00:00:00.0,950\n00:00:00.5,990\n");
+        assert_eq!(log.t, vec![86399.0, 86399.5, 86400.0, 86400.5]);
+        assert_eq!(log.channels[0].values, vec![800.0, 900.0, 950.0, 990.0]);
+        assert!(log.notes.iter().any(|n| n.contains("midnight")));
+        assert!(!log.notes.iter().any(|n| n.contains("sorted")));
+        // A late sample around midnight is put back in its place.
+        let log = p("Time,rpm\n23:59:59,1\n00:00:01,3\n23:59:59.9,2\n00:00:02,4\n");
+        assert_eq!(log.channels[0].values, vec![1.0, 2.0, 3.0, 4.0]);
+        // A small step back within the day is still only a reordering.
+        let log = p("Time,rpm\n12:00:01,2\n12:00:00,1\n12:00:02,3\n");
+        assert_eq!(log.t, vec![43200.0, 43201.0, 43202.0]);
     }
 
     #[test]

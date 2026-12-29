@@ -53,6 +53,31 @@ fn relocate() -> ApplyOptions {
     }
 }
 
+/// A damaged or hostile recipe file is an error, never a panic.
+#[test]
+fn malformed_patches_are_refused() {
+    let s = stock();
+    let (good, _) = create(&s, &tuned(&s), &opts()).unwrap();
+    let with = |f: &dyn Fn(&mut Patch)| {
+        let mut r = good.clone();
+        f(&mut r.patches[0]);
+        r
+    };
+    for bad in [
+        // Two bytes long but one character: slicing by byte pairs would split it.
+        with(&|p| p.new = "0é1".into()),
+        with(&|p| p.context_after = "+f".into()),
+        with(&|p| p.original = "abc".into()),
+        with(&|p| p.offset = u64::MAX),
+        with(&|p| p.offset = u64::MAX - 3),
+    ] {
+        let e = Recipe::from_json(&bad.to_json()).unwrap_err();
+        assert!(matches!(e, RecipeError::Invalid(_)), "{e}");
+        assert!(apply(&bad, &s, &ApplyOptions::default()).refusal.is_some());
+        assert!(apply(&bad, &s, &relocate()).refusal.is_some());
+    }
+}
+
 #[test]
 fn create_then_apply_to_stock_reproduces_tuned_exactly() {
     let s = stock();
