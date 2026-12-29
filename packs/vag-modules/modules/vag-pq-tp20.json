@@ -1,0 +1,60 @@
+{
+  "vehicle": "VAG — PQ35 / PQ46 (KWP2000 over VW TP2.0), modules read on real cars",
+  "addr_note": "addr and tp20_addr are the VW TP2.0 logical address, NOT the VAG address word. For a kwp entry req_id / resp_id only document the TP2.0 setup ids (0x200 broadcast, 0x200 + address); the scan opens a channel to tp20_addr and never sends to them.",
+  "scope_note": "Needs a raw-CAN cable (an ELM327 cannot carry TP2.0). Only addresses whose identification text was read are listed. 0x05 and 0x06 also accept a channel but were not identified, and 0x19 answered in one session only (as a parking-brake unit), so they are left out. The engine is listed twice because the bus depends on the ECU generation: normally only one of the two answers.",
+  "modules": [
+    {
+      "name": "Engine (UDS, EDC17 generation)",
+      "addr": 224,
+      "req_id": 2016,
+      "resp_id": 2024,
+      "protocol": "uds",
+      "source": "ISO 15765-4 engine address; answered on a PQ46 car (EDC17CP14), OpenTune on-car scan 2026-12-05"
+    },
+    {
+      "name": "Engine (KWP, EDC16 generation)",
+      "addr": 1,
+      "req_id": 512,
+      "resp_id": 513,
+      "protocol": "kwp",
+      "tp20_addr": 1,
+      "source": "identified on a PQ35 car (EDC16U34), OpenTune on-car read 2026-12-01"
+    },
+    {
+      "name": "Transmission (DSG DQ250, 02E)",
+      "addr": 2,
+      "req_id": 512,
+      "resp_id": 514,
+      "protocol": "kwp",
+      "tp20_addr": 2,
+      "source": "channel and session answered on a PQ46 car with an 02E gearbox, OpenTune on-car scan 2026-12-05"
+    },
+    {
+      "name": "ABS / ESP (J104)",
+      "addr": 3,
+      "req_id": 512,
+      "resp_id": 515,
+      "protocol": "kwp",
+      "tp20_addr": 3,
+      "source": "component text 'J104 C2 450M' read on a PQ46 car, OpenTune on-car scan 2026-12-05"
+    },
+    {
+      "name": "Electric power steering (J500)",
+      "addr": 9,
+      "req_id": 512,
+      "resp_id": 521,
+      "protocol": "kwp",
+      "tp20_addr": 9,
+      "source": "component text 'J500__APA-BS' read on a PQ46 car, OpenTune on-car scan 2026-12-05"
+    },
+    {
+      "name": "AWD coupling (Haldex Gen4)",
+      "addr": 10,
+      "req_id": 512,
+      "resp_id": 522,
+      "protocol": "kwp",
+      "tp20_addr": 10,
+      "source": "channel and session answered on a PQ46 4Motion car, OpenTune on-car scan 2026-12-05"
+    }
+  ]
+}

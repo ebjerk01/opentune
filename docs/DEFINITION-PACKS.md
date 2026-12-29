@@ -169,8 +169,11 @@ evidence, pull request), worked through on `packs/community-drivetrain/`.
        { "name": "Airbag / SRS", "addr": 21, "req_id": 1813, "resp_id": 1919,
          "protocol": "uds", "source": "opendbc (Ecu.srs 0x715, rx offset 0x6A)" } ] }
      ```
-     `protocol` is `uds` or `obd`; Auto-scan re-binds the adapter to each
-     module's `req_id`/`resp_id`.
+     `protocol` is `uds`, `obd` or `kwp`; Auto-scan re-binds the adapter to
+     each module's `req_id`/`resp_id`. A `kwp` module (KWP2000 over VW TP2.0)
+     also needs `tp20_addr`, its logical address: the scan opens a channel to
+     it, and the CAN ids are informational. See
+     `packs/vag-modules/modules/vag-pq-tp20.json`.
    - **Logger** (`loggers/*.json`, `LogDef`) — see
      `packs/generic-obd2/loggers/obd2-mode01.json`. A parameter names its
      `protocol` (`obd2_mode01` / `uds_mode22`), its `addressing`

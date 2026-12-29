@@ -208,6 +208,7 @@ fn module_lists_use_valid_can_ids() {
     for p in &lib.packs {
         for list in &p.modules {
             let mut seen = HashSet::new();
+            let mut seen_tp20 = HashSet::new();
             for m in &list.modules {
                 assert!(
                     m.req_id <= 0x7FF && m.resp_id <= 0x7FF,
@@ -215,6 +216,17 @@ fn module_lists_use_valid_can_ids() {
                     m.name
                 );
                 assert_ne!(m.req_id, m.resp_id, "{}", m.name);
+                // A KWP module is reached by its TP2.0 logical address; its
+                // CAN ids only document the shared setup broadcast.
+                if m.protocol == Protocol::Kwp {
+                    let addr = m.tp20_addr.expect("a kwp entry needs tp20_addr");
+                    assert_eq!(m.addr, addr, "{}", m.name);
+                    assert_eq!(m.req_id, 0x200, "{}", m.name);
+                    assert_eq!(m.resp_id, 0x200 + u32::from(addr), "{}", m.name);
+                    assert!(seen_tp20.insert(addr), "{}: duplicate address", m.name);
+                    continue;
+                }
+                assert_eq!(m.tp20_addr, None, "{}", m.name);
                 // Real-vehicle packs use the documented low-byte convention;
                 // the simulator pack keeps its own module numbers.
                 if !is_simulator_pack(p) {
@@ -232,6 +244,25 @@ fn module_lists_use_valid_can_ids() {
             }
         }
     }
+}
+
+/// The PQ list holds the TP2.0 addresses read on real cars, and nothing that
+/// was only seen answering.
+#[test]
+fn the_vag_pq_list_scans_kwp_modules_over_tp20() {
+    let lib = PackLibrary::load_all(&packs_root());
+    let pack = lib
+        .packs
+        .iter()
+        .find(|p| p.manifest.id == "vag-modules")
+        .unwrap();
+    let pq = pack
+        .modules
+        .iter()
+        .find(|l| l.vehicle.contains("PQ35"))
+        .expect("PQ module list");
+    let tp20: Vec<u8> = pq.modules.iter().filter_map(|m| m.tp20_addr).collect();
+    assert_eq!(tp20, [0x01, 0x02, 0x03, 0x09, 0x0A]);
 }
 
 /// Packs that only target the `vcar` simulator (never a real vehicle).

@@ -138,7 +138,8 @@ answered. Proven in `tests/haldex_gen4_faults.rs`.
 - `ecudefs/borgwarner-haldex-gen4.json` — identify keys only (`0AY907554C`,
   `0BS907554`), protocol `vwtp20` / `kwp2000`, flash size unknown, no maps.
 - Auto-scan cannot reach a Gen4: its module-list schema speaks UDS/OBD only.
-  The `vag-modules` pack's Haldex entry is the MQB Gen5 (`0x70F`/`0x779`).
+  In the `vag-modules` pack, the UDS list's Haldex entry is the MQB Gen5
+  (`0x70F`/`0x779`); the Gen4 is in the PQ TP2.0 list.
 
 ### Checksum
 
