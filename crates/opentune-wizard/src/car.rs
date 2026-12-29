@@ -723,6 +723,19 @@ pub struct Seen {
     pub kind: SeenKind,
     /// The UDS status byte (module codes only).
     pub status: Option<u8>,
+    /// The code with its failure type byte, e.g. `P0012-08` (UDS modules
+    /// only). One module can list a code several times, differing only here.
+    pub full_code: Option<String>,
+}
+
+impl Seen {
+    /// ` as P0012-08`, or nothing for a code without a failure type byte.
+    fn as_code(&self) -> String {
+        self.full_code
+            .as_ref()
+            .map(|c| format!(" as {c}"))
+            .unwrap_or_default()
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -748,6 +761,22 @@ pub struct ModulesSummary {
     pub absent: Vec<String>,
     /// `(module, error)` of present modules that could not be read fully.
     pub errors: Vec<(String, String)>,
+    /// `(module, count)` of codes a module listed without any failure bit: a
+    /// test that has not run yet, or that passed. Not faults.
+    pub no_fault: Vec<(String, usize)>,
+}
+
+impl ModulesSummary {
+    /// `Engine: 65, ABS: 2`, or `None` when no module listed such codes.
+    pub fn no_fault_text(&self) -> Option<String> {
+        (!self.no_fault.is_empty()).then(|| {
+            self.no_fault
+                .iter()
+                .map(|(m, n)| format!("{m}: {n}"))
+                .collect::<Vec<_>>()
+                .join(", ")
+        })
+    }
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -811,11 +840,9 @@ pub fn scan_summary(obd: Option<&ObdScan>, mods: Option<&ModuleScan>) -> ScanSum
         if x.description.is_empty() && !desc.is_empty() {
             x.description = desc.to_string();
         }
-        if !x
-            .seen_as
-            .iter()
-            .any(|s| s.source == seen.source && s.kind == seen.kind)
-        {
+        if !x.seen_as.iter().any(|s| {
+            s.source == seen.source && s.kind == seen.kind && s.full_code == seen.full_code
+        }) {
             x.seen_as.push(seen);
         }
     };
@@ -845,6 +872,7 @@ pub fn scan_summary(obd: Option<&ObdScan>, mods: Option<&ModuleScan>) -> ScanSum
                             source: src.clone(),
                             kind,
                             status: None,
+                            full_code: None,
                         },
                     );
                 }
@@ -888,6 +916,7 @@ pub fn scan_summary(obd: Option<&ObdScan>, mods: Option<&ModuleScan>) -> ScanSum
                         source: r.name.clone(),
                         kind: SeenKind::Module,
                         status: x.status,
+                        full_code: x.raw.map(|_| x.full_code()),
                     },
                 );
             }
@@ -912,6 +941,12 @@ pub fn scan_summary(obd: Option<&ObdScan>, mods: Option<&ModuleScan>) -> ScanSum
                 .iter()
                 .filter(|r| r.present)
                 .filter_map(|r| r.error.clone().map(|e| (r.name.clone(), e)))
+                .collect(),
+            no_fault: m
+                .modules
+                .iter()
+                .filter(|r| !r.no_fault.is_empty())
+                .map(|r| (r.name.clone(), r.no_fault.len()))
                 .collect(),
         }
     });
@@ -985,6 +1020,9 @@ pub const INCOMPLETE_TEXT: &str = "An incomplete monitor means the engine comput
      disconnected. It is not a fault by itself. Monitors finish on their own during normal \
      driving; some need particular driving conditions. Some emissions inspections require them \
      to be complete.";
+/// Codes a module lists without any failure bit.
+pub const NO_FAULT_TEXT: &str = "These modules also listed codes whose test has not run yet, or \
+     has passed. They are not faults and are not counted as trouble codes.";
 pub const CODE_TEXT: &str = "A trouble code names the test that failed. It does not by itself \
      say which part is at fault.";
 
@@ -1142,7 +1180,7 @@ pub fn explain(
                     Some(st) => format!(" — status 0x{st:02X}"),
                     None => String::new(),
                 };
-                format!("{}: {}{tail}", x.source, x.kind.text())
+                format!("{}: {}{}{tail}", x.source, x.kind.text(), x.as_code())
             })
             .collect();
         let pending_only = d.seen_as.iter().all(|x| x.kind == SeenKind::Pending);
@@ -1240,6 +1278,17 @@ pub fn explain(
                 )
             },
         ));
+        if let Some(t) = m.no_fault_text() {
+            let n: usize = m.no_fault.iter().map(|(_, n)| n).sum();
+            let mut it = ExplainItem::new(
+                K::Modules,
+                Level::Info,
+                format!("{n} code(s) listed without a fault"),
+                NO_FAULT_TEXT,
+            );
+            it.extra = Some(t);
+            items.push(it);
+        }
     } else if let Some(n) = modules_note {
         items.push(ExplainItem::new(
             K::Modules,
@@ -1692,6 +1741,9 @@ fn scan_blocks(sc: &ScanData) -> Vec<Block> {
                 m.total
             ),
         ));
+        if let Some(t) = m.no_fault_text() {
+            rows.push(kv("Not faults (not tested yet, or passed)", t));
+        }
     } else if let Some(n) = &sc.modules_note {
         rows.push(kv("Module list", n.clone()));
     }
@@ -1711,7 +1763,7 @@ fn scan_blocks(sc: &ScanData) -> Vec<Block> {
                             .map(|s| {
                                 let st =
                                     s.status.map(|x| format!(" 0x{x:02X}")).unwrap_or_default();
-                                format!("{}: {}{st}", s.source, s.kind.key())
+                                format!("{}: {}{}{st}", s.source, s.kind.key(), s.as_code())
                             })
                             .collect::<Vec<_>>()
                             .join("; "),

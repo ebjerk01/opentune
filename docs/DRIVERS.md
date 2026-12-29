@@ -614,8 +614,9 @@ inspection — and the UDS module flasher run over it unchanged.
 `HOST[:TCP_PORT][?key=value&…]`: an IPv4 / IPv6 address
 (`[fe80::10%3]:13400` for a scoped one) or host name, and any other option
 after `?`. One port string is a complete connection, which matters for the
-engine commands: `coding`, `adaptation`, `autoscan`, `service` and `log` take
-only `--driver` and read the address from `OPENTUNE_PORT`:
+engine commands: `coding`, `adaptation`, `service` and `log` take only
+`--driver` and read the address from `OPENTUNE_PORT` (`autoscan` also has
+`--port`, `--baud`, `--bus` and `--opt`, which win over the environment):
 
 ```sh
 opentune info --driver doip --port 192.0.2.10

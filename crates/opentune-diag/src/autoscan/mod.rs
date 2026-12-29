@@ -83,7 +83,7 @@ use serde::{Deserialize, Serialize};
 
 // Re-export so callers can classify a scanned DTC's system without a second
 // dependency on the DTC crate.
-pub use opentune_dtc::System;
+pub use opentune_dtc::{DtcState, System};
 
 /// Serde adapter for [`System`] (which has no serde impls of its own): encode
 /// it as its canonical one-letter code.
@@ -223,6 +223,35 @@ pub struct Dtc {
     /// status and leaves [`system`](Self::system) `None` rather than guess.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub vag_number: Option<u32>,
+    /// The three DTC bytes of a UDS record as received. The last one is the
+    /// failure type byte, which [`code`](Self::code) leaves out. `None` for
+    /// OBD and KWP codes, which have only two bytes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub raw: Option<[u8; 3]>,
+}
+
+impl Dtc {
+    /// The code as it should be shown: with the failure type byte for a UDS
+    /// record (`"P0012-08"`), otherwise just [`code`](Self::code).
+    pub fn full_code(&self) -> String {
+        match self.raw {
+            Some([_, _, ftb]) => opentune_dtc::full_code(&self.code, ftb),
+            None => self.code.clone(),
+        }
+    }
+
+    /// The UDS record's three bytes as hex (`"001208"`), the form some scan
+    /// tools and workshop manuals list; `None` for an OBD or KWP code.
+    pub fn raw_hex(&self) -> Option<String> {
+        self.raw
+            .map(|b| b.iter().map(|x| format!("{x:02X}")).collect())
+    }
+
+    /// What the status byte says, for a UDS record. `None` for OBD (no status)
+    /// and KWP2000 (a status byte with other bit meanings).
+    pub fn state(&self) -> Option<DtcState> {
+        self.raw.and(self.status).map(DtcState::from_status)
+    }
 }
 
 /// One `DID -> value` reading taken while identifying a module.
@@ -258,8 +287,14 @@ pub struct ModuleResult {
     /// Identity read from the module (UDS only); `None` if absent, not read, or
     /// the read failed.
     pub identity: Option<Identity>,
-    /// Stored diagnostic trouble codes read from the module.
+    /// Diagnostic trouble codes that report a fault.
     pub dtcs: Vec<Dtc>,
+    /// UDS records the module listed **without** any failure bit: codes whose
+    /// test has not completed yet (this cycle or since the last clear), or
+    /// that passed. Not faults, so they are kept apart from
+    /// [`dtcs`](Self::dtcs) and not counted by [`VehicleScan::dtc_count`].
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub no_fault: Vec<Dtc>,
     /// A non-fatal error encountered while reading a *present* module's identity
     /// or DTCs, **or** the reason a module could not be reached at all (its
     /// per-module transport / VW TP2.0 channel failed to open). The module
@@ -288,6 +323,7 @@ impl ModuleResult {
             present: false,
             identity: None,
             dtcs: Vec::new(),
+            no_fault: Vec::new(),
             error: Some(reason.into()),
         }
     }
@@ -307,9 +343,14 @@ impl VehicleScan {
         self.modules.iter().filter(|m| m.present)
     }
 
-    /// Total number of DTCs found across all modules.
+    /// Total number of DTCs reporting a fault, across all modules.
     pub fn dtc_count(&self) -> usize {
         self.modules.iter().map(|m| m.dtcs.len()).sum()
+    }
+
+    /// Total number of records without a fault (not tested yet, or passed).
+    pub fn no_fault_count(&self) -> usize {
+        self.modules.iter().map(|m| m.no_fault.len()).sum()
     }
 }
 
@@ -553,20 +594,37 @@ fn is_unsupported(err: &str) -> bool {
     err.starts_with("negative response")
 }
 
+/// What one module's DTC read returned.
+#[derive(Debug, Default)]
+struct DtcRead {
+    /// Codes reporting a fault.
+    dtcs: Vec<Dtc>,
+    /// UDS records without a failure bit ([`ModuleResult::no_fault`]).
+    no_fault: Vec<Dtc>,
+    /// The codes above are real, but the list may be incomplete or odd.
+    warning: Option<String>,
+}
+
 /// Read stored DTCs from a module, choosing the service by its protocol:
 /// UDS ReadDTCInformation (0x19 sub 0x02 reportDTCByStatusMask), or OBD mode 03.
-fn read_dtcs(diag: &mut dyn RawDiag, module: &ModuleAddr) -> Result<Vec<Dtc>, String> {
+fn read_dtcs(diag: &mut dyn RawDiag, module: &ModuleAddr) -> Result<DtcRead, String> {
     match module.protocol {
         Protocol::Uds => read_dtcs_uds(diag),
-        Protocol::Obd => read_dtcs_obd(diag),
+        Protocol::Obd => read_dtcs_obd(diag).map(|dtcs| DtcRead {
+            dtcs,
+            ..DtcRead::default()
+        }),
         Protocol::Kwp => read_dtcs_kwp(diag),
     }
 }
 
 /// UDS path: `19 02 FF`, response `59 02 <availabilityMask> <records…>`, each
 /// record `[dtc_hi, dtc_mid, dtc_lo, status]`. The records are handed to
-/// [`opentune_dtc::decode_uds`] for code + status decoding.
-fn read_dtcs_uds(diag: &mut dyn RawDiag) -> Result<Vec<Dtc>, String> {
+/// [`opentune_dtc::decode_uds`] for code + status decoding, then split into
+/// faults and records without a failure bit: mask `FF` also matches "test not
+/// completed", so a healthy module can list every code it knows.
+///
+fn read_dtcs_uds(diag: &mut dyn RawDiag) -> Result<DtcRead, String> {
     let req = [
         SID_READ_DTC_INFO,
         DTC_SUBFN_BY_STATUS_MASK,
@@ -585,16 +643,30 @@ fn read_dtcs_uds(diag: &mut dyn RawDiag) -> Result<Vec<Dtc>, String> {
         return Err("0x19 response missing status-availability mask".into());
     }
     let records = &resp[3..];
-    Ok(opentune_dtc::decode_uds(records)
-        .into_iter()
-        .map(|rec| Dtc {
+    let mut out = DtcRead::default();
+    for rec in opentune_dtc::decode_uds(records) {
+        let fault = rec.is_fault(resp[2]);
+        let dtc = Dtc {
             code: rec.dtc.code,
             description: rec.dtc.description,
             system: Some(rec.dtc.system),
             status: Some(rec.status),
             vag_number: None,
-        })
-        .collect())
+            raw: Some(rec.raw),
+        };
+        if fault {
+            out.dtcs.push(dtc);
+        } else {
+            out.no_fault.push(dtc);
+        }
+    }
+    if records.len() % 4 != 0 {
+        out.warning = Some(format!(
+            "0x19 response ends in {} stray byte(s); a code may be missing",
+            records.len() % 4
+        ));
+    }
+    Ok(out)
 }
 
 /// OBD path: mode `03`, response `43 [count] <2-byte DTCs…>`. ISO 15031-5 codes
@@ -633,6 +705,7 @@ fn read_dtcs_obd(diag: &mut dyn RawDiag) -> Result<Vec<Dtc>, String> {
             system: Some(dtc.system),
             status: None,
             vag_number: None,
+            raw: None,
         });
     }
     Ok(out)
@@ -753,10 +826,10 @@ fn read_identity_kwp(diag: &mut dyn RawDiag) -> Result<Identity, String> {
 /// chain and is surfaced as-is. This matches the on-car EDC16 (`03G906021PL`,
 /// 1.9 TDI), which answered KWP identity but returned `negative response 0x12
 /// to service 0x18` for the stored-codes selector.
-fn read_dtcs_kwp(diag: &mut dyn RawDiag) -> Result<Vec<Dtc>, String> {
+fn read_dtcs_kwp(diag: &mut dyn RawDiag) -> Result<DtcRead, String> {
     for form in KWP_DTC_FORMS {
         match read_dtcs_kwp_form(diag, form) {
-            Ok(dtcs) => return Ok(dtcs),
+            Ok(read) => return Ok(read),
             // This form was refused with a format/subfunction NRC: try the next.
             Err(e) if is_dtc_format_rejection(&e) => continue,
             // A different failure (mis-correlated/truncated reply, transport
@@ -774,20 +847,30 @@ fn read_dtcs_kwp(diag: &mut dyn RawDiag) -> Result<Vec<Dtc>, String> {
 /// Issue one `readDTCByStatus` form (the whole `0x18` application payload) and
 /// decode the `58 <count> (dtc_hi dtc_lo status)*` response into [`Dtc`]s (see
 /// [`read_dtcs_kwp`] for the fallback chain that chooses the form).
-fn read_dtcs_kwp_form(diag: &mut dyn RawDiag, req: &[u8]) -> Result<Vec<Dtc>, String> {
+///
+/// The count byte is checked against the records received. Every record that
+/// did arrive is kept, and a mismatch is reported next to them, so a cut-off
+/// reply cannot pass for a complete (or empty) fault memory.
+fn read_dtcs_kwp_form(diag: &mut dyn RawDiag, req: &[u8]) -> Result<DtcRead, String> {
     let resp = diag.request(req)?;
     check(KWP_SID_READ_DTC_BY_STATUS, &resp)?;
     // resp[0] = 0x58, resp[1] = count; the records are the 3-byte run after it.
     if resp.len() < 2 {
         return Err("0x18 response missing the DTC count byte".into());
     }
-    let mut out = Vec::new();
-    for rec in resp[2..].chunks_exact(3) {
+    let count = usize::from(resp[1]);
+    let body = &resp[2..];
+    let mut out = DtcRead::default();
+    let mut beyond = 0;
+    for (i, rec) in body.chunks_exact(3).enumerate() {
         let code = u16::from_be_bytes([rec[0], rec[1]]);
         if code == 0 {
             continue; // no code / padding
         }
-        out.push(Dtc {
+        if i >= count {
+            beyond += 1;
+        }
+        out.dtcs.push(Dtc {
             code: code.to_string(),
             description: format!(
                 "VAG fault number {code} (KWP2000; no public fault-number-to-text table)"
@@ -795,7 +878,18 @@ fn read_dtcs_kwp_form(diag: &mut dyn RawDiag, req: &[u8]) -> Result<Vec<Dtc>, St
             system: None,
             status: Some(rec[2]),
             vag_number: Some(u32::from(code)),
+            raw: None,
         });
+    }
+    if body.len() < count * 3 {
+        out.warning = Some(format!(
+            "the module reports {count} stored code(s) but only {} arrived; the list is incomplete",
+            body.len() / 3
+        ));
+    } else if beyond > 0 {
+        out.warning = Some(format!(
+            "the module reports {count} stored code(s) but sent {beyond} more; all are listed"
+        ));
     }
     Ok(out)
 }
@@ -884,6 +978,7 @@ pub fn scan_module(diag: &mut dyn RawDiag, module: &ModuleAddr) -> ModuleResult 
             present: false,
             identity: None,
             dtcs: Vec::new(),
+            no_fault: Vec::new(),
             error: None,
         };
     }
@@ -910,19 +1005,23 @@ pub fn scan_module(diag: &mut dyn RawDiag, module: &ModuleAddr) -> ModuleResult 
         },
     };
 
-    let dtcs = match read_dtcs(diag, module) {
+    let read = match read_dtcs(diag, module) {
         Ok(d) => d,
         Err(e) => {
             errors.push(format!("dtc: {e}"));
-            Vec::new()
+            DtcRead::default()
         }
     };
+    if let Some(w) = read.warning {
+        errors.push(format!("dtc: {w}"));
+    }
 
     ModuleResult {
         name: module.name.clone(),
         present: true,
         identity,
-        dtcs,
+        dtcs: read.dtcs,
+        no_fault: read.no_fault,
         error: if errors.is_empty() {
             None
         } else {
@@ -1408,6 +1507,93 @@ mod tests {
         assert_eq!(dsg.dtcs[1].vag_number, Some(544));
         assert_eq!(dsg.dtcs[1].status, Some(0x23));
         assert_eq!(report.dtc_count(), 2);
+    }
+
+    /// Scan one present module whose DTC read answers `resp`.
+    fn scan_dtc_reply(module: ModuleAddr, req: &[u8], resp: &[u8]) -> ModuleResult {
+        let is_kwp = module.protocol == Protocol::Kwp;
+        let mut diag = |r: &[u8]| -> Result<Vec<u8>, String> {
+            match r {
+                [0x3E, ..] => Ok(vec![0x7E, 0x00]),
+                [0x10, s] if is_kwp => Ok(vec![0x50, *s]),
+                [sid @ (0x22 | 0x1A), ..] => Ok(vec![0x7F, *sid, 0x12]),
+                r if r == req => Ok(resp.to_vec()),
+                _ => Err("no response".into()),
+            }
+        };
+        scan_module(&mut diag, &module)
+    }
+
+    #[test]
+    fn untested_uds_codes_are_not_counted_as_faults() {
+        // One of each: confirmed (2F), not tested since clear (50), not tested
+        // this cycle (40), passed (00), pending (04).
+        let r = scan_dtc_reply(
+            uds("Engine", 1),
+            &[0x19, 0x02, 0xFF],
+            &[
+                0x59, 0x02, 0xFF, 0x00, 0x12, 0x08, 0x2F, 0x00, 0x10, 0x13, 0x50, 0x00, 0x35, 0x12,
+                0x40, 0x01, 0x71, 0x00, 0x00, 0x04, 0x20, 0x00, 0x04,
+            ],
+        );
+        let codes = |v: &[Dtc]| v.iter().map(Dtc::full_code).collect::<Vec<_>>();
+        assert_eq!(codes(&r.dtcs), ["P0012-08", "P0420-00"]);
+        assert_eq!(codes(&r.no_fault), ["P0010-13", "P0035-12", "P0171-00"]);
+        assert_eq!(r.dtcs[0].raw_hex().as_deref(), Some("001208"));
+        assert_eq!(r.no_fault[0].state(), Some(DtcState::NotTestedSinceClear));
+        assert_eq!(r.no_fault[1].state(), Some(DtcState::NotTestedThisCycle));
+        assert_eq!(r.no_fault[2].state(), Some(DtcState::Passed));
+        assert_eq!(r.error, None);
+        let scan = VehicleScan { modules: vec![r] };
+        assert_eq!((scan.dtc_count(), scan.no_fault_count()), (2, 3));
+        // The JSON keeps both lists and reads back; older files have neither
+        // `no_fault` nor `raw`.
+        let text = serde_json::to_string(&scan).unwrap();
+        assert_eq!(serde_json::from_str::<VehicleScan>(&text).unwrap(), scan);
+        let old = r#"{"code":"P0101","description":"","system":"P","status":36}"#;
+        assert_eq!(
+            serde_json::from_str::<Dtc>(old).unwrap().full_code(),
+            "P0101"
+        );
+    }
+
+    #[test]
+    fn a_module_without_failure_bits_cannot_report_a_pass() {
+        let r = scan_dtc_reply(
+            uds("Engine", 1),
+            &[0x19, 0x02, 0xFF],
+            &[
+                0x59, 0x02, 0x50, 0x00, 0x10, 0x13, 0x50, 0x00, 0x12, 0x08, 0x00,
+            ],
+        );
+        assert_eq!(r.dtcs[0].full_code(), "P0012-08");
+        assert_eq!((r.dtcs.len(), r.no_fault.len()), (1, 1));
+    }
+
+    #[test]
+    fn the_kwp_count_byte_is_checked_against_the_records() {
+        let read = |resp: &[u8]| scan_dtc_reply(kwp("ABS", 3), &[0x18, 0x02, 0xFF, 0x00], resp);
+        // Three announced, one and a half received: the one is kept, and the
+        // module says the list is incomplete.
+        let r = read(&[0x58, 0x03, 0x46, 0x72, 0xE3, 0x02, 0x20]);
+        assert_eq!(r.dtcs.len(), 1);
+        assert!(r.error.as_deref().unwrap().contains("incomplete"), "{r:?}");
+        // Codes announced but none sent is not an empty fault memory.
+        let r = read(&[0x58, 0x02]);
+        assert!(r.dtcs.is_empty());
+        assert!(
+            r.error.as_deref().unwrap().contains("2 stored code(s)"),
+            "{r:?}"
+        );
+        // More than announced: listed, with a note.
+        let r = read(&[0x58, 0x01, 0x46, 0x72, 0xE3, 0x02, 0x20, 0x23]);
+        assert_eq!(r.dtcs.len(), 2);
+        assert!(r.error.as_deref().unwrap().contains("1 more"), "{r:?}");
+        // Zero padding after the announced records is normal.
+        let r = read(&[0x58, 0x01, 0x46, 0x72, 0xE3, 0, 0, 0]);
+        assert_eq!((r.dtcs.len(), r.error), (1, None));
+        let r = read(&[0x58, 0x00]);
+        assert_eq!((r.dtcs.len(), r.error), (0, None));
     }
 
     #[test]

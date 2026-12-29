@@ -420,11 +420,29 @@ pub fn run_adaptation(
     Ok(())
 }
 
+/// One DTC line of `autoscan --verbose`: code with failure type, the raw three
+/// bytes, status and description.
+fn dtc_line(d: &opentune_diag::autoscan::Dtc) -> String {
+    let mut s = d.full_code();
+    if let Some(raw) = d.raw_hex() {
+        s.push_str(&format!(" (0x{raw})"));
+    }
+    if let Some(st) = d.status {
+        s.push_str(&format!(" [{st:02X}]"));
+    }
+    if let Some(state) = d.state() {
+        s.push_str(&format!(" {}:", state.label()));
+    }
+    format!("{s} {}", d.description)
+}
+
 /// Dispatch the `autoscan` subcommand (read-only whole-vehicle scan).
+#[allow(clippy::too_many_arguments)]
 pub fn run_autoscan(
     reg: &Registry,
     modules_path: &std::path::Path,
     driver: &str,
+    link: &crate::cli::LinkArgs,
     store: Option<&std::path::Path>,
     timeout_ms: u64,
     json: bool,
@@ -437,6 +455,8 @@ pub fn run_autoscan(
         .with_context(|| format!("read module map {}", modules_path.display()))?;
     let modules = VehicleModules::from_json(&text)
         .map_err(|e| anyhow!("parse module map {}: {e}", modules_path.display()))?;
+    // A bad flag is refused once, before anything opens.
+    link.apply(&mut ConnectConfig::default())?;
 
     // Bind the adapter to each module's own addressing before probing it (as
     // the desktop does): one binding would send every module's requests to the
@@ -488,6 +508,7 @@ pub fn run_autoscan(
                     .insert("coding_store".into(), store.to_string_lossy().into_owned());
             }
             apply_serial_env(&mut cfg);
+            link.apply(&mut cfg).map_err(|e| e.to_string())?;
             drv.open(&cfg).map_err(|e| format!("open {driver}: {e}"))?;
             let transport = drv.diag().ok_or_else(|| {
                 format!("driver '{driver}' does not expose a diagnostic transport")
@@ -518,6 +539,13 @@ pub fn run_autoscan(
         present,
         scan.dtc_count()
     );
+    if scan.no_fault_count() > 0 {
+        println!(
+            "Plus {} code(s) listed without a fault (not tested yet, or passed){}",
+            scan.no_fault_count(),
+            if verbose { "" } else { "; see --verbose" }
+        );
+    }
     for m in &scan.modules {
         let mark = if m.present { "+" } else { "-" };
         print!("  [{mark}] {:<24}", m.name);
@@ -528,6 +556,9 @@ pub fn run_autoscan(
         }
         if !m.dtcs.is_empty() {
             print!(" {} DTC(s)", m.dtcs.len());
+        }
+        if !m.no_fault.is_empty() {
+            print!(" {} without a fault", m.no_fault.len());
         }
         if let Some(err) = &m.error {
             print!(" ({err})");
@@ -545,9 +576,12 @@ pub fn run_autoscan(
                 }
             }
             for d in &m.dtcs {
-                match d.status {
-                    Some(s) => println!("        {} [{s:02X}] {}", d.code, d.description),
-                    None => println!("        {} {}", d.code, d.description),
+                println!("        {}", dtc_line(d));
+            }
+            if !m.no_fault.is_empty() {
+                println!("        Not faults (not tested yet, or passed):");
+                for d in &m.no_fault {
+                    println!("          {}", dtc_line(d));
                 }
             }
         }

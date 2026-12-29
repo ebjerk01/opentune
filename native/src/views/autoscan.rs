@@ -52,12 +52,29 @@ pub fn create() -> Box<dyn NativeView> {
 pub(crate) fn load(path: &Path) -> Result<VehicleModules, String> {
     let text = std::fs::read_to_string(path)
         .map_err(|e| format!("read module list {}: {e}", path.display()))?;
-    VehicleModules::from_json(&text).map_err(|e| format!("parse module list: {e}"))
+    let list = VehicleModules::from_json(&text).map_err(|e| format!("parse module list: {e}"))?;
+    match list
+        .modules
+        .iter()
+        .find(|m| m.protocol == Protocol::Kwp && m.tp20_addr.is_none())
+    {
+        Some(m) => Err(format!(
+            "module list {}: '{}' is protocol kwp but declares no tp20_addr",
+            path.display(),
+            m.name
+        )),
+        None => Ok(list),
+    }
 }
 
-/// A module's own CAN address.
+/// A module's own address: its CAN ids, or for a KWP2000 module its VW TP2.0
+/// logical address. The CAN ids of a KWP entry are informational (0x200 is
+/// the TP2.0 setup broadcast), so nothing may be sent to them.
 pub(crate) fn target_of(m: &ModuleAddr) -> DiagTarget {
-    DiagTarget::can(m.req_id, m.resp_id)
+    match (m.protocol, m.tp20_addr) {
+        (Protocol::Kwp, Some(addr)) => DiagTarget::tp20(addr),
+        _ => DiagTarget::can(m.req_id, m.resp_id),
+    }
 }
 
 /// Scan every module, each on its own address (read-only).
@@ -76,6 +93,7 @@ pub(crate) fn scan_op(
                     present: false,
                     identity: None,
                     dtcs: Vec::new(),
+                    no_fault: Vec::new(),
                     error: Some(format!("adapter: {e}")),
                 },
             })
@@ -117,17 +135,35 @@ pub(crate) fn report_text(m: &ModuleAddr, r: &ModuleResult) -> String {
         },
         r.dtcs.len()
     ));
+    if let Some(e) = &r.error {
+        s.push_str(&format!("warning: {e}\n"));
+    }
     for d in &r.dtcs {
+        s.push_str(&code_line(d));
+    }
+    if !r.no_fault.is_empty() {
         s.push_str(&format!(
-            "{}  {}  {}\n",
-            d.code,
-            d.status
-                .map(|x| format!("status 0x{x:02X}"))
-                .unwrap_or_else(|| "-".into()),
-            d.description
+            "\nnot faults (not tested yet, or passed): {}\n",
+            r.no_fault.len()
         ));
+        for d in &r.no_fault {
+            s.push_str(&code_line(d));
+        }
     }
     s
+}
+
+/// One code of the report: `P0012-08 (0x001208)  status 0x2F  text`.
+fn code_line(d: &Dtc) -> String {
+    format!(
+        "{}{}  {}  {}\n",
+        d.full_code(),
+        d.raw_hex().map(|h| format!(" (0x{h})")).unwrap_or_default(),
+        d.status
+            .map(|x| format!("status 0x{x:02X}"))
+            .unwrap_or_else(|| "-".into()),
+        d.description
+    )
 }
 
 /// Clear module `m`'s codes on the module the user confirmed (`actuate`).
@@ -613,7 +649,24 @@ impl NativeView for AutoscanView {
                             }
                         }
                         for d in &r.dtcs {
-                            pl::mono(ui, host, &format!("{}  {}", d.code, d.description));
+                            pl::mono(ui, host, &format!("{}  {}", d.full_code(), d.description));
+                        }
+                        if !r.no_fault.is_empty() {
+                            egui::CollapsingHeader::new(format!(
+                                "{} code(s) without a fault (not tested yet, or passed)",
+                                r.no_fault.len()
+                            ))
+                            .id_salt(("autoscan-no-fault", &r.name))
+                            .show(ui, |ui| {
+                                for d in &r.no_fault {
+                                    let state = d.state().map_or("", |s| s.label());
+                                    pl::mono(
+                                        ui,
+                                        host,
+                                        &format!("{}  {state}: {}", d.full_code(), d.description),
+                                    );
+                                }
+                            });
                         }
                         if let Some(e) = &r.error {
                             pl::note(ui, host, Tone::Warn, e);
@@ -697,6 +750,55 @@ mod tests {
                 "{req:02X?} is not a read"
             );
         }
+    }
+
+    /// A KWP module is reached over TP2.0 at its logical address. Its CAN ids
+    /// are informational: 0x200 is the TP2.0 setup broadcast.
+    #[test]
+    fn a_kwp_module_targets_its_tp20_address() {
+        let mut dsg = m("DSG", 0x200, 0x202);
+        dsg.protocol = Protocol::Kwp;
+        dsg.tp20_addr = Some(0x02);
+        assert_eq!(target_of(&dsg), DiagTarget::tp20(0x02));
+        assert_eq!(target_of(&m("ABS", 0x760, 0x768)), ABS);
+        // Without the address there is nothing safe to send to.
+        let fx = Fixture::new("scan-kwp-list");
+        let p = fx.dir.join("list.json");
+        dsg.tp20_addr = None;
+        let list = VehicleModules {
+            vehicle: "x".into(),
+            modules: vec![dsg],
+        };
+        std::fs::write(&p, list.to_json().unwrap()).unwrap();
+        assert!(load(&p).unwrap_err().contains("tp20_addr"));
+    }
+
+    /// Codes that are only "not tested" are no reason to offer a clear, but
+    /// the report still lists them, apart from the faults.
+    #[test]
+    fn untested_codes_are_reported_apart_and_not_offered_for_clearing() {
+        let mut ecu = UdsServer::new();
+        ecu.add_dtc(DtcRecord::new([0x00, 0x12, 0x08], 0x2F));
+        ecu.add_dtc(DtcRecord::new([0x00, 0x10, 0x13], 0x50));
+        let mut quiet = UdsServer::new();
+        quiet.add_dtc(DtcRecord::new([0x00, 0x35, 0x12], 0x40));
+        let bus = Bus::default()
+            .uds(0x7E0, 0x7E8, ecu)
+            .uds(0x760, 0x768, quiet);
+        let mods = VehicleModules {
+            vehicle: "synthetic".into(),
+            modules: vec![m("Engine", 0x7E0, 0x7E8), m("ABS", 0x760, 0x768)],
+        };
+        let r = scan_op(&bus.access("sim"), mods.clone()).unwrap();
+        assert_eq!((r[0].dtcs.len(), r[0].no_fault.len()), (1, 1));
+        assert_eq!((r[1].dtcs.len(), r[1].no_fault.len()), (0, 1));
+        let text = report_text(&mods.modules[0], &r[0]);
+        let (faults, rest) = text.split_once("not faults").expect("separate list");
+        assert!(faults.contains("P0012-08 (0x001208)"), "{text}");
+        assert!(
+            !faults.contains("P0010") && rest.contains("P0010-13"),
+            "{text}"
+        );
     }
 
     #[test]

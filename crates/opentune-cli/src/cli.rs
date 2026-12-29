@@ -422,6 +422,8 @@ pub enum Command {
         /// Driver id (see `drivers`); must expose a diagnostic transport.
         #[arg(long, default_value = "mock")]
         driver: String,
+        #[command(flatten)]
+        link: LinkArgs,
         /// For the `mock` driver: JSON UDS store backing the offline transport.
         #[arg(long)]
         store: Option<PathBuf>,
@@ -430,11 +432,13 @@ pub enum Command {
         timeout_ms: u64,
         /// Print the full scan result as pretty JSON (every DTC code, status
         /// and description, plus each module's identity DIDs), instead of the
-        /// text summary.
+        /// text summary. Codes that report no fault (not tested yet, or
+        /// passed) are in each module's `no_fault` list, not in `dtcs`.
         #[arg(long)]
         json: bool,
-        /// Text mode: list every DTC (code, description, status) and identity
-        /// DID under each module, not just the per-module counts.
+        /// Text mode: list every DTC (code with failure type, raw bytes,
+        /// status, description) and identity DID under each module, not just
+        /// the per-module counts. Codes without a fault are listed last.
         #[arg(long)]
         verbose: bool,
     },
@@ -1359,45 +1363,97 @@ impl ConnectArgs {
                 cfg.rx_id
             );
         }
-        for raw in &self.opts {
-            let (k, v) = raw
-                .split_once('=')
-                .ok_or_else(|| anyhow::anyhow!("--opt '{raw}': expected KEY=VALUE"))?;
-            let k = k.trim();
-            if k.is_empty() {
-                anyhow::bail!("--opt '{raw}': empty option name");
-            }
-            if let Some((_, flag)) = FLAG_KEYS.iter().find(|(key, _)| *key == k) {
-                anyhow::bail!("--opt '{raw}': use {flag} for '{k}'");
-            }
-            if cfg
-                .options
-                .insert(k.to_owned(), v.trim().to_owned())
-                .is_some()
-            {
-                anyhow::bail!("--opt: option '{k}' given more than once");
-            }
-        }
+        insert_opts(&mut cfg, &self.opts)?;
         if let Some(f) = &self.file {
             cfg.options
                 .insert("file".into(), f.to_string_lossy().into_owned());
         }
         cfg.options.insert("base".into(), self.base.clone());
-        if let Some(b) = given(&self.baud) {
-            if !b.parse::<u32>().is_ok_and(|n| n > 0) {
-                anyhow::bail!("--baud '{b}': expected a positive whole number (e.g. 38400)");
-            }
-        }
-        for (key, v) in [
-            ("port", &self.port),
-            ("baud", &self.baud),
-            ("bus", &self.bus),
-        ] {
-            if let Some(v) = given(v) {
-                cfg.options.insert(key.into(), v.to_owned());
-            }
-        }
+        insert_link(&mut cfg, &self.port, &self.baud, &self.bus)?;
         Ok(cfg)
+    }
+}
+
+/// Add every `--opt KEY=VALUE` to `cfg`; malformed, repeated and flag-owned
+/// keys are refused.
+fn insert_opts(cfg: &mut opentune_core::ConnectConfig, opts: &[String]) -> anyhow::Result<()> {
+    let mut seen = std::collections::HashSet::new();
+    for raw in opts {
+        let (k, v) = raw
+            .split_once('=')
+            .ok_or_else(|| anyhow::anyhow!("--opt '{raw}': expected KEY=VALUE"))?;
+        let k = k.trim();
+        if k.is_empty() {
+            anyhow::bail!("--opt '{raw}': empty option name");
+        }
+        if let Some((_, flag)) = FLAG_KEYS.iter().find(|(key, _)| *key == k) {
+            anyhow::bail!("--opt '{raw}': use {flag} for '{k}'");
+        }
+        if !seen.insert(k.to_owned()) {
+            anyhow::bail!("--opt: option '{k}' given more than once");
+        }
+        cfg.options.insert(k.to_owned(), v.trim().to_owned());
+    }
+    Ok(())
+}
+
+/// Add the adapter link flags that were given to `cfg`.
+fn insert_link(
+    cfg: &mut opentune_core::ConnectConfig,
+    port: &Option<String>,
+    baud: &Option<String>,
+    bus: &Option<String>,
+) -> anyhow::Result<()> {
+    if let Some(b) = given(baud) {
+        if !b.parse::<u32>().is_ok_and(|n| n > 0) {
+            anyhow::bail!("--baud '{b}': expected a positive whole number (e.g. 38400)");
+        }
+    }
+    for (key, v) in [("port", port), ("baud", baud), ("bus", bus)] {
+        if let Some(v) = given(v) {
+            cfg.options.insert(key.into(), v.to_owned());
+        }
+    }
+    Ok(())
+}
+
+/// The adapter link of a command that addresses the modules itself: the
+/// connection flags of [`ConnectArgs`] without the CAN ids.
+#[derive(clap::Args, Debug, Clone, Default)]
+pub struct LinkArgs {
+    /// Adapter port: serial device (e.g. /dev/ttyUSB0), CAN interface or
+    /// host:port, as the driver expects. Wins over `OPENTUNE_PORT`.
+    #[arg(long, value_name = "PORT")]
+    pub port: Option<String>,
+    /// Serial baud of the adapter link. Wins over `OPENTUNE_BAUD`.
+    #[arg(long, value_name = "BAUD")]
+    pub baud: Option<String>,
+    /// Vehicle bus: `hs` or `ms` for the ELM327 drivers, or a driver-specific
+    /// value (driver option `bus`).
+    #[arg(long, value_name = "BUS")]
+    pub bus: Option<String>,
+    /// Extra driver option (repeatable; see docs/DRIVERS.md for each driver's
+    /// options). The module map sets the addresses and the transport.
+    #[arg(long = "opt", value_name = "KEY=VALUE")]
+    pub opts: Vec<String>,
+}
+
+/// Option keys the module map decides per module; `--opt` refuses them on a
+/// command that takes one.
+const MODULE_MAP_KEYS: &[&str] = &["transport", "tp20_addr", "protocol"];
+
+impl LinkArgs {
+    /// Add the given flags to `cfg`. Refuses what [`ConnectArgs::config`]
+    /// refuses, and the options the module map owns.
+    pub fn apply(&self, cfg: &mut opentune_core::ConnectConfig) -> anyhow::Result<()> {
+        for raw in &self.opts {
+            let k = raw.split_once('=').map_or("", |(k, _)| k.trim());
+            if MODULE_MAP_KEYS.contains(&k) || matches!(k, "tx_id" | "rx_id") {
+                anyhow::bail!("--opt '{raw}': '{k}' comes from the module map");
+            }
+        }
+        insert_opts(cfg, &self.opts)?;
+        insert_link(cfg, &self.port, &self.baud, &self.bus)
     }
 }
 

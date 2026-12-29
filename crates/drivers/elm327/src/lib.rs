@@ -405,6 +405,16 @@ fn parse_hex_u8(s: &str) -> Option<u8> {
 
 // --- Driver -----------------------------------------------------------------
 
+/// What [`Elm327Obd::read_dtcs`] read, split by the status byte.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct UdsDtcs {
+    /// Codes reporting a fault: failed, pending, confirmed or lamp requested.
+    pub faults: Vec<DtcRecord>,
+    /// Codes the ECU listed without any failure bit: the test has not run yet,
+    /// or it passed. Not faults.
+    pub no_fault: Vec<DtcRecord>,
+}
+
 /// ELM327 adapter identity, from `ATI` and `AT@1`.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct AdapterIdentity {
@@ -604,16 +614,24 @@ impl Elm327Obd {
     /// 0x02 (`reportDTCByStatusMask`) with mask 0xFF, decoded to codes and
     /// descriptions via `opentune-dtc`.
     ///
-    /// Each returned [`DtcRecord`] carries the decoded [`Dtc`] and its ISO 14229-1
-    /// status byte.
-    pub fn read_dtcs(&mut self) -> Result<Vec<DtcRecord>> {
+    /// Each returned [`DtcRecord`] carries the decoded [`Dtc`], all three DTC
+    /// bytes ([`DtcRecord::full_code`]) and its ISO 14229-1 status byte.
+    ///
+    /// Mask `FF` also matches codes whose test has not run yet, so the result
+    /// is split: see [`UdsDtcs`].
+    pub fn read_dtcs(&mut self) -> Result<UdsDtcs> {
         // Response body (after 0x59): [subfunction echo, DTCStatusAvailabilityMask,
-        // then 4-byte records]. Strip the first two bytes before decoding.
+        // then 4-byte records].
         let body = self.service(&[0x19, 0x02, 0xFF])?;
-        if body.len() < 2 {
-            return Ok(Vec::new());
-        }
-        Ok(decode_uds(&body[2..]))
+        let [0x02, available, records @ ..] = body.as_slice() else {
+            return Err(Error::Protocol(
+                "0x19 response without the echoed sub-function 02 and availability mask".into(),
+            ));
+        };
+        let (faults, no_fault) = decode_uds(records)
+            .into_iter()
+            .partition(|r| r.is_fault(*available));
+        Ok(UdsDtcs { faults, no_fault })
     }
 
     /// Read stored DTCs via generic OBD-II **mode 0x03**, a fallback for ECUs
@@ -1134,7 +1152,7 @@ mod tests {
         // 19 02 FF -> 59 02 FF + P0101(status 08) + U0101(status 2F).
         let reply = "5902FF01010008C101002F";
         let mut d = open_mock(&[reply]);
-        let dtcs = d.read_dtcs().unwrap();
+        let dtcs = d.read_dtcs().unwrap().faults;
         assert_eq!(dtcs.len(), 2);
         assert_eq!(dtcs[0].dtc.code, "P0101");
         assert_eq!(dtcs[0].status, 0x08);
@@ -1145,6 +1163,17 @@ mod tests {
             .description
             .to_lowercase()
             .contains("mass or volume air"));
+    }
+
+    #[test]
+    fn read_dtcs_keeps_untested_codes_apart_and_all_three_bytes() {
+        // P0012-08 confirmed, P0010-13 not tested since clear (50), P0035-12
+        // not tested this cycle (40).
+        let mut d = open_mock(&["5902FF0012082F0010135000351240"]);
+        let dtcs = d.read_dtcs().unwrap();
+        let full = |v: &[DtcRecord]| v.iter().map(DtcRecord::full_code).collect::<Vec<_>>();
+        assert_eq!(full(&dtcs.faults), ["P0012-08"]);
+        assert_eq!(full(&dtcs.no_fault), ["P0010-13", "P0035-12"]);
     }
 
     #[test]
@@ -1222,7 +1251,7 @@ mod tests {
     fn response_pending_then_final_in_one_prompt_block() {
         // Genuine ELM: `7F 19 78` then the real answer before one prompt.
         let mut d = open_mock(&["7F1978\r5902FF01010008\r"]);
-        let dtcs = d.read_dtcs().unwrap();
+        let dtcs = d.read_dtcs().unwrap().faults;
         assert_eq!(dtcs.len(), 1);
         assert_eq!(dtcs[0].dtc.code, "P0101");
     }

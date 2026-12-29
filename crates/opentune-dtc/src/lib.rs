@@ -90,8 +90,109 @@ pub struct Dtc {
 pub struct DtcRecord {
     /// The decoded diagnostic trouble code.
     pub dtc: Dtc,
+    /// The three DTC bytes as received. The last one is the failure type byte,
+    /// which the 5-character [`Dtc::code`] leaves out: two records can share a
+    /// code and differ only here.
+    pub raw: [u8; 3],
     /// The raw status byte accompanying the DTC in the UDS response.
     pub status: u8,
+}
+
+impl DtcRecord {
+    /// The code with its failure type byte, e.g. `"P0012-08"`.
+    pub fn full_code(&self) -> String {
+        full_code(&self.dtc.code, self.raw[2])
+    }
+
+    /// What the status byte says about the code.
+    pub fn state(&self) -> DtcState {
+        DtcState::from_status(self.status)
+    }
+
+    /// Whether to list the code as a fault, given the response's
+    /// DTCStatusAvailabilityMask. A module that supports no failure bit cannot
+    /// say "passed", so its all-clear status is not taken for that.
+    pub fn is_fault(&self, availability: u8) -> bool {
+        match self.state() {
+            DtcState::Passed => availability & STATUS_FAULT_BITS == 0,
+            s => s.is_fault(),
+        }
+    }
+}
+
+/// A 5-character code with its failure type byte in the SAE J2012-DA
+/// notation: `("P0012", 0x08)` is `"P0012-08"`.
+pub fn full_code(code: &str, failure_type: u8) -> String {
+    format!("{code}-{failure_type:02X}")
+}
+
+/// The ISO 14229-1 status bits that report a failure: testFailed (0),
+/// testFailedThisOperationCycle (1), pendingDTC (2), confirmedDTC (3),
+/// testFailedSinceLastClear (5) and warningIndicatorRequested (7). The other
+/// two bits (4 and 6) only say that a test has not completed.
+pub const STATUS_FAULT_BITS: u8 = 0xAF;
+
+/// What an ISO 14229-1 DTC status byte says about its code.
+///
+/// A module asked for every status bit (`19 02 FF`) also lists codes whose
+/// test simply has not run yet. Those are not faults: [`is_fault`](Self::is_fault)
+/// tells the two apart.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
+pub enum DtcState {
+    /// Confirmed, or requesting the warning lamp.
+    Confirmed,
+    /// Failed, but not (yet) confirmed.
+    Pending,
+    /// The test failed now, this cycle or since the last clear, with neither
+    /// the pending nor the confirmed bit set.
+    Failed,
+    /// No failure bit; the test has not completed since the last clear.
+    NotTestedSinceClear,
+    /// No failure bit; the test has not completed this operation cycle (it
+    /// has completed since the last clear).
+    NotTestedThisCycle,
+    /// No failure bit and no test outstanding: the test ran and passed.
+    Passed,
+}
+
+impl DtcState {
+    /// Classify a UDS status byte. Not meaningful for a KWP2000 status byte,
+    /// whose bits differ.
+    pub fn from_status(status: u8) -> DtcState {
+        if status & 0x88 != 0 {
+            DtcState::Confirmed
+        } else if status & 0x04 != 0 {
+            DtcState::Pending
+        } else if status & STATUS_FAULT_BITS != 0 {
+            DtcState::Failed
+        } else if status & 0x10 != 0 {
+            DtcState::NotTestedSinceClear
+        } else if status & 0x40 != 0 {
+            DtcState::NotTestedThisCycle
+        } else {
+            DtcState::Passed
+        }
+    }
+
+    /// Whether the status reports a failure of any kind.
+    pub fn is_fault(self) -> bool {
+        matches!(
+            self,
+            DtcState::Confirmed | DtcState::Pending | DtcState::Failed
+        )
+    }
+
+    /// Short text for a list, e.g. `"not tested this cycle"`.
+    pub fn label(self) -> &'static str {
+        match self {
+            DtcState::Confirmed => "confirmed",
+            DtcState::Pending => "pending",
+            DtcState::Failed => "test failed",
+            DtcState::NotTestedSinceClear => "not tested since the last clear",
+            DtcState::NotTestedThisCycle => "not tested this cycle",
+            DtcState::Passed => "tested, no fault",
+        }
+    }
 }
 
 /// Parse and cache the embedded table as a sorted slice for binary search.
@@ -163,7 +264,8 @@ pub fn lookup(code: &str) -> Option<Dtc> {
 ///
 /// The `low` byte is the ISO 14229-1 failure-type / additional byte of the
 /// 3-byte UDS DTC; it is not part of the 5-character SAE code and is carried in
-/// the signature only because UDS records supply all three bytes.
+/// the signature only because UDS records supply all three bytes. Use
+/// [`full_code`] to show it.
 ///
 /// ```
 /// assert_eq!(opentune_dtc::format_code(0x01, 0x01, 0x00), "P0101");
@@ -209,6 +311,7 @@ pub fn decode_uds(raw: &[u8]) -> Vec<DtcRecord> {
             });
             DtcRecord {
                 dtc,
+                raw: [rec[0], rec[1], rec[2]],
                 status: rec[3],
             }
         })
@@ -316,6 +419,43 @@ mod tests {
         assert_eq!(recs[1].dtc.code, "U0101");
         assert_eq!(recs[1].dtc.system, System::Network);
         assert_eq!(recs[1].status, 0x2F);
+    }
+
+    /// Same 5-character code, different failure type byte: both stay visible.
+    #[test]
+    fn records_keep_all_three_dtc_bytes() {
+        let recs = decode_uds(&[0x00, 0x12, 0x08, 0x2F, 0x00, 0x12, 0x07, 0x2F]);
+        assert_eq!(recs[0].raw, [0x00, 0x12, 0x08]);
+        let full: Vec<String> = recs.iter().map(DtcRecord::full_code).collect();
+        assert_eq!(full, ["P0012-08", "P0012-07"]);
+        assert_eq!(recs[0].dtc.code, recs[1].dtc.code);
+    }
+
+    #[test]
+    fn status_byte_separates_faults_from_untested_codes() {
+        use DtcState::*;
+        for (status, want) in [
+            (0x2F, Confirmed),
+            (0x28, Confirmed),
+            (0x80, Confirmed),
+            (0x24, Pending),
+            (0x21, Failed),
+            (0x60, Failed), // failed since clear, not tested this cycle
+            (0x50, NotTestedSinceClear),
+            (0x10, NotTestedSinceClear),
+            (0x40, NotTestedThisCycle),
+            (0x00, Passed),
+        ] {
+            assert_eq!(DtcState::from_status(status), want, "0x{status:02X}");
+        }
+        // Exactly the bits in STATUS_FAULT_BITS make a fault.
+        for status in 0..=0xFFu8 {
+            assert_eq!(
+                DtcState::from_status(status).is_fault(),
+                status & STATUS_FAULT_BITS != 0,
+                "0x{status:02X}"
+            );
+        }
     }
 
     #[test]

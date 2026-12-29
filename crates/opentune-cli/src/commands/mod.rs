@@ -192,6 +192,7 @@ pub fn dispatch(ctx: &CliContext, cmd: Command) -> Result<()> {
         Command::Autoscan {
             modules,
             driver,
+            link,
             store,
             timeout_ms,
             json,
@@ -200,6 +201,7 @@ pub fn dispatch(ctx: &CliContext, cmd: Command) -> Result<()> {
             reg,
             &modules,
             &driver,
+            &link,
             store.as_deref(),
             timeout_ms,
             json,

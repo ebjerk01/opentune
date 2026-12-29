@@ -11,7 +11,28 @@ section (alpha/bench builds) until they are vehicle-tested.
 
 ## [Unreleased]
 
+### Changed
+- **Auto-scan no longer counts untested codes as faults.** A UDS module asked
+  for its codes also lists those whose test has not run yet. They are now shown
+  as a separate list ("without a fault") in the CLI, the native app, the wizard
+  and the saved report, and `--json` has them in `no_fault` instead of `dtcs`.
+  Codes are shown with their failure type byte and raw bytes, e.g. `P0012-08
+  (0x001208)`; `--json` adds `raw`. "Clear" is offered only for modules with
+  real faults. The ELM327 driver's `read_dtcs` returns the same split.
+- **`opentune autoscan` takes `--port`, `--baud`, `--bus` and `--opt`**, which
+  win over `OPENTUNE_PORT` / `OPENTUNE_BAUD`.
+
+### Fixed
+- Auto-scan checks the code count a KWP2000 module announces: a cut-off list is
+  reported as incomplete instead of passing for complete or empty.
+- Native app: an auto-scan or clear of a KWP2000 module now goes over a VW
+  TP2.0 channel to its logical address. It was sent as ISO-TP to the entry's
+  informational CAN ids. A cable that cannot carry TP2.0 is refused per module.
+
 ### Added
+- **Auto-scan list for PQ35 / PQ46 cars** (`vag-modules`, KWP2000 over VW
+  TP2.0): engine, DSG DQ250, ABS, power steering and Haldex Gen4, at the
+  addresses read on two real cars.
 - **Ultimate-NAG52 custom CAN monitor profile** (`ctrldefs/ultimate-nag52-custom-can.json`,
   matched by `UN52`): read-only decode of the open-source 722.6 TCU's custom
   CAN layer (`egs_can_type` 5): the engine frames it consumes (`0x100` rpm,

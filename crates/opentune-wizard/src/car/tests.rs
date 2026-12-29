@@ -106,6 +106,7 @@ fn mod_dtc(code: &str, desc: &str, sys: System, status: u8) -> ModDtc {
         system: Some(sys),
         status: Some(status),
         vag_number: None,
+        raw: None,
     }
 }
 
@@ -121,6 +122,7 @@ fn module_scan() -> ModuleScan {
                     dids: vec![],
                 }),
                 dtcs: vec![mod_dtc("P0420", CAT, System::Powertrain, 0x28)],
+                no_fault: vec![],
                 error: None,
             },
             ModResult {
@@ -133,6 +135,7 @@ fn module_scan() -> ModuleScan {
                     System::Chassis,
                     0x2F,
                 )],
+                no_fault: vec![],
                 error: None,
             },
             ModResult {
@@ -140,6 +143,7 @@ fn module_scan() -> ModuleScan {
                 present: false,
                 identity: None,
                 dtcs: vec![],
+                no_fault: vec![],
                 error: None,
             },
         ],
@@ -401,6 +405,47 @@ fn the_scan_summary_merges_mil_readiness_and_codes_per_code() {
     let empty = scan_summary(Some(&ObdScan::default()), None);
     assert_eq!(empty.mil, None, "no readiness: MIL unknown");
     assert_eq!(answered(&empty), 0);
+}
+
+/// Codes without a failure bit are not trouble codes: they show up as a
+/// count of their own. Records differing only in the failure type byte are
+/// all kept.
+#[test]
+fn untested_codes_are_counted_apart_and_failure_types_kept() {
+    let raw = |code: &str, raw: [u8; 3], status: u8| ModDtc {
+        raw: Some(raw),
+        ..mod_dtc(code, "x", System::Powertrain, status)
+    };
+    let mut scan = module_scan();
+    scan.modules[0].dtcs = vec![
+        raw("P0012", [0x00, 0x12, 0x07], 0x2F),
+        raw("P0012", [0x00, 0x12, 0x08], 0x28),
+    ];
+    scan.modules[0].no_fault = vec![
+        raw("P0010", [0x00, 0x10, 0x13], 0x50),
+        raw("P0035", [0x00, 0x35, 0x12], 0x40),
+    ];
+    let s = scan_summary(None, Some(&scan));
+    assert!(!s
+        .dtcs
+        .iter()
+        .any(|d| d.code == "P0010" || d.code == "P0035"));
+    let p0012 = s.dtcs.iter().find(|d| d.code == "P0012").unwrap();
+    let full: Vec<_> = p0012.seen_as.iter().map(|x| x.full_code.clone()).collect();
+    assert_eq!(full, [Some("P0012-07".into()), Some("P0012-08".into())]);
+    let m = s.modules.as_ref().unwrap();
+    assert_eq!(m.no_fault, [("Engine".to_string(), 2)]);
+    let items = explain(Some(&s), &BTreeMap::new(), None);
+    let it = items.iter().find(|i| i.text == NO_FAULT_TEXT).unwrap();
+    assert_eq!(
+        (it.level, it.extra.as_deref()),
+        (Level::Info, Some("Engine: 2"))
+    );
+    let code = items
+        .iter()
+        .find(|i| i.code.as_deref() == Some("P0012"))
+        .unwrap();
+    assert!(code.seen[1].contains("as P0012-08"), "{:?}", code.seen);
 }
 
 #[test]

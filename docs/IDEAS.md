@@ -48,8 +48,9 @@ emissions defeat, odometer fraud, or theft.
   flashing — once a read-capable interface is on the bench. The decoder already exists.
   *(done: `elm327obd` driver — UDS 0x19 / OBD mode 03 read + 0x14 clear — and the
   `autoscan` engine/desktop panel; **confirmed on a car 2026-11-30** — OBD mode
-  03 + UDS `0x19` read over an OpenPort 2.0 on a Passat CC EDC17, no stored
-  emissions DTCs but 65 in the manufacturer fault memory)*.
+  03 + UDS `0x19` read over an OpenPort 2.0 on a Passat CC EDC17. No stored
+  emissions DTCs; the 65 records of the UDS read all had status `0x40` or
+  `0x50`, i.e. tests that had not completed, not faults)*.
 - `[M]` *(done: autoscan scans VW TP2.0 / KWP2000 modules)* **auto-scan over VW TP2.0 /
   KWP2000** — the full-vehicle scan reached only the UDS engine on a PQ-era VAG; it
   now also scans the DSG, Haldex and other pre-UDS modules over KWP2000-over-TP2.0,

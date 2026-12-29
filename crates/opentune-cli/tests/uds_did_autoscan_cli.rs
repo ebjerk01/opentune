@@ -114,6 +114,43 @@ fn autoscan_text_default_is_unchanged() {
     assert!(!out.contains("\"modules\""), "{out}");
 }
 
+/// The adapter link comes from flags, which win over the environment.
+#[test]
+fn autoscan_takes_the_connection_flags() {
+    let run = |args: &[&str], port_env: &str| {
+        let mut all = vec!["autoscan", "--modules", MODULES, "--driver", "vcar"];
+        all.extend_from_slice(args);
+        let out = Command::new(env!("CARGO_BIN_EXE_opentune"))
+            .current_dir(root())
+            .args(&all)
+            .env("OPENTUNE_PORT", port_env)
+            .output()
+            .expect("run opentune");
+        (
+            out.status.success(),
+            String::from_utf8_lossy(&out.stdout).into_owned()
+                + &String::from_utf8_lossy(&out.stderr),
+        )
+    };
+    // For vcar the port is the profile: a bad one makes every open fail.
+    let (_, out) = run(&[], "/nonexistent/profile.json");
+    assert!(out.contains("0 present"), "{out}");
+    let (ok, out) = run(&["--port", "demo"], "/nonexistent/profile.json");
+    assert!(ok && !out.contains(" 0 present"), "{out}");
+    // Bad flags are refused before the scan starts.
+    for (args, want) in [
+        (&["--baud", "fast"][..], "--baud"),
+        (&["--opt", "novalue"], "KEY=VALUE"),
+        (&["--opt", "port=x"], "--port"),
+        (&["--opt", "transport=tp20"], "module map"),
+        (&["--opt", "a=1", "--opt", "a=2"], "more than once"),
+    ] {
+        let (ok, out) = run(args, "");
+        assert!(!ok && out.contains(want), "{args:?}: {out}");
+        assert!(!out.contains("Scanned"), "{args:?}: {out}");
+    }
+}
+
 // ---------------------------------------------------------------------------
 // uds read-did
 // ---------------------------------------------------------------------------
