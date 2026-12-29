@@ -9,12 +9,13 @@
 //! | 10–17     | VIS   | Vehicle Identifier Section (year, plant, serial)     |
 //!
 //! Position 9 is the **check digit** (mandatory for North-American VINs, used
-//! by some others, and left as a filler elsewhere). Position 10 is the **model
-//! year**. The letters `I`, `O`, `Q` never appear in a valid VIN.
+//! by some others, and an ordinary character elsewhere). Position 10 is the
+//! **model year**. The letters `I`, `O`, `Q` never appear in a valid VIN.
 //!
-//! [`decode_vin`] validates the shape and, for VINs that carry a numeric or
-//! `X` check digit computed per the North-American algorithm, verifies it. It
-//! then returns everything it could decode in a [`Vin`], flagging what it
+//! [`decode_vin`] validates the shape and checks position 9 against the
+//! North-American algorithm. Only a North-American VIN (first character 1–5)
+//! can *fail* that check, and only there does position 7 tell which 30-year
+//! cycle the model year belongs to (49 CFR 565). It then returns everything it could decode in a [`Vin`], flagging what it
 //! could not. It never invents a model, body style or engine from the VDS —
 //! those are manufacturer-specific and not decodable from the VIN alone.
 
@@ -49,15 +50,17 @@ impl std::error::Error for VinError {}
 ///
 /// The same letter/digit repeats on a 30-year cycle, so a single character is
 /// genuinely ambiguous. We surface **both** candidate years rather than pick
-/// one. For North-American VINs the digit at position 7 disambiguates (alpha →
-/// 2010+, numeric → pre-2010); that hint is applied when available.
+/// one, unless one of them is still in the future. For North-American VINs the
+/// character at position 7 disambiguates (alpha → 2010+, numeric → pre-2010);
+/// elsewhere position 7 says nothing about the year.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ModelYear {
     /// The raw position-10 character.
     pub code: char,
-    /// All plausible calendar years for this code within 1980..=2039.
+    /// All plausible calendar years for this code within 1980..=2039, without
+    /// years later than the next one.
     pub candidates: Vec<u16>,
-    /// Best single guess when the position-7 hint resolves the ambiguity,
+    /// The year when only one candidate is left or the position-7 hint decides,
     /// otherwise `None` (ambiguous — do not guess).
     pub resolved: Option<u16>,
 }
@@ -78,8 +81,8 @@ pub struct Vin {
     /// Position 9 as written.
     pub check_digit: char,
     /// `Some(true/false)` if the North-American check digit was verifiable,
-    /// `None` if this VIN does not use a verifiable check digit (e.g. many
-    /// European VINs put a non-computed filler here).
+    /// `None` if this VIN does not use a verifiable check digit: outside North
+    /// America position 9 is an ordinary character, so a mismatch means nothing.
     pub check_digit_valid: Option<bool>,
     /// Decoded position-10 model year.
     pub model_year: ModelYear,
@@ -158,7 +161,8 @@ fn year_codes() -> &'static [(char, u16)] {
 /// Decode the model-year character. `pos7_is_alpha` is the North-American
 /// disambiguation hint: for the 2010+ cycle, position 7 is a letter; for the
 /// pre-2010 cycle it is a digit. Pass `None` when the hint is unavailable.
-fn decode_model_year(code: char, pos7_is_alpha: Option<bool>) -> ModelYear {
+/// Candidates after `latest` (next year's models) are left out.
+fn decode_model_year(code: char, pos7_is_alpha: Option<bool>, latest: u16) -> ModelYear {
     let base = year_codes()
         .iter()
         .find(|(c, _)| *c == code)
@@ -167,10 +171,12 @@ fn decode_model_year(code: char, pos7_is_alpha: Option<bool>) -> ModelYear {
     if let Some(y0) = base {
         candidates.push(y0);
         candidates.push(y0 + 30); // next 30-year cycle
+        candidates.retain(|y| *y <= latest);
     }
-    let resolved = match (base, pos7_is_alpha) {
-        (Some(y0), Some(true)) => Some(y0 + 30), // alpha pos7 → later cycle
-        (Some(y0), Some(false)) => Some(y0),     // numeric pos7 → earlier cycle
+    let resolved = match (candidates.as_slice(), pos7_is_alpha) {
+        ([only], _) => Some(*only),
+        ([_, later], Some(true)) => Some(*later),
+        ([earlier, _], Some(false)) => Some(*earlier),
         _ => None,
     };
     ModelYear {
@@ -180,9 +186,25 @@ fn decode_model_year(code: char, pos7_is_alpha: Option<bool>) -> ModelYear {
     }
 }
 
+/// The latest model year a car can have today: next year. A clock that is
+/// clearly wrong does not rule out years that already exist.
+fn latest_model_year() -> u16 {
+    const YEAR: u64 = 31_556_952; // mean Gregorian year in seconds
+    let secs = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map_or(0, |d| d.as_secs());
+    let year = 1970 + secs / YEAR;
+    year.clamp(2026, 2100) as u16 + 1
+}
+
 /// Validate and decode a VIN. Input may be any case and may contain surrounding
 /// whitespace; it is normalised first.
 pub fn decode_vin(input: &str) -> Result<Vin, VinError> {
+    decode_vin_at(input, latest_model_year())
+}
+
+/// [`decode_vin`] with the latest possible model year given.
+fn decode_vin_at(input: &str, latest: u16) -> Result<Vin, VinError> {
     let vin: String = input.trim().to_ascii_uppercase();
     let chars: Vec<char> = vin.chars().collect();
     if chars.len() != 17 {
@@ -204,11 +226,13 @@ pub fn decode_vin(input: &str) -> Result<Vin, VinError> {
     let serial: String = chars[11..17].iter().collect();
 
     let mut flags: Vec<String> = Vec::new();
+    // First character 1-5: North America, where 49 CFR 565 fixes positions 7,
+    // 9 and 10. Everywhere else the manufacturer decides what 7 and 9 hold.
+    let north_american = matches!(chars[0], '1'..='5');
 
     // --- check digit (position 9) ---
-    // Compute the North-American check digit. If the written value matches, the
-    // VIN is self-consistent. A mismatch for a filler char (common on European
-    // VINs) is reported as "not a verifiable check digit" rather than invalid.
+    // Compute the North-American check digit. A match is self-consistent on any
+    // VIN; a mismatch is a failure only where the digit is mandatory.
     let mut sum = 0u32;
     let mut computable = true;
     for (i, &c) in chars.iter().enumerate() {
@@ -229,17 +253,14 @@ pub fn decode_vin(input: &str) -> Result<Vin, VinError> {
         };
         if check_digit == expected {
             Some(true)
-        } else if check_digit == 'X' || check_digit.is_ascii_digit() {
-            // A numeric/X check digit that does not match is a genuine failure.
+        } else if north_american {
             flags.push(format!(
                 "check digit mismatch: position 9 is '{check_digit}', North-American algorithm expects '{expected}'"
             ));
             Some(false)
         } else {
-            // A letter in position 9 that isn't 'X': this VIN does not carry a
-            // computed check digit (legal for non-North-American VINs).
             flags.push(
-                "position 9 is a letter other than 'X': VIN does not use a verifiable check digit"
+                "position 9 is not a check digit here (only mandatory in North America)"
                     .to_string(),
             );
             None
@@ -248,10 +269,9 @@ pub fn decode_vin(input: &str) -> Result<Vin, VinError> {
         None
     };
 
-    // --- model year (position 10) with the position-7 hint ---
-    let pos7 = chars[6];
-    let pos7_is_alpha = Some(pos7.is_ascii_alphabetic());
-    let model_year = decode_model_year(chars[9], pos7_is_alpha);
+    // --- model year (position 10), with the position-7 hint where it exists ---
+    let pos7_is_alpha = north_american.then(|| chars[6].is_ascii_alphabetic());
+    let model_year = decode_model_year(chars[9], pos7_is_alpha, latest);
     if model_year.candidates.is_empty() {
         flags.push(format!(
             "model-year character '{}' (position 10) is not a recognised year code",
@@ -259,7 +279,7 @@ pub fn decode_vin(input: &str) -> Result<Vin, VinError> {
         ));
     } else if model_year.resolved.is_none() {
         flags.push(format!(
-            "model year ambiguous: '{}' could be {:?} (30-year VIN cycle; no position-7 hint)",
+            "model year ambiguous: '{}' could be {:?} (30-year VIN cycle)",
             chars[9], model_year.candidates
         ));
     }
@@ -331,9 +351,8 @@ mod tests {
         assert_eq!(v.vis, "8W123456");
         assert_eq!(v.plant_code, 'W');
         assert_eq!(v.serial, "123456");
-        // position 9 'Z' is a letter other than X → no verifiable check digit.
         assert_eq!(v.check_digit_valid, None);
-        // Model year code '8' → 2008 (pos 7 is '1', numeric → earlier cycle).
+        // Model year code '8' → 2008: 2038 is still to come.
         assert!(v.model_year.candidates.contains(&2008));
         assert_eq!(v.model_year.resolved, Some(2008));
     }
@@ -355,18 +374,53 @@ mod tests {
     #[test]
     fn model_year_ambiguous_without_hint_is_flagged() {
         // Force the pos-7 hint to numeric vs alpha via the helper directly.
-        let my = decode_model_year('L', None);
+        let my = decode_model_year('L', None, 2027);
         assert_eq!(my.candidates, vec![1990, 2020]);
         assert_eq!(my.resolved, None);
-        let my2 = decode_model_year('L', Some(true));
+        let my2 = decode_model_year('L', Some(true), 2027);
         assert_eq!(my2.resolved, Some(2020));
-        let my3 = decode_model_year('L', Some(false));
+        let my3 = decode_model_year('L', Some(false), 2027);
         assert_eq!(my3.resolved, Some(1990));
+    }
+
+    /// Positions 7 and 9 follow the North-American rules only on VINs from
+    /// there. All numbers here are made up.
+    #[test]
+    fn north_american_rules_do_not_apply_elsewhere() {
+        // Position 7 is the model type on a VW ("3C"): a digit there does not
+        // make a 'B' car a 1981 one, and a digit in position 9 is no failure.
+        let v = decode_vin_at("WVWZZZ3C1BE000001", 2027).unwrap();
+        assert_eq!(v.model_year.candidates, [1981, 2011]);
+        assert_eq!(v.model_year.resolved, None);
+        assert_eq!(v.check_digit_valid, None);
+        assert!(!v.flags.iter().any(|f| f.contains("mismatch")));
+        // A letter there does not make it a 2011 one either.
+        let v = decode_vin_at("WVWZZZAC1BE000001", 2027).unwrap();
+        assert_eq!(v.model_year.resolved, None);
+        // Only one of the two years has happened: no ambiguity.
+        let v = decode_vin_at("WVWZZZ3C1WE000001", 2027).unwrap();
+        assert_eq!(v.model_year.candidates, [1998]);
+        assert_eq!(v.model_year.resolved, Some(1998));
+        assert_eq!(
+            decode_vin_at("WVWZZZ3C1WE000001", 2028)
+                .unwrap()
+                .model_year
+                .resolved,
+            None
+        );
+        // The same descriptor on a North-American VIN: both rules apply, and a
+        // letter in position 9 is as wrong as a wrong digit.
+        let v = decode_vin_at("3VWZZZ3C1BE000001", 2027).unwrap();
+        assert_eq!(v.model_year.resolved, Some(1981));
+        assert_eq!(v.check_digit_valid, Some(false));
+        let v = decode_vin_at("3VWZZZACZBE000001", 2027).unwrap();
+        assert_eq!(v.model_year.resolved, Some(2011));
+        assert_eq!(v.check_digit_valid, Some(false));
     }
 
     #[test]
     fn year_code_zero_is_unknown() {
-        let my = decode_model_year('0', None);
+        let my = decode_model_year('0', None, 2027);
         assert!(my.candidates.is_empty());
         assert_eq!(my.resolved, None);
     }

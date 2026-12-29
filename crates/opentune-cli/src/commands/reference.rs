@@ -35,7 +35,7 @@ pub fn vin(vin: String) -> Result<()> {
                 match v.check_digit_valid {
                     Some(true) => "valid",
                     Some(false) => "INVALID",
-                    None => "not verifiable (EU filler)",
+                    None => "not used outside North America",
                 }
             );
             println!("  Plant      : {}   Serial: {}", v.plant_code, v.serial);
