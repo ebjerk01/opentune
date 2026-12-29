@@ -28,15 +28,19 @@
 //! for byte; the first mismatch fails the whole run and archives nothing (a
 //! read that does not reproduce is not trustworthy). Only once all N reads
 //! agree is the image archived. `N = 1` (the default) archives the single
-//! read, as the CLI's `dump` does.
+//! read, as the CLI's `dump` does, and says that nothing verified it.
+//!
+//! The whole run is one background job, so it goes on when another view is
+//! opened, and the app asks before quitting while it runs.
 
-use crate::host::{AdapterAccess, DiagTarget, Host, JobHandle, NativeView, Tier, ViewGroup};
+use crate::host::{
+    AdapterAccess, DiagTarget, Host, JobHandle, NativeView, ProgressSink, Tier, ViewGroup,
+};
 use crate::icons;
 use crate::theme::{self, Tone};
 use eframe::egui::{self, RichText};
 use opentune_core::{EcuId, MemoryRegion};
 use std::path::{Path, PathBuf};
-use std::sync::Arc;
 
 /// Registration tier: a full image read is a safe, read-only operation, so
 /// the view ships in every build (like the CLI's un-gated `dump`).
@@ -49,35 +53,29 @@ pub fn create() -> Box<dyn NativeView> {
 /// The highest read count the stepper offers.
 const MAX_READS: u32 = 16;
 
-/// What one read of the ECU returns through the adapter.
-type Read = (EcuId, Vec<u8>);
-
-/// A dump run in progress: N reads of `region` on `target`, compared to the
-/// first.
-struct Run {
+/// One dump: what to read, how often, and where the image goes.
+struct Plan {
     region: MemoryRegion,
     target: DiagTarget,
-    total: u32,
-    /// Reads completed so far.
-    done: u32,
-    /// The reference read (identity + bytes) every later read must match.
-    first: Option<Read>,
-    job: JobHandle<Read>,
-    /// Where the verified image is archived.
+    reads: u32,
     vault_dir: PathBuf,
+}
+
+/// An archived dump.
+#[derive(Debug)]
+struct Done {
+    reads: u32,
+    bytes: usize,
+    sha: String,
+    crc: u32,
+    ecu: String,
+    region: MemoryRegion,
+    path: PathBuf,
 }
 
 /// The end state shown when a run finishes.
 enum Outcome {
-    Done {
-        reads: u32,
-        bytes: usize,
-        sha: String,
-        crc: u32,
-        ecu: String,
-        region: MemoryRegion,
-        path: PathBuf,
-    },
+    Done(Done),
     Failed(String),
 }
 
@@ -87,7 +85,11 @@ pub struct DumpView {
     count: u32,
     /// The chosen vault folder; `None` falls back to the opened dump's vault.
     folder: Option<PathBuf>,
-    run: Option<Run>,
+    /// The running dump: every read, the comparison and the archiving, so
+    /// it completes also while another view is open.
+    run: Option<JobHandle<Done>>,
+    /// Cancel was pressed (the current read still completes).
+    cancelling: bool,
     outcome: Option<Outcome>,
     msg: Option<(Tone, String)>,
 }
@@ -100,6 +102,7 @@ impl Default for DumpView {
             count: 1,
             folder: None,
             run: None,
+            cancelling: false,
             outcome: None,
             msg: None,
         }
@@ -120,33 +123,66 @@ fn parse_len(s: &str) -> Option<u32> {
     }
 }
 
-/// Spawn one read of `region` on `target` (read `k` of `n`), reporting
-/// per-byte progress to the job sink.
-fn spawn_read(
-    host: &Host<'_>,
-    a: Arc<dyn AdapterAccess>,
-    target: DiagTarget,
-    region: MemoryRegion,
-    k: u32,
-    n: u32,
-) -> JobHandle<Read> {
-    host.spawn_job("dump read", move |sink| {
+/// Read `plan.region` as often as asked, require every read to match the
+/// first, and archive the image. Runs on the job's thread.
+fn dump(
+    a: &(dyn AdapterAccess + 'static),
+    plan: &Plan,
+    sink: &ProgressSink,
+) -> Result<Done, String> {
+    let n = plan.reads;
+    let mut first: Option<(EcuId, Vec<u8>)> = None;
+    for k in 1..=n {
+        if sink.cancelled() {
+            return Err(format!(
+                "cancelled after {} of {n} read(s); nothing was archived",
+                k - 1
+            ));
+        }
         let s = sink.clone();
-        a.read_image("dump", target, region, move |pr| {
-            let frac = if pr.total > 0 {
+        let (ecu, data) = a.read_image("dump", plan.target, plan.region, move |pr| {
+            let part = if pr.total > 0 {
                 pr.done as f32 / pr.total as f32
             } else {
                 0.0
             };
             s.set(
-                frac,
+                ((k - 1) as f32 + part) / n as f32,
                 format!("read {k} of {n} · {} / {} bytes", pr.done, pr.total),
             );
-        })
+        })?;
+        match &first {
+            None => first = Some((ecu, data)),
+            Some((_, reference)) if *reference != data => {
+                return Err(format!(
+                    "read {k} of {n} does not match read 1 — the bytes differ (reference {} B, \
+                     this read {} B). A read that does not reproduce is not trustworthy; \
+                     nothing was archived. Check the connection and the ECU, then try again.",
+                    reference.len(),
+                    data.len()
+                ));
+            }
+            Some(_) => {}
+        }
+    }
+    if sink.cancelled() {
+        return Err("cancelled; nothing was archived".into());
+    }
+    let (ecu, data) = first.ok_or("no read was asked for")?;
+    let path = archive(&plan.vault_dir, &ecu, plan.region, &data)
+        .map_err(|e| format!("the read completed, but archiving the image failed: {e}"))?;
+    Ok(Done {
+        reads: n,
+        bytes: data.len(),
+        sha: sha256_hex(&data),
+        crc: crate::views::vault::crc32(&data),
+        ecu: ecu_label(&ecu),
+        region: plan.region,
+        path,
     })
 }
 
-/// Archive the verified image, labelled with the ECU id (as the CLI `dump`).
+/// Archive the image, labelled with the ECU id (as the CLI `dump`).
 fn archive(dir: &Path, ecu: &EcuId, region: MemoryRegion, data: &[u8]) -> Result<PathBuf, String> {
     opentune_flashing::flash::vault::save_backup(dir, ecu, region, data).map_err(|e| format!("{e}"))
 }
@@ -170,6 +206,7 @@ impl DumpView {
     fn start(&mut self, host: &Host<'_>) {
         self.outcome = None;
         self.msg = None;
+        self.cancelling = false;
         let Some(addr) = crate::hex::parse_addr(&self.addr) else {
             self.msg = Some((Tone::Crit, "address is not a valid hex number".into()));
             return;
@@ -204,123 +241,43 @@ impl DumpView {
             ));
             return;
         };
-        let region = MemoryRegion::new(addr as u32, len);
-        let job = spawn_read(host, a, target, region, 1, total);
-        self.run = Some(Run {
-            region,
+        let plan = Plan {
+            region: MemoryRegion::new(addr as u32, len),
             target,
-            total,
-            done: 0,
-            first: None,
-            job,
+            reads: total,
             vault_dir,
-        });
+        };
+        self.run = Some(host.spawn_job("dump read", move |sink| dump(&*a, &plan, sink)));
     }
 
-    /// Advance the run: collect a finished read, verify it, and either spawn
-    /// the next read or archive the verified image.
+    /// Collect a finished run.
     fn tick(&mut self, host: &mut Host<'_>) {
-        let Some(mut run) = self.run.take() else {
+        let Some(result) = self.run.as_mut().and_then(JobHandle::take) else {
             return;
         };
-        let read = match run.job.take() {
-            None => {
-                // still reading
-                self.run = Some(run);
-                return;
+        self.run = None;
+        match result {
+            Ok(d) => {
+                host.status(format!(
+                    "Dump complete: {} bytes archived to {}",
+                    d.bytes,
+                    d.path.display()
+                ));
+                self.msg = Some(if d.reads == 1 {
+                    (Tone::Warn, "1 read archived, not verified".into())
+                } else {
+                    (
+                        Tone::Ok,
+                        format!("{} reads verified identical — archived", d.reads),
+                    )
+                });
+                self.outcome = Some(Outcome::Done(d));
             }
-            Some(r) => r,
-        };
-        match read {
             // The driver's own error (an ECU refusing 0x35, the virtual car
             // with no flash, a lost link) — surfaced, never faked.
             Err(e) => {
-                self.msg = Some((Tone::Crit, "read failed".into()));
+                self.msg = Some((Tone::Crit, "nothing archived".into()));
                 self.outcome = Some(Outcome::Failed(e));
-            }
-            Ok((ecu, data)) => {
-                run.done += 1;
-                // The first read is the reference; every later read must
-                // reproduce it byte for byte.
-                let matches = run.first.as_ref().map(|(_, reference)| data == *reference);
-                match matches {
-                    // Reproduces the reference: this copy is discarded.
-                    Some(true) => {}
-                    Some(false) => {
-                        let ref_len = run.first.as_ref().map_or(0, |(_, r)| r.len());
-                        let msg = format!(
-                            "read {} of {} does not match read 1 — the bytes differ \
-                             (reference {} B, this read {} B). A read that does not reproduce is \
-                             not trustworthy; nothing was archived. Check the connection and the \
-                             ECU, then try again.",
-                            run.done,
-                            run.total,
-                            ref_len,
-                            data.len()
-                        );
-                        self.msg = Some((Tone::Crit, "reads disagree — not archived".into()));
-                        self.outcome = Some(Outcome::Failed(msg));
-                        return;
-                    }
-                    // The first read: keep it as the reference.
-                    None => run.first = Some((ecu, data)),
-                }
-                if run.done < run.total {
-                    match host.adapter() {
-                        Some(a) => {
-                            run.job = spawn_read(
-                                host,
-                                a,
-                                run.target,
-                                run.region,
-                                run.done + 1,
-                                run.total,
-                            );
-                            self.run = Some(run);
-                        }
-                        None => {
-                            self.outcome = Some(Outcome::Failed("the adapter disconnected".into()));
-                        }
-                    }
-                } else {
-                    self.finish(host, run);
-                }
-            }
-        }
-    }
-
-    /// Archive the verified image and record the completed state.
-    fn finish(&mut self, host: &mut Host<'_>, run: Run) {
-        let (ecu, data) = run.first.expect("a reference read");
-        match archive(&run.vault_dir, &ecu, run.region, &data) {
-            Ok(path) => {
-                let sha = sha256_hex(&data);
-                let crc = crate::views::vault::crc32(&data);
-                host.status(format!(
-                    "Dump complete: {} bytes archived to {}",
-                    data.len(),
-                    path.display()
-                ));
-                self.msg = Some((
-                    Tone::Ok,
-                    format!("{} reads verified identical — archived", run.total),
-                ));
-                self.outcome = Some(Outcome::Done {
-                    reads: run.total,
-                    bytes: data.len(),
-                    sha,
-                    crc,
-                    ecu: ecu_label(&ecu),
-                    region: run.region,
-                    path,
-                });
-            }
-            Err(e) => {
-                self.msg = Some((Tone::Crit, "archiving failed".into()));
-                self.outcome = Some(Outcome::Failed(format!(
-                    "all {} reads matched, but archiving the image failed: {e}",
-                    run.total
-                )));
             }
         }
     }
@@ -356,7 +313,7 @@ impl DumpView {
             }
             ui.label(
                 RichText::new(if self.count == 1 {
-                    "a single read (as the CLI `dump`)".to_string()
+                    "a single read, not compared with a second one".to_string()
                 } else {
                     format!("read {} times and require every read to match", self.count)
                 })
@@ -387,29 +344,26 @@ impl DumpView {
     }
 
     fn progress_ui(&mut self, ui: &mut egui::Ui, t: &theme::Tokens) {
-        let Some(run) = &self.run else {
+        let Some(job) = &self.run else {
             return;
         };
-        let (frac, line) = run.job.progress();
+        let (frac, line) = job.progress();
         ui.add_space(8.0);
-        ui.horizontal(|ui| {
-            theme::pill(
-                ui,
-                t,
-                &format!("reading {} of {}", run.done + 1, run.total),
-                Tone::Accent,
-                false,
-            );
-            if run.done > 0 {
-                theme::pill(ui, t, &format!("{} verified", run.done), Tone::Ok, false);
-            }
-        });
-        ui.add_space(4.0);
         ui.add(egui::ProgressBar::new(frac).text(if line.is_empty() {
             "reading…".into()
         } else {
             line
         }));
+        ui.add_space(4.0);
+        if self.cancelling {
+            ui.label(RichText::new("Stopping when the current read ends…").color(t.fg_dim));
+        } else if theme::button(ui, t, Some(icons::X), "Cancel")
+            .on_hover_text("Stop when the current read ends; nothing is archived")
+            .clicked()
+        {
+            job.cancel();
+            self.cancelling = true;
+        }
     }
 
     fn outcome_ui(&mut self, ui: &mut egui::Ui, t: &theme::Tokens) {
@@ -420,7 +374,7 @@ impl DumpView {
         theme::hline(ui, t.border);
         ui.add_space(10.0);
         match outcome {
-            Outcome::Done {
+            Outcome::Done(Done {
                 reads,
                 bytes,
                 sha,
@@ -428,7 +382,7 @@ impl DumpView {
                 ecu,
                 region,
                 path,
-            } => {
+            }) => {
                 ui.horizontal(|ui| {
                     ui.label(RichText::new(icons::SEAL_CHECK).size(22.0).color(t.ok));
                     ui.label(
@@ -437,18 +391,22 @@ impl DumpView {
                             .size(16.0)
                             .color(t.fg),
                     );
-                    theme::pill(
-                        ui,
-                        t,
-                        &if *reads == 1 {
-                            "1 read".to_string()
-                        } else {
-                            format!("{reads} reads identical")
-                        },
-                        Tone::Ok,
-                        false,
-                    );
+                    let (text, tone) = if *reads == 1 {
+                        ("1 read, not verified".to_string(), Tone::Warn)
+                    } else {
+                        (format!("{reads} reads identical"), Tone::Ok)
+                    };
+                    theme::pill(ui, t, &text, tone, false);
                 });
+                if *reads == 1 {
+                    ui.label(
+                        RichText::new(
+                            "Nothing was compared: a read error would not show. Dump with 2 or \
+                             more reads to check that the bytes reproduce.",
+                        )
+                        .color(t.fg_dim),
+                    );
+                }
                 ui.add_space(6.0);
                 let row = |ui: &mut egui::Ui, k: &str, v: String| {
                     ui.horizontal(|ui| {
@@ -518,8 +476,8 @@ impl NativeView for DumpView {
                     ui.add_space(6.0);
                     ui.label(
                         RichText::new(
-                            "Read an ECU's memory, verify the reads agree, and archive the \
-                             verified image to the backup vault. Read-only.",
+                            "Read an ECU's memory, check that repeated reads agree, and archive \
+                             the image to the backup vault. Read-only.",
                         )
                         .color(t.fg_dim),
                     );
@@ -653,7 +611,7 @@ mod tests {
     use crate::host::{Ack, BackupReceipt, DiagJob, LinkInfo};
     use opentune_core::{Phase, Progress};
     use std::any::Any;
-    use std::sync::Mutex;
+    use std::sync::{Arc, Mutex};
     use std::time::{Duration, Instant};
 
     /// An adapter that serves an in-memory image through `read_image`, counts
@@ -666,6 +624,8 @@ mod tests {
         corrupt_on: Option<u32>,
         /// Every read fails with this error (e.g. an EDC17 refusing 0x35).
         fail: Option<String>,
+        /// Every read waits for this channel (or its end).
+        hold: Option<Mutex<std::sync::mpsc::Receiver<()>>>,
     }
 
     impl ReadAdapter {
@@ -675,6 +635,7 @@ mod tests {
                 reads: Mutex::new(0),
                 corrupt_on: None,
                 fail: None,
+                hold: None,
             }
         }
         fn reads(&self) -> u32 {
@@ -715,7 +676,7 @@ mod tests {
             _target: DiagTarget,
             region: MemoryRegion,
             mut progress: crate::host::ImageProgress,
-        ) -> Result<Read, String> {
+        ) -> Result<(EcuId, Vec<u8>), String> {
             if let Some(e) = &self.fail {
                 return Err(e.clone());
             }
@@ -735,6 +696,9 @@ mod tests {
                 .filter(|&e| e <= self.image.len())
                 .ok_or("read past end of image")?;
             let mut data = self.image[start..end].to_vec();
+            if let Some(hold) = &self.hold {
+                let _ = hold.lock().unwrap().recv();
+            }
             if self.corrupt_on == Some(k) {
                 if let Some(b) = data.first_mut() {
                     *b ^= 0xFF;
@@ -805,11 +769,13 @@ mod tests {
         fx.host(DiagTarget::ENGINE, |h| v.start(h));
         drive(&mut v, &mut fx);
         assert_eq!(adapter.reads(), 1);
-        let Some(Outcome::Done { bytes, sha, .. }) = &v.outcome else {
+        let Some(Outcome::Done(Done { bytes, sha, .. })) = &v.outcome else {
             panic!("expected a completed dump, got {:?}", v.msg);
         };
         assert_eq!(*bytes, 0x40);
         assert_eq!(*sha, sha256_hex(&image[..0x40]));
+        let (tone, msg) = v.msg.clone().unwrap();
+        assert!(tone == Tone::Warn && msg.contains("not verified"), "{msg}");
         assert_eq!(vault_bins(&fx.dir).len(), 1, "image archived");
         // The archived bytes are exactly the read region.
         let bin = &vault_bins(&fx.dir)[0];
@@ -826,11 +792,51 @@ mod tests {
         fx.host(DiagTarget::ENGINE, |h| v.start(h));
         drive(&mut v, &mut fx);
         assert_eq!(adapter.reads(), 4, "all four reads ran");
-        let Some(Outcome::Done { reads, .. }) = &v.outcome else {
+        let Some(Outcome::Done(Done { reads, .. })) = &v.outcome else {
             panic!("expected a completed dump, got {:?}", v.msg);
         };
         assert_eq!(*reads, 4);
         assert_eq!(vault_bins(&fx.dir).len(), 1, "one archive for the run");
+    }
+
+    /// The reads, the comparison and the archiving all happen while another
+    /// view is on screen (`tick` never runs), and the app sees a running job.
+    #[test]
+    fn a_dump_completes_without_its_view() {
+        let adapter = Arc::new(ReadAdapter::new(vec![7u8; 256]));
+        let mut fx = Fixture::new("dump-hidden");
+        fx.adapter = Some(adapter.clone());
+        let mut v = view(3, &fx.dir);
+        fx.host(DiagTarget::ENGINE, |h| v.start(h));
+        let t0 = Instant::now();
+        while !fx.jobs.active().is_empty() {
+            assert!(t0.elapsed() < Duration::from_secs(10), "stuck");
+            std::thread::sleep(Duration::from_millis(3));
+        }
+        assert_eq!(adapter.reads(), 3);
+        assert_eq!(vault_bins(&fx.dir).len(), 1);
+    }
+
+    #[test]
+    fn cancel_stops_after_the_current_read_and_archives_nothing() {
+        let (go, hold) = std::sync::mpsc::channel();
+        let mut adapter = ReadAdapter::new(vec![7u8; 256]);
+        adapter.hold = Some(Mutex::new(hold));
+        let adapter = Arc::new(adapter);
+        let mut fx = Fixture::new("dump-cancel");
+        fx.adapter = Some(adapter.clone());
+        let mut v = view(4, &fx.dir);
+        fx.host(DiagTarget::ENGINE, |h| v.start(h));
+        while adapter.reads() == 0 {
+            std::thread::sleep(Duration::from_millis(3));
+        }
+        assert_eq!(fx.jobs.active()[0].0, "dump read");
+        v.run.as_ref().unwrap().cancel();
+        drop(go);
+        drive(&mut v, &mut fx);
+        assert_eq!(adapter.reads(), 1);
+        assert!(matches!(&v.outcome, Some(Outcome::Failed(e)) if e.contains("cancelled")));
+        assert!(vault_bins(&fx.dir).is_empty());
     }
 
     #[test]
