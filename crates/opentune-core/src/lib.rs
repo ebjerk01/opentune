@@ -29,6 +29,6 @@ pub use error::{Error, Result};
 pub use interface::{Interface, InterfaceInfo};
 pub use monitor::{CanMonitor, ListenOnly, MonitorOpts, TimedFrame};
 pub use protocol::{CanFrame, DoIpTransport, IsoTpFd};
-pub use registry::{DriverEntry, Registry};
+pub use registry::{DriverEntry, Registry, REPLAY_DRIVER};
 pub use types::{ConnectConfig, DiagLayer, EcuId, MemoryRegion, Phase, Progress, Protocol};
 pub use validate::{Severity, ValidationIssue};

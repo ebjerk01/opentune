@@ -384,20 +384,26 @@ impl IsoTp {
 impl DiagTransport for IsoTp {
     fn request(&mut self, req: &[u8], timeout_ms: u64) -> Result<Vec<u8>> {
         let mut leftovers = std::mem::take(&mut self.leftovers);
-        leftovers.before_send(self.rx_id, || self.link.recv_frame(1).map(|(id, _)| id));
+        leftovers.before_send(self.rx_id, || self.link.recv_frame(1));
         self.leftovers = leftovers;
         // Sent once. responsePending (0x78) for this service extends the wait;
         // replies to anything else are leftovers and are skipped.
         let (pending_ms, max) = (self.response_pending_timeout_ms, self.max_response_pending);
+        let mut late = Vec::new();
         let r = self.send(req, timeout_ms).and_then(|()| {
-            await_answer(req, timeout_ms, pending_ms, max, |ms| {
+            await_answer(req, timeout_ms, pending_ms, max, &mut late, |ms| {
                 self.recv_message(ms, timeout_ms)
             })
         });
+        self.leftovers.keep(late);
         if r.is_err() {
             self.leftovers.arm();
         }
         r
+    }
+
+    fn take_late_replies(&mut self) -> Vec<Vec<u8>> {
+        self.leftovers.take_late()
     }
 }
 
@@ -499,6 +505,9 @@ mod tests {
         }
         // Each request went out exactly once.
         assert_eq!(requests.borrow().len(), 8);
+        // A session recorder can still see it, once.
+        assert_eq!(tp.take_late_replies(), [vec![0x62, 0xF1, 0x90, 0]]);
+        assert!(tp.take_late_replies().is_empty());
     }
 
     /// Reading the same DID again and again: the late reply cannot be told

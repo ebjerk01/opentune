@@ -83,7 +83,7 @@ pub fn id_option_name(option: u8) -> Option<&'static str> {
 /// Why a real engine read is refused with `driver`, or `None` when it can open
 /// TP2.0. The engine KWP read needs a VW TP2.0 channel (ELM327 refuses it).
 pub fn tp20_refusal(driver: &str) -> Option<String> {
-    if TP20_DRIVERS.contains(&driver) {
+    if TP20_DRIVERS.contains(&driver) || driver == crate::REPLAY_DRIVER {
         return None;
     }
     Some(format!(

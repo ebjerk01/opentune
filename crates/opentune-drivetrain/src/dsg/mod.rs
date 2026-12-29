@@ -88,7 +88,7 @@ pub fn id_option_name(option: u8) -> Option<&'static str> {
 
 /// Why a real read is refused with `driver`, or `None` when it can open TP2.0.
 pub fn tp20_refusal(driver: &str) -> Option<String> {
-    if TP20_DRIVERS.contains(&driver) {
+    if TP20_DRIVERS.contains(&driver) || driver == opentune_core::REPLAY_DRIVER {
         return None;
     }
     Some(format!(

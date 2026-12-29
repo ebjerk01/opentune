@@ -497,6 +497,13 @@ impl DiagTransport for CanDiag {
             CanDiag::Tp20(c) => c.request(req, timeout_ms),
         }
     }
+
+    fn take_late_replies(&mut self) -> Vec<Vec<u8>> {
+        match self {
+            CanDiag::IsoTp(t) => t.take_late_replies(),
+            CanDiag::Tp20(c) => c.take_late_replies(),
+        }
+    }
 }
 
 #[cfg(test)]

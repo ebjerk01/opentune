@@ -75,7 +75,7 @@ pub const TP20_DRIVERS: &[&str] = &["socketcan", "slcan", "gsusb", "openport2"];
 /// Why a real Gen4 read is refused with `driver`, or `None` when the driver
 /// can open the TP2.0 channel the Gen4 needs.
 pub fn tp20_refusal(driver: &str) -> Option<String> {
-    if TP20_DRIVERS.contains(&driver) {
+    if TP20_DRIVERS.contains(&driver) || driver == opentune_core::REPLAY_DRIVER {
         return None;
     }
     Some(format!(

@@ -32,6 +32,10 @@ pub enum Error {
     /// state is gone; the caller must re-open the interface.
     #[error("interface adapter reset: {0}")]
     AdapterReset(String),
+    /// A session recording was asked for something the car was never asked
+    /// (the `replay` driver). It never makes up an answer.
+    #[error("not in this recording: {0}")]
+    NotRecorded(String),
 }
 
 pub type Result<T> = std::result::Result<T, Error>;

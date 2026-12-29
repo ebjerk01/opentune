@@ -475,18 +475,26 @@ impl DiagTransport for IsoTpFd {
     fn request(&mut self, req: &[u8], timeout_ms: u64) -> Result<Vec<u8>> {
         // As classic ISO-TP: sent once, leftovers skipped, 0x78 waited out.
         let mut leftovers = std::mem::take(&mut self.leftovers);
-        leftovers.before_send(self.rx_id, || self.link.recv_can_frame(1).map(|f| f.id));
+        leftovers.before_send(self.rx_id, || {
+            self.link.recv_can_frame(1).map(|f| (f.id, f.data))
+        });
         self.leftovers = leftovers;
         let (pending_ms, max) = (self.response_pending_timeout_ms, self.max_response_pending);
+        let mut late = Vec::new();
         let r = self.send(req, timeout_ms).and_then(|()| {
-            await_answer(req, timeout_ms, pending_ms, max, |ms| {
+            await_answer(req, timeout_ms, pending_ms, max, &mut late, |ms| {
                 self.recv_message(ms, timeout_ms)
             })
         });
+        self.leftovers.keep(late);
         if r.is_err() {
             self.leftovers.arm();
         }
         r
+    }
+
+    fn take_late_replies(&mut self) -> Vec<Vec<u8>> {
+        self.leftovers.take_late()
     }
 }
 

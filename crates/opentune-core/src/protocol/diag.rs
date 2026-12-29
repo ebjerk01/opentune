@@ -6,6 +6,13 @@ use std::time::Instant;
 /// K-line by the drivers. Negative responses surface as [`Error::NegativeResponse`].
 pub trait DiagTransport {
     fn request(&mut self, req: &[u8], timeout_ms: u64) -> Result<Vec<u8>>;
+
+    /// The late replies skipped since the last call: answers to an earlier
+    /// request that came after its timeout. For a session recorder; a
+    /// transport that cannot tell returns none (the default).
+    fn take_late_replies(&mut self) -> Vec<Vec<u8>> {
+        Vec::new()
+    }
 }
 
 /// Whether `resp` is a responsePending (`7F <sid> 78`) for *this* request:
@@ -57,19 +64,24 @@ pub const P2_STAR_MS: u64 = 5000;
 /// Leftover replies and stray frames skipped in one exchange before giving up.
 const MAX_LEFTOVERS: u32 = 256;
 
+/// Late replies kept for [`DiagTransport::take_late_replies`]; more are only
+/// skipped.
+const MAX_LATE: usize = 8;
+
 /// Wait for the answer to `req`, already sent, for up to `timeout_ms`. The
 /// receive loop shared by the ISO-TP transports; it only listens, so a
 /// request is never repeated.
 ///
 /// `recv(ms)` returns the next complete message starting within `ms`, or
 /// `None` for a frame that starts no message. Leftovers ([`answers`]) do not
-/// extend the wait; a responsePending restarts it with `pending_ms`, at most
-/// `max_pending` times.
+/// extend the wait and are added to `late`; a responsePending restarts it
+/// with `pending_ms`, at most `max_pending` times.
 pub(crate) fn await_answer(
     req: &[u8],
     timeout_ms: u64,
     pending_ms: u64,
     max_pending: u32,
+    late: &mut Vec<Vec<u8>>,
     mut recv: impl FnMut(u64) -> Result<Option<Vec<u8>>>,
 ) -> Result<Vec<u8>> {
     let mut wait = timeout_ms;
@@ -97,7 +109,12 @@ pub(crate) fn await_answer(
                 since = Instant::now();
             }
             Some(r) if answers(req, &r) => return Ok(r),
-            _ => leftovers += 1,
+            other => {
+                leftovers += 1;
+                if late.len() < MAX_LATE {
+                    late.extend(other);
+                }
+            }
         }
     }
     Err(Error::Timeout(wait))
@@ -111,6 +128,7 @@ pub(crate) fn await_answer(
 #[derive(Debug, Default)]
 pub(crate) struct Leftovers {
     armed: u8,
+    late: Vec<Vec<u8>>,
 }
 
 impl Leftovers {
@@ -126,9 +144,20 @@ impl Leftovers {
         self.armed > 0
     }
 
-    /// Discard queued frames (`recv` returns a frame's id), bounded in number
-    /// and time so a busy bus cannot hold up the request.
-    pub fn before_send(&mut self, rx_id: u32, mut recv: impl FnMut() -> Result<u32>) {
+    /// Remember skipped late replies, a few at most.
+    pub fn keep(&mut self, late: Vec<Vec<u8>>) {
+        let room = MAX_LATE.saturating_sub(self.late.len());
+        self.late.extend(late.into_iter().take(room));
+    }
+
+    /// The remembered late replies, once.
+    pub fn take_late(&mut self) -> Vec<Vec<u8>> {
+        std::mem::take(&mut self.late)
+    }
+
+    /// Discard queued frames (`recv` returns a frame's id and data), bounded in
+    /// number and time so a busy bus cannot hold up the request.
+    pub fn before_send(&mut self, rx_id: u32, mut recv: impl FnMut() -> Result<(u32, Vec<u8>)>) {
         if self.armed == 0 {
             return;
         }
@@ -136,7 +165,16 @@ impl Leftovers {
         let mut found = false;
         for _ in 0..MAX_LEFTOVERS {
             match recv() {
-                Ok(id) => found |= id == rx_id,
+                Ok((id, data)) if id == rx_id => {
+                    found = true;
+                    // A whole reply in one frame; longer ones are only skipped.
+                    if let [pci @ 1..=7, rest @ ..] = data.as_slice() {
+                        if let Some(r) = rest.get(..usize::from(*pci)) {
+                            self.keep(vec![r.to_vec()]);
+                        }
+                    }
+                }
+                Ok(_) => {}
                 Err(_) => break,
             }
             if start.elapsed().as_millis() >= 50 {

@@ -49,7 +49,7 @@ impl MemoryRegion {
 }
 
 /// Identity read from an ECU.
-#[derive(Debug, Clone, Default, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 pub struct EcuId {
     pub vin: Option<String>,
     pub hw_number: Option<String>,
