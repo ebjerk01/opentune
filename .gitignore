@@ -35,6 +35,11 @@ vendor/
 ecudumps/
 backups/
 
+# Session recordings hold VINs and serial numbers
+*.otrec
+# …except the committed test fixtures
+!/crates/drivers/replay/tests/fixtures/*.otrec
+
 # Claude Code session scaffolding (agent worktrees etc.)
 .claude/
 

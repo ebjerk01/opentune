@@ -1,0 +1,26 @@
+# Session recordings: records what passes through any driver, and plays a
+# recording back as a read-only driver, so a car visit can be used offline and
+# in tests. Never touches a bus itself.
+[package]
+name = "opentune-driver-replay"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+repository.workspace = true
+authors.workspace = true
+rust-version.workspace = true
+publish = false
+description = "Records diagnostic sessions through any OpenTune driver and plays them back as a read-only driver; removes the VIN and serial numbers from a recording."
+
+[dependencies]
+opentune-core = { path = "../../opentune-core" }
+opentune-vin = { path = "../../opentune-vin" }
+serde = { workspace = true }
+serde_json = { workspace = true }
+
+[dev-dependencies]
+# The simulators the tests record from, and the engines they run.
+opentune-driver-vcar = { path = "../vcar" }
+opentune-driver-mock = { path = "../mock" }
+opentune-udssim = { path = "../../opentune-udssim" }
+opentune-diag = { path = "../../opentune-diag" }
