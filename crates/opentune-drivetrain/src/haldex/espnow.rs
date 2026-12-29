@@ -174,7 +174,7 @@ impl OhxStatus {
         let opt16 = |v: u16| (v != 0xFFFF).then_some(v);
         let temp = |i: usize| {
             let v = i16::from_le_bytes([d[i], d[i + 1]]);
-            (v != i16::MIN).then(|| v as f32 / 10.0)
+            (v != i16::MIN).then_some(v as f32 / 10.0)
         };
         let slip = |b: u8| (b != 0x80).then_some(b as i8);
         let name_bytes = &d[60..84];

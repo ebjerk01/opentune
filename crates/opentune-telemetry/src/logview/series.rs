@@ -65,7 +65,7 @@ pub fn stats(log: &Log, t0: Option<f64>, t1: Option<f64>) -> Vec<ChannelStats> {
                     max = Some((v, i));
                 }
             }
-            let mean = (n > 0).then(|| sum / n as f64);
+            let mean = (n > 0).then_some(sum / n as f64);
             let std = mean.map(|m| (sq / n as f64 - m * m).max(0.0).sqrt());
             ChannelStats {
                 name: c.name.clone(),

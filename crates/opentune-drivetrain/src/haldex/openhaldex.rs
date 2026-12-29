@@ -267,7 +267,7 @@ impl BleStatus {
             throttle_pct: opt8(d[8]),
             rpm: opt16(u16le(9)),
             boost_raw: opt16(u16le(11)),
-            steering_deg: (steer != i16::MIN).then(|| steer as f32 / 10.0),
+            steering_deg: (steer != i16::MIN).then_some(steer as f32 / 10.0),
             flags: u16le(15),
         })
     }

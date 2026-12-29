@@ -156,12 +156,12 @@ pub fn read(input: &str) -> Result<SRecFile> {
 
         match kind {
             b'0' => out.header = Some(payload.to_vec()),
-            b'1' | b'2' | b'3' => {
+            b'1'..=b'3' => {
                 out.image.insert(addr, payload, Overlap::Error)?;
                 data_records += 1;
             }
             b'5' | b'6' => declared_count = Some(addr),
-            b'7' | b'8' | b'9' => {
+            b'7'..=b'9' => {
                 out.start = Some(addr as u32);
                 saw_start = true;
             }
